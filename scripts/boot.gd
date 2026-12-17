@@ -4,7 +4,7 @@ extends Control
 ## Then it opens the account screen.
 
 ## The version built into this .exe. Every update makes this number bigger.
-const BUILD := 3
+const BUILD := 4
 const BASE_URL := "https://raw.githubusercontent.com/Ram3101/STEFLAG/main/download/"
 const PACK_PATH := "user://update.pck"
 const VERSION_PATH := "user://update_version.txt"
@@ -20,12 +20,19 @@ func _ready() -> void:
 	bg.color = Color(0.06, 0.07, 0.1)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	var logo := TextureRect.new()
+	logo.texture = load("res://logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	logo.position = Vector2(640 - 200, 40)
+	logo.size = Vector2(400, 400)
+	add_child(logo)
 	status = Label.new()
-	status.set_anchors_preset(Control.PRESET_FULL_RECT)
+	status.position = Vector2(0, 470)
+	status.size = Vector2(1280, 120)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status.add_theme_font_size_override("font_size", 28)
-	status.text = "STEFLAG\nChecking for updates ..."
+	status.text = "Checking for updates ..."
 	add_child(status)
 
 	# The browser version is always the newest: nothing to update.
@@ -61,7 +68,7 @@ func _on_version(result: int, code: int, _h, body: PackedByteArray) -> void:
 	if remote <= _installed():
 		_start_game()
 		return
-	status.text = "STEFLAG\nDownloading update (version %d) ..." % remote
+	status.text = "Downloading update (version %d) ..." % remote
 	http.request_completed.disconnect(_on_version)
 	http.request_completed.connect(_on_pack)
 	http.download_file = PACK_PATH + ".part"
@@ -85,5 +92,9 @@ func _start_game() -> void:
 	# Use the downloaded update if it is newer than this .exe.
 	if _installed() > BUILD:
 		if ProjectSettings.load_resource_pack(PACK_PATH, true):
-			status.text = "STEFLAG\nUpdated!"
+			status.text = "Updated!"
+	# Window / taskbar icon: the game logo (also comes with updates).
+	var icon = load("res://logo.png")
+	if icon and not OS.has_feature("web"):
+		DisplayServer.set_icon(icon.get_image())
 	get_tree().change_scene_to_file.call_deferred("res://account.tscn")

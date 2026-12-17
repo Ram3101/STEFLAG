@@ -19,6 +19,10 @@ var status: Label
 
 
 func _ready() -> void:
+	# Window / taskbar icon: the game logo (also for games updated from an older version).
+	var icon = load("res://logo.png")
+	if icon and not OS.has_feature("web"):
+		DisplayServer.set_icon(icon.get_image())
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 	Background.add_to(self)

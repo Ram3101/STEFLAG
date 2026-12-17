@@ -172,6 +172,7 @@ var sfx: Node
 var banner: Control
 var end_step := 0   # 0 = VICTORY/DEFEAT, 1 = MVP / SMVP, 2 = kill board
 var next_btn: Button
+var energy_bar: Control   # Shift = run: big energy bar at the bottom
 var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 
 
@@ -647,6 +648,24 @@ func _draw_mvp() -> void:
 		banner.draw_string(f, Vector2(card.position.x, card.position.y + 368), "Flags %d    Points %d" % [u.caps, board_points(u)], HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 20, Color(1, 1, 1, 0.8))
 
 
+
+func _draw_energy() -> void:
+	for u in units:
+		if u.is_player and u.is_local():
+			if not u.alive or game_over:
+				return
+			var r := Rect2(Vector2.ZERO, energy_bar.size)
+			var c := Color(0.55, 0.55, 0.6) if u.tired else Color(1, 0.8, 0.15)
+			energy_bar.draw_rect(r, Color(0, 0, 0, 0.6))
+			energy_bar.draw_rect(Rect2(r.position, Vector2(r.size.x * u.energy, r.size.y)), c)
+			energy_bar.draw_rect(r, Color(1, 1, 1, 0.7), false, 2)
+			var f := ThemeDB.fallback_font
+			var t := "ENERGY (Shift)" if not u.tired else "TIRED..."
+			energy_bar.draw_string_outline(f, Vector2(0, 15), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 13, 4, Color.BLACK)
+			energy_bar.draw_string(f, Vector2(0, 15), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 13, Color.WHITE)
+			return
+
+
 func _return_flag(f) -> void:
 	if f.carrier:
 		f.carrier.carrying = null
@@ -709,12 +728,18 @@ func _build_hud() -> void:
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
 	if together:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc menu"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   Esc menu"
 	else:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc menu"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
-		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score"
+		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run"
 	layer.add_child(help)
+	energy_bar = Control.new()
+	energy_bar.position = Vector2(COLS * TILE / 2.0 - 110, ROWS * TILE - 64)
+	energy_bar.size = Vector2(220, 20)
+	energy_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	energy_bar.draw.connect(_draw_energy)
+	layer.add_child(energy_bar)
 	_build_settings(layer)
 	banner = Control.new()
 	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -757,6 +782,7 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 
 func _process(delta: float) -> void:
+	energy_bar.queue_redraw()
 	# Kill board: show while Tab is held, and at the end of the match.
 	_update_score()
 	_sounds()
@@ -956,7 +982,7 @@ func _send_state() -> void:
 	var us := []
 	for u in units:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
-				u.kills, u.deaths, u.assists, u.caps])
+				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -988,6 +1014,8 @@ func net_state(st: Array) -> void:
 		u.deaths = d[8]
 		u.assists = d[9]
 		u.caps = d[10]
+		u.energy = d[11]
+		u.tired = d[12]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]

@@ -36,6 +36,12 @@ var fire_cd := 0.0
 var respawn_t := 0.0
 var take_t := 0.0    # how long we have held E on the enemy flag
 var score_t := 0.0   # how long we have held Q at home
+const RUN_TIME := 3.0     # full energy lasts 3 s of running (hold Shift)
+const REFILL_TIME := 5.0  # empty to full again in 5 s
+const RUN_BOOST := 1.6    # running speed = normal speed x 1.6
+var energy := 1.0         # 0 = empty, 1 = full
+var tired := false        # ran out: must wait until the bar is full again
+var running := false
 
 # bot brain
 var path := PackedVector2Array()
@@ -115,6 +121,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"fire": Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or k.call(KEY_SPACE),
 		"take": k.call(KEY_E),
 		"score": k.call(KEY_Q),
+		"run": k.call(KEY_SHIFT),
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -125,6 +132,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		inp.fire = t.fire
 		inp.take = inp.take or t.take
 		inp.score = inp.score or t.score
+		inp.run = inp.run or t.run
 	return inp
 
 
@@ -151,7 +159,18 @@ func score_key_down() -> bool:
 
 func _player_control() -> void:
 	var inp := _input_now()
-	velocity = Vector2(inp.get("dir", Vector2.ZERO)).limit_length(1.0) * speed
+	var dir := Vector2(inp.get("dir", Vector2.ZERO)).limit_length(1.0)
+	var delta := get_physics_process_delta_time()
+	running = inp.get("run", false) and dir != Vector2.ZERO and not tired and energy > 0
+	if running:
+		energy = maxf(energy - delta / RUN_TIME, 0.0)
+		if energy <= 0:
+			tired = true
+	else:
+		energy = minf(energy + delta / REFILL_TIME, 1.0)
+		if energy >= 1.0:
+			tired = false
+	velocity = dir * speed * (RUN_BOOST if running else 1.0)
 	var aim: Vector2 = inp.get("aim", Vector2.ZERO)
 	if aim != Vector2.ZERO:
 		aim_dir = aim.normalized()
@@ -280,6 +299,8 @@ func _respawn() -> void:
 		return
 	alive = true
 	hp = MAX_HP
+	energy = 1.0
+	tired = false
 	visible = true
 	global_position = game.spawn_point(team)
 	shape_node.set_deferred("disabled", false)
@@ -302,6 +323,10 @@ func _draw() -> void:
 	var w := 26.0
 	draw_rect(Rect2(-w / 2, -RADIUS - 10, w, 4), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(-w / 2, -RADIUS - 10, w * hp / MAX_HP, 4), Color(0.3, 1, 0.3))
+	if is_player:   # energy bar under the soldier (Shift = run)
+		var ec := Color(0.55, 0.55, 0.6) if tired else Color(1, 0.8, 0.15)
+		draw_rect(Rect2(-w / 2, RADIUS + 5, w, 4), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(-w / 2, RADIUS + 5, w * energy, 4), ec)
 	# Progress ring while taking a flag (E) or scoring (Q).
 	var t: float = maxf(take_t, score_t)
 	if t > 0:

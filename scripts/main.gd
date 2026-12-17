@@ -494,7 +494,7 @@ func _score(u) -> void:
 			who = "%s TEAM WINS!" % TEAM_NAMES[u.team]
 		else:
 			who = "YOU WIN!" if u.team == 0 else "RED TEAM WINS!"
-		show_msg("%s\nR = find a new match   Esc = settings" % who, 9999.0)
+		show_msg("%s\nR = find a new match   Esc = menu" % who, 9999.0)
 	else:
 		show_msg("%s team scores!" % TEAM_NAMES[u.team])
 
@@ -561,9 +561,9 @@ func _build_hud() -> void:
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
 	if together:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc settings"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc menu"
 	else:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc settings"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
 		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score"
 	layer.add_child(help)
@@ -658,7 +658,7 @@ func _build_settings(layer: CanvasLayer) -> void:
 	v.add_theme_constant_override("separation", 18)
 	settings.add_child(v)
 	var title := _make_label(36)
-	title.text = "SETTINGS"
+	title.text = "MENU"
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	v.add_child(title)
 	settings_note = _make_label(17)

@@ -184,7 +184,7 @@ func _ready() -> void:
 	_build_map()
 	_build_hud()
 	var touch := TouchControls.new()   # phone / iPad buttons
-	touch.exit_pressed.connect(_exit_game)
+	touch.exit_pressed.connect(_toggle_settings)
 	add_child(touch)
 	base_pos[0] = Vector2(3.5 * TILE, 11 * TILE)
 	base_pos[1] = Vector2((COLS - 3.5) * TILE, 11 * TILE)
@@ -494,7 +494,7 @@ func _score(u) -> void:
 			who = "%s TEAM WINS!" % TEAM_NAMES[u.team]
 		else:
 			who = "YOU WIN!" if u.team == 0 else "RED TEAM WINS!"
-		show_msg("%s\nR = find a new match   Esc = leave" % who, 9999.0)
+		show_msg("%s\nR = find a new match   Esc = settings" % who, 9999.0)
 	else:
 		show_msg("%s team scores!" % TEAM_NAMES[u.team])
 
@@ -561,12 +561,13 @@ func _build_hud() -> void:
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
 	if together:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc leave"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc settings"
 	else:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc menu"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc settings"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
 		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score"
 	layer.add_child(help)
+	_build_settings(layer)
 
 	board = PanelContainer.new()
 	var st := StyleBoxFlat.new()
@@ -625,11 +626,96 @@ func _unhandled_input(event: InputEvent) -> void:
 				multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 				get_tree().change_scene_to_file("res://lobby.tscn")
 		elif event.physical_keycode == KEY_ESCAPE:
-			_exit_game()
+			_toggle_settings()
 
 
-## Esc on a computer, EXIT on a phone.
+# ---------- settings menu (Esc) ----------
+var settings: PanelContainer
+var settings_note: Label
+
+
+func _build_settings(layer: CanvasLayer) -> void:
+	settings = PanelContainer.new()
+	settings.process_mode = Node.PROCESS_MODE_ALWAYS   # works while Single is paused
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.07, 0.12, 0.96)
+	st.border_color = Color(1, 0.95, 0.5)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(10)
+	st.set_content_margin_all(28)
+	settings.add_theme_stylebox_override("panel", st)
+	settings.custom_minimum_size = Vector2(460, 0)
+	settings.position = Vector2(COLS * TILE / 2.0 - 230, 190)
+	settings.visible = false
+	layer.add_child(settings)
+	# While Single is paused this game node sleeps, so Esc is caught here instead.
+	var esc := EscCatcher.new()
+	esc.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	esc.pressed.connect(_toggle_settings)
+	layer.add_child(esc)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 18)
+	settings.add_child(v)
+	var title := _make_label(36)
+	title.text = "SETTINGS"
+	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
+	v.add_child(title)
+	settings_note = _make_label(17)
+	settings_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	v.add_child(settings_note)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	var leave := _menu_button("LEAVE", Color(1, 0.35, 0.35))
+	leave.pressed.connect(_exit_game)
+	row.add_child(leave)
+	var stay := _menu_button("STAY", Color(0.3, 0.85, 0.4))
+	stay.pressed.connect(_toggle_settings)
+	row.add_child(stay)
+
+
+class EscCatcher extends Node:
+	signal pressed
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			pressed.emit()
+
+
+func _menu_button(text: String, color: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(190, 64)
+	b.add_theme_font_size_override("font_size", 28)
+	for s in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(color, 0.35 if s == "normal" else 0.6)
+		sb.border_color = color
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(8)
+		b.add_theme_stylebox_override(s, sb)
+	return b
+
+
+## Esc on a computer, MENU on a phone: open or close the settings menu.
+func _toggle_settings() -> void:
+	settings.visible = not settings.visible
+	if settings.visible:
+		if together and Engine.get_meta("ranked", false) and not game_over:
+			settings_note.text = "Leaving a ranked match before it ends gives you a ranked ban!"
+		elif together:
+			settings_note.text = "The game keeps going while this menu is open."
+		else:
+			settings_note.text = "The game is paused."
+	# Single: pause the game while the menu is open.
+	if not together:
+		get_tree().paused = settings.visible
+
+
 func _exit_game() -> void:
+	get_tree().paused = false
 	if together:
 		_leave("")
 	else:

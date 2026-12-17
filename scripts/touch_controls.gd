@@ -150,7 +150,7 @@ func _draw_controls() -> void:
 	_small_button(TAKE_C, "TAKE", "E", take_touch != -1, Color(0.3, 0.6, 1.0))
 	_small_button(SCORE_C, "SCORE", "Q", score_touch != -1, Color(0.3, 0.85, 0.4))
 	_rect_button(BOARD_RECT, "BOARD", board_touch != -1)
-	_rect_button(EXIT_RECT, "EXIT", false)
+	_rect_button(EXIT_RECT, "MENU", false)
 
 
 func _draw_gun(c: Vector2) -> void:

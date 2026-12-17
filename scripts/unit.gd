@@ -200,6 +200,11 @@ func _choose_goal() -> Vector2:
 			return waypoint
 	if carrying:
 		return home
+	# Hurt: grab a healing potion if one is close.
+	if hp <= 50:
+		var pot = game.potion_near(global_position, 320.0)
+		if pot != null:
+			return pot
 	# Someone stole our flag: chase them.
 	if my_flag.carrier:
 		var c: Vector2 = my_flag.carrier.global_position

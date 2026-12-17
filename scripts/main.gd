@@ -13,6 +13,8 @@ const WIN_SCORE := 10
 const HOLD_TIME := 2.0   # seconds to hold E (take flag) or Q (score)
 const TEAM_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.35, 0.35)]
 const TEAM_NAMES := ["BLUE", "RED"]
+const POTION_HEAL := 50        # HP a healing potion gives back
+const POTION_TIME := 20.0      # seconds before a taken potion comes back
 
 # The 5 maps. Each is the LEFT half: "#" = wall, "." = floor.
 # The right half is a mirror copy, so every map is fair for both teams.
@@ -161,6 +163,7 @@ var hint_label: Label
 var rp_label: Label      # Ranking mode: "+25 RP" after the match
 var rank_done := false
 var msg_timer := 0.0
+var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 
 
 func _ready() -> void:
@@ -185,6 +188,8 @@ func _ready() -> void:
 	add_child(touch)
 	base_pos[0] = Vector2(3.5 * TILE, 11 * TILE)
 	base_pos[1] = Vector2((COLS - 3.5) * TILE, 11 * TILE)
+
+	_place_potions()
 
 	for t in 2:
 		var f = Flag.new()
@@ -255,6 +260,68 @@ func _build_map() -> void:
 				add_child(body)
 
 
+# ---------- healing potions ----------
+# 2 per map: one on each side, in the middle of the half. Walk over one to get
+# +50 HP (only if you are hurt). It comes back 20 seconds later.
+
+func _place_potions() -> void:
+	var want := Vector2i(11, 11)
+	var best := want
+	for r in 8:   # nearest free spot to the wanted cell
+		var found := false
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c := want + Vector2i(dx, dy)
+				if not found and astar.is_in_boundsv(c) and not astar.is_point_solid(c):
+					best = c
+					found = true
+		if found:
+			break
+	var left := Vector2(best.x * TILE + TILE / 2.0, best.y * TILE + TILE / 2.0)
+	var right := Vector2(COLS * TILE - left.x, left.y)   # mirrored on the other side
+	potions = [{"pos": left, "wait": 0.0}, {"pos": right, "wait": 0.0}]
+
+
+func _update_potions(delta: float) -> void:
+	for p in potions:
+		if p.wait > 0:
+			p.wait = maxf(0.0, p.wait - delta)
+			continue
+		for u in units:
+			if u.alive and not u.gone and u.hp < Unit.MAX_HP \
+					and u.global_position.distance_to(p.pos) < 22:
+				u.hp = mini(Unit.MAX_HP, u.hp + POTION_HEAL)
+				u.queue_redraw()
+				p.wait = POTION_TIME
+				break
+	queue_redraw()
+
+
+func _draw_potions() -> void:
+	for p in potions:
+		var c: Vector2 = p.pos
+		if p.wait > 0:
+			# Empty spot with a clock showing when it comes back.
+			draw_circle(c, 13, Color(1, 1, 1, 0.06))
+			draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * (1.0 - p.wait / POTION_TIME), 32, Color(1, 0.4, 0.5, 0.7), 3)
+			continue
+		var glow := 0.25 + 0.15 * sin(Time.get_ticks_msec() / 250.0)
+		draw_circle(c, 17, Color(1, 0.3, 0.4, glow))
+		draw_circle(c + Vector2(0, 3), 9, Color(0.95, 0.15, 0.25))        # bottle
+		draw_rect(Rect2(c + Vector2(-3, -10), Vector2(6, 7)), Color(0.85, 0.9, 1.0))   # neck
+		draw_rect(Rect2(c + Vector2(-4, -13), Vector2(8, 4)), Color(0.55, 0.35, 0.2))  # cork
+		draw_rect(Rect2(c + Vector2(-1, 0), Vector2(2, 7)), Color.WHITE)               # cross
+		draw_rect(Rect2(c + Vector2(-4, 2.5), Vector2(8, 2)), Color.WHITE)
+
+
+## Bots: a ready potion close to this spot, or null.
+func potion_near(pos: Vector2, max_dist: float):
+	for p in potions:
+		if p.wait <= 0 and pos.distance_to(p.pos) < max_dist:
+			return p.pos
+	return null
+
+
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, COLS * TILE, ROWS * TILE), Color(0.16, 0.18, 0.16))
 	for x in range(0, COLS + 1, 2):
@@ -272,6 +339,7 @@ func _draw() -> void:
 				var r := Rect2(x * TILE, y * TILE, TILE, TILE)
 				draw_rect(r, Color(0.35, 0.33, 0.3))
 				draw_rect(r.grow(-3), Color(0.45, 0.42, 0.38))
+	_draw_potions()
 
 
 func is_free(pos: Vector2) -> bool:
@@ -347,6 +415,7 @@ func _physics_process(delta: float) -> void:
 		_send_state()
 	if game_over:
 		return
+	_update_potions(delta)
 	for f in flags:
 		if f.state == "dropped":
 			f.return_t -= delta
@@ -607,7 +676,10 @@ func _send_state() -> void:
 	var bs := []
 	for b in get_tree().get_nodes_in_group("bullets"):
 		bs.append([b.global_position, b.team])
-	net_state.rpc([us, fs, bs, score, game_over])
+	var ps := []
+	for p in potions:
+		ps.append(p.wait)
+	net_state.rpc([us, fs, bs, score, game_over, ps])
 
 
 ## Friend: draw what the host sent.
@@ -635,6 +707,9 @@ func net_state(st: Array) -> void:
 		flags[i].state = d[1]
 		flags[i].return_t = d[2]
 	net_bullets = st[2]
+	for i in mini(potions.size(), st[5].size()):
+		potions[i].wait = st[5][i]
+	queue_redraw()
 	bullet_layer.queue_redraw()
 	if score != st[3]:
 		score = st[3]

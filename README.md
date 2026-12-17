@@ -4,6 +4,10 @@
 ## Play in your browser
 **[Click here to play STEFLAG](https://ram3101.github.io/STEFLAG/play/)** (Single mode only in the browser).
 
+## Download for Windows (all modes)
+**[Download STEFLAG-windows.zip](https://ram3101.github.io/STEFLAG/download/STEFLAG-windows.zip)**, unzip it, double-click **STEFLAG.exe**.
+If Windows shows "Windows protected your PC", click **More info** then **Run anyway** (the game is not signed).
+
 ## How to open
 Open this folder in **Godot 4.8** (Import > `project.godot`), then press Play.
 

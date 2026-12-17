@@ -1,6 +1,7 @@
 extends CharacterBody2D
 ## A soldier. Controlled by you (is_player) or by the computer (bot).
 
+const Profile = preload("res://scripts/profile.gd")
 const BulletScript = preload("res://scripts/bullet.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const RADIUS := 12.0
@@ -42,6 +43,8 @@ const RUN_BOOST := 1.6    # running speed = normal speed x 1.6
 var energy := 1.0         # 0 = empty, 1 = full
 var tired := false        # ran out: must wait until the bar is full again
 var running := false
+var icon := 0           # profile picture drawn on the soldier (players only)
+var ring := 0           # profile ring color
 
 # bot brain
 var path := PackedVector2Array()
@@ -314,7 +317,9 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, RADIUS, color)
 	draw_line(Vector2.ZERO, aim_dir * (RADIUS + 8), Color(0.12, 0.12, 0.12), 5)
 	if is_player:
-		draw_arc(Vector2.ZERO, RADIUS + 3, 0, TAU, 32, Color.WHITE, 2)
+		draw_arc(Vector2.ZERO, RADIUS + 3, 0, TAU, 32, Profile.RINGS[ring], 3)
+		if icon > 0:
+			Profile.draw_icon(self, icon, Vector2(-2, 0), 11, Color(1, 1, 1, 0.95))
 	if pname != "":
 		var font := ThemeDB.fallback_font
 		var tw := font.get_string_size(pname, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x

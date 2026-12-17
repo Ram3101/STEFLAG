@@ -7,6 +7,7 @@ extends Control
 const Background = preload("res://scripts/background.gd")
 
 const Ranks = preload("res://scripts/ranks.gd")
+const Profile = preload("res://scripts/profile.gd")
 const PORT := 7777
 const FIND_PORT := 7778
 const PARTY_SIZE := 3
@@ -157,7 +158,8 @@ func _open_party(msg: String) -> void:
 	finder = PacketPeerUDP.new()
 	finder.set_broadcast_enabled(true)
 	finder.bind(FIND_PORT, _bind_ip())
-	players = {1: {"name": _my_name(), "team": 0, "rank": Ranks.my_rank()}}
+	var look := Profile.my_look()
+	players = {1: {"name": _my_name(), "team": 0, "rank": Ranks.my_rank(), "icon": look[0], "ring": look[1]}}
 	code_label.text = "PARTY CODE:  %d     (friends type it to join you)" % code
 	status.text = msg
 	join_edit.editable = true
@@ -208,6 +210,8 @@ func _connect_to(ip: String) -> void:
 func _on_connected() -> void:
 	var team: int = Engine.get_meta("match_team", 0)
 	register.rpc_id(1, _my_name(), Ranks.my_rank(), team, Engine.get_meta("match_size", 0))
+	var look := Profile.my_look()
+	set_look.rpc_id(1, look[0], look[1])
 	status.text = "Joined! Waiting for the leader to press START." if team == 0 else "Match found! Get ready..."
 
 
@@ -248,6 +252,18 @@ func register(pname: String, rank: int, team: int, party_size: int) -> void:
 @rpc("authority", "reliable")
 func refused(why: String) -> void:
 	_open_party(why)
+
+
+## Someone tells the host their profile look (picture + ring color).
+@rpc("any_peer", "reliable")
+func set_look(icon: int, ring: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if players.has(id):
+		players[id]["icon"] = icon
+		players[id]["ring"] = ring
+		_sync_all()
 
 
 func _sync_all() -> void:

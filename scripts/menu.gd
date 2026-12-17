@@ -40,7 +40,7 @@ func _ready() -> void:
 	# Everything sits on the left side of the screen.
 	var box := VBoxContainer.new()
 	box.position = Vector2(90, 130)
-	box.add_theme_constant_override("separation", 18)
+	box.add_theme_constant_override("separation", 14)
 	add_child(box)
 
 	var title := Label.new()
@@ -63,8 +63,12 @@ func _ready() -> void:
 	ranking.pressed.connect(func(): get_tree().change_scene_to_file("res://ranking.tscn"))
 	box.add_child(ranking)
 
+	var profile := _make_button("Profile Custom", Color(0.75, 0.45, 1.0))
+	profile.pressed.connect(func(): get_tree().change_scene_to_file("res://profile.tscn"))
+	box.add_child(profile)
+
 	var info := Label.new()
-	info.text = "Single: you + 2 bots vs 3 bots\nTogether: play with your friends\nRanking: ranked matches, Bronze I to GOD"
+	info.text = "Single: you + 2 bots vs 3 bots\nTogether: play with your friends\nRanking: ranked matches, Bronze I to GOD\nProfile Custom: your soldier's picture and ring"
 	info.add_theme_font_size_override("font_size", 18)
 	info.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 	box.add_child(info)
@@ -107,7 +111,7 @@ func _ready() -> void:
 func _make_button(text: String, color: Color) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(320, 80)
+	b.custom_minimum_size = Vector2(320, 68)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 40)
 	var normal := StyleBoxFlat.new()

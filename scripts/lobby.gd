@@ -7,6 +7,7 @@ extends Control
 const Background = preload("res://scripts/background.gd")
 
 const Ranks = preload("res://scripts/ranks.gd")
+const Profile = preload("res://scripts/profile.gd")
 const FriendsBox = preload("res://scripts/friends_box.gd")
 const PORT := 7777
 const FIND_PORT := 7778                # used to find a room by its ID
@@ -157,7 +158,8 @@ func _host() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	room_rank = Ranks.my_rank()
-	players = {1: {"name": _my_name(), "team": BLUE, "rank": room_rank}}
+	var look := Profile.my_look()
+	players = {1: {"name": _my_name(), "team": BLUE, "rank": room_rank, "icon": look[0], "ring": look[1]}}
 	room_id = randi_range(100000, 999999)
 	finder = PacketPeerUDP.new()
 	finder.bind(FIND_PORT)
@@ -275,6 +277,8 @@ func _search_addresses() -> Array:
 func _on_connected() -> void:
 	status.text = "Joined! Wait for the host to press START."
 	register.rpc_id(1, _my_name(), Ranks.my_rank())
+	var look := Profile.my_look()
+	set_look.rpc_id(1, look[0], look[1])
 
 
 func _on_failed() -> void:
@@ -341,6 +345,18 @@ func request_swap() -> void:
 	var to: int = 1 - players[id].team
 	if _count(to) < SLOTS:
 		players[id].team = to
+		_sync_all()
+
+
+## Someone tells the host their profile look (picture + ring color).
+@rpc("any_peer", "reliable")
+func set_look(icon: int, ring: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if players.has(id):
+		players[id]["icon"] = icon
+		players[id]["ring"] = ring
 		_sync_all()
 
 

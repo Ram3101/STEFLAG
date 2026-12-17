@@ -41,6 +41,12 @@ func _ready() -> void:
 	info.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 	box.add_child(info)
 
+	# The web (browser) version can't connect to friends: only Single works there.
+	if OS.has_feature("web"):
+		together.disabled = true
+		ranking.disabled = true
+		info.text = "Single: you + 2 bots vs 3 bots\nTogether and Ranking: download the PC version"
+
 	# A note from the last game, like "The host left the game."
 	var why: String = Engine.get_meta("menu_msg", "")
 	Engine.set_meta("menu_msg", "")

@@ -261,25 +261,14 @@ func _build_map() -> void:
 
 
 # ---------- healing potions ----------
-# 2 per map: one on each side, in the middle of the half. Walk over one to get
+# 2 per map, on the middle line: one at the top, one at the bottom. Walk over one to get
 # +50 HP (only if you are hurt). It comes back 20 seconds later.
 
 func _place_potions() -> void:
-	var want := Vector2i(11, 11)
-	var best := want
-	for r in 8:   # nearest free spot to the wanted cell
-		var found := false
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				var c := want + Vector2i(dx, dy)
-				if not found and astar.is_in_boundsv(c) and not astar.is_point_solid(c):
-					best = c
-					found = true
-		if found:
-			break
-	var left := Vector2(best.x * TILE + TILE / 2.0, best.y * TILE + TILE / 2.0)
-	var right := Vector2(COLS * TILE - left.x, left.y)   # mirrored on the other side
-	potions = [{"pos": left, "wait": 0.0}, {"pos": right, "wait": 0.0}]
+	# On the middle line: one near the top wall, one near the bottom wall.
+	var x := COLS * TILE / 2.0
+	potions = [{"pos": Vector2(x, 2.5 * TILE), "wait": 0.0},
+			{"pos": Vector2(x, (ROWS - 2.5) * TILE), "wait": 0.0}]
 
 
 func _update_potions(delta: float) -> void:

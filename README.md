@@ -15,7 +15,7 @@ Open this folder in **Godot 4.8** (Import > `project.godot`), then press Play.
 - WASD move, mouse aim, click shoot
 - Hold **E** 2 s to take the enemy flag, hold **Q** 2 s at home to score
 - Hold **Tab** for the kill board (K / D / A, MVP and SMVP)
-- After the game: **R** = new game (Ranking: find a new match with new enemies)
+- After the game: **R** = find a new match (Single: new map and bots, Together: back to the room screen, Ranking: search with new enemies)
 - Phone / iPad: left pad moves, drag the gun button to aim and shoot
 
 ## Modes

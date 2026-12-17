@@ -494,12 +494,7 @@ func _score(u) -> void:
 			who = "%s TEAM WINS!" % TEAM_NAMES[u.team]
 		else:
 			who = "YOU WIN!" if u.team == 0 else "RED TEAM WINS!"
-		if together and Engine.get_meta("ranked", false):
-			show_msg("%s\nR = find a new match   Esc = leave" % who, 9999.0)
-		elif together:
-			show_msg("%s\nHost: R = play again   Esc = leave" % who, 9999.0)
-		else:
-			show_msg("%s\nR = play again   Esc = menu" % who, 9999.0)
+		show_msg("%s\nR = find a new match   Esc = leave" % who, 9999.0)
 	else:
 		show_msg("%s team scores!" % TEAM_NAMES[u.team])
 
@@ -617,15 +612,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		# R works only when the game is over.
 		if event.physical_keycode == KEY_R and game_over:
 			if not together:
-				get_tree().reload_current_scene()   # new map, new bots
+				get_tree().reload_current_scene()   # new match: new map, new bots
 			elif Engine.get_meta("ranked", false):
 				# Ranked: look for a NEW match with new enemies.
 				Engine.set_meta("auto_search", true)
 				multiplayer.multiplayer_peer.close()
 				multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 				get_tree().change_scene_to_file("res://party.tscn")
-			elif is_host:
-				net_restart.rpc(MAPS.keys().pick_random())   # friends: new round, new map
+			else:
+				# Together: back to the room screen to host or join a new room.
+				multiplayer.multiplayer_peer.close()
+				multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+				get_tree().change_scene_to_file("res://lobby.tscn")
 		elif event.physical_keycode == KEY_ESCAPE:
 			_exit_game()
 

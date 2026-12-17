@@ -170,6 +170,8 @@ var winner := -1           # set when the match ends: 0 blue, 1 red, -1 draw
 var end_t := 0.0           # seconds since the match ended (banner first, then the board)
 var sfx: Node
 var banner: Control
+var end_step := 0   # 0 = VICTORY/DEFEAT, 1 = MVP / SMVP, 2 = kill board
+var next_btn: Button
 var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 
 
@@ -532,6 +534,37 @@ func _show_end() -> void:
 	banner.set_meta("color", color)
 	msg_label.text = ""
 	msg_timer = 0.0
+	end_step = 0
+	next_btn.visible = true
+
+
+## NEXT button (or Enter): VICTORY -> MVP / SMVP -> kill board.
+func _on_next() -> void:
+	if not game_over:
+		return
+	end_step = mini(end_step + 1, 2)
+	end_t = maxf(end_t, 1.0)
+	banner.queue_redraw()
+	if end_step >= 2:
+		next_btn.visible = false
+		show_msg("R = find a new match   Esc = menu", 9999.0)
+
+
+## [mvp, smvp]: best player on the winning (or leading) team, best on the other team.
+func _mvp_pair() -> Array:
+	var lead := 0 if score[0] >= score[1] else 1
+	if game_over and winner != -1:
+		lead = winner
+	var mvp = null
+	var smvp = null
+	for u in units:
+		if u.gone:
+			continue
+		if u.team == lead and (mvp == null or board_points(u) > board_points(mvp)):
+			mvp = u
+		if u.team != lead and (smvp == null or board_points(u) > board_points(smvp)):
+			smvp = u
+	return [mvp, smvp]
 
 
 func _my_team() -> int:
@@ -549,9 +582,12 @@ func _draw_banner() -> void:
 	var w := COLS * TILE
 	var cy := ROWS * TILE / 2.0
 	var grow := clampf(end_t / 0.35, 0.0, 1.0)              # the band opens from the middle
-	var fade := clampf(1.0 - (end_t - 4.0) / 0.5, 0.0, 1.0)  # after 4 s it fades, then the board shows
-	if fade <= 0:
+	if end_step == 1:
+		_draw_mvp()
 		return
+	if end_step >= 2:
+		return
+	var fade := 1.0
 	banner.draw_rect(Rect2(0, 0, w, ROWS * TILE), Color(0, 0, 0, 0.45 * fade))
 	var half := 560.0 * grow
 	var band := Rect2(w / 2.0 - half, cy - 70, half * 2, 140)
@@ -570,7 +606,45 @@ func _draw_banner() -> void:
 		var a := clampf((end_t - 0.35) / 0.3, 0.0, 1.0) * fade
 		banner.draw_string(f, Vector2(0, cy + 34), word, HORIZONTAL_ALIGNMENT_CENTER, w, 96, Color(c.lightened(0.5), a))
 		banner.draw_string(f, Vector2(0, cy + 115), "BLUE  %d  -  %d  RED" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
-		banner.draw_string(f, Vector2(0, cy + 160), "R = find a new match     Esc = menu", HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.7 * a))
+		banner.draw_string(f, Vector2(0, cy + 160), "NEXT = see MVP     R = find a new match     Esc = menu", HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.7 * a))
+
+
+
+## Second end screen: two cards, MVP (gold) and SMVP (silver).
+func _draw_mvp() -> void:
+	var w := COLS * TILE
+	var h := ROWS * TILE
+	var f := ThemeDB.fallback_font
+	banner.draw_rect(Rect2(0, 0, w, h), Color(0, 0, 0, 0.6))
+	banner.draw_string(f, Vector2(0, 120), "BEST PLAYERS", HORIZONTAL_ALIGNMENT_CENTER, w, 44, Color(1, 1, 1, 0.95))
+	var pair := _mvp_pair()
+	var kinds := [["MVP", Color(1, 0.82, 0.25), "best of the winning team"], ["SMVP", Color(0.7, 0.82, 1.0), "best of the other team"]]
+	if winner == -1:
+		kinds[0][2] = "best of the leading team"
+	for i in 2:
+		var u = pair[i]
+		var gold: Color = kinds[i][1]
+		var cx := w / 2.0 + (i * 2 - 1) * 210.0
+		var card := Rect2(cx - 180, 160, 360, 400)
+		banner.draw_rect(card, Color(gold.darkened(0.8), 0.92))
+		banner.draw_rect(card, gold, false, 3)
+		banner.draw_rect(Rect2(card.position, Vector2(card.size.x, 70)), Color(gold, 0.85))
+		banner.draw_string(f, Vector2(card.position.x, card.position.y + 52), kinds[i][0], HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 46, Color(0.08, 0.08, 0.1))
+		banner.draw_string(f, Vector2(card.position.x, card.position.y + 98), kinds[i][2], HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 16, Color(1, 1, 1, 0.7))
+		if u == null:
+			banner.draw_string(f, Vector2(card.position.x, card.position.y + 230), "nobody", HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 30, Color(1, 1, 1, 0.5))
+			continue
+		# soldier: team-colored circle with a gold ring
+		var head := Vector2(cx, card.position.y + 165)
+		banner.draw_circle(head, 44, gold)
+		banner.draw_circle(head, 38, TEAM_COLORS[u.team])
+		banner.draw_rect(Rect2(head.x + 18, head.y - 7, 34, 14), Color(0.15, 0.15, 0.18))
+		var me: bool = u.is_player and u.is_local()
+		var nc: Color = Color(1, 0.95, 0.5) if me else Color.WHITE
+		banner.draw_string(f, Vector2(card.position.x, card.position.y + 250), u.board_name, HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 32, nc)
+		banner.draw_string(f, Vector2(card.position.x, card.position.y + 280), TEAM_NAMES[u.team], HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 18, TEAM_COLORS[u.team])
+		banner.draw_string(f, Vector2(card.position.x, card.position.y + 330), "K %d    D %d    A %d" % [u.kills, u.deaths, u.assists], HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 24, Color.WHITE)
+		banner.draw_string(f, Vector2(card.position.x, card.position.y + 368), "Flags %d    Points %d" % [u.caps, board_points(u)], HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 20, Color(1, 1, 1, 0.8))
 
 
 func _return_flag(f) -> void:
@@ -648,6 +722,12 @@ func _build_hud() -> void:
 	banner.draw.connect(_draw_banner)
 	layer.add_child(banner)
 	layer.move_child(banner, settings.get_index())   # under the Esc menu
+	next_btn = _menu_button("NEXT", Color(1, 0.85, 0.3))
+	next_btn.position = Vector2(COLS * TILE / 2.0 - 95, ROWS * TILE - 120)
+	next_btn.visible = false
+	next_btn.pressed.connect(_on_next)
+	layer.add_child(next_btn)
+	layer.move_child(next_btn, settings.get_index())   # under the Esc menu
 	sfx = Sfx.new()
 	add_child(sfx)
 
@@ -681,13 +761,12 @@ func _process(delta: float) -> void:
 	_update_score()
 	_sounds()
 	if game_over:
-		var was := end_t
 		end_t += delta
 		banner.queue_redraw()
-		if was < 4.5 and end_t >= 4.5:   # banner gone, board shows: keep the R / Esc hint
-			show_msg("R = find a new match   Esc = menu", 9999.0)
+		if Input.is_action_just_pressed("ui_accept") and end_step < 2 and not settings.visible:
+			_on_next()
 	var show_board: bool = Input.is_physical_key_pressed(KEY_TAB) or TouchControls.state.board \
-			or (game_over and end_t > 4.0)
+			or (game_over and end_step >= 2)
 	if show_board:
 		board_t -= delta
 		if board_t <= 0 or not board.visible:
@@ -1019,16 +1098,12 @@ func _fill_board() -> void:
 	v.add_theme_constant_override("separation", 6)
 	board.add_child(v)
 
+	var pair := _mvp_pair()
+	var mvp = pair[0]
+	var smvp = pair[1]
 	var lead := 0 if score[0] >= score[1] else 1
-	var mvp = null
-	var smvp = null
-	for u in units:
-		if u.gone:
-			continue
-		if u.team == lead and (mvp == null or board_points(u) > board_points(mvp)):
-			mvp = u
-		if u.team != lead and (smvp == null or board_points(u) > board_points(smvp)):
-			smvp = u
+	if game_over and winner != -1:
+		lead = winner
 
 	var grid := GridContainer.new()
 	grid.columns = 7

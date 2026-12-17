@@ -158,8 +158,7 @@ func _host() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	room_rank = Ranks.my_rank()
-	var look := Profile.my_look()
-	players = {1: {"name": _my_name(), "team": BLUE, "rank": room_rank, "icon": look[0], "ring": look[1]}}
+	players = {1: {"name": _my_name(), "team": BLUE, "rank": room_rank, "avatar": Profile.my_avatar_bytes()}}
 	room_id = randi_range(100000, 999999)
 	finder = PacketPeerUDP.new()
 	finder.bind(FIND_PORT)
@@ -277,8 +276,9 @@ func _search_addresses() -> Array:
 func _on_connected() -> void:
 	status.text = "Joined! Wait for the host to press START."
 	register.rpc_id(1, _my_name(), Ranks.my_rank())
-	var look := Profile.my_look()
-	set_look.rpc_id(1, look[0], look[1])
+	var png := Profile.my_avatar_bytes()
+	if not png.is_empty():
+		set_avatar.rpc_id(1, png)
 
 
 func _on_failed() -> void:
@@ -348,15 +348,14 @@ func request_swap() -> void:
 		_sync_all()
 
 
-## Someone tells the host their profile look (picture + ring color).
+## Someone sends the host their profile picture (small PNG).
 @rpc("any_peer", "reliable")
-func set_look(icon: int, ring: int) -> void:
+func set_avatar(png: PackedByteArray) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if players.has(id):
-		players[id]["icon"] = icon
-		players[id]["ring"] = ring
+	if players.has(id) and png.size() <= 200000:
+		players[id]["avatar"] = png
 		_sync_all()
 
 

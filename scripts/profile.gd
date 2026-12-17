@@ -1,75 +1,57 @@
 extends RefCounted
-## Your profile look: a picture (icon) on your soldier and a ring color.
-## Saved with your account in user://accounts.cfg (keys "icon" and "ring").
+## Your profile picture: any picture file you choose from your computer.
+## It is cut to a circle, made small (96 x 96) and saved on this PC in
+## user://avatars/<account>.png. Friends get a copy when you play together.
 
-const ICONS := ["None", "Star", "Crown", "Bolt", "Heart", "Diamond", "Flame", "Shield"]
-const RINGS := [
-	Color(1, 1, 1),          # White
-	Color(1, 0.82, 0.2),     # Gold
-	Color(0.3, 1, 0.5),      # Green
-	Color(0.35, 0.9, 1),     # Cyan
-	Color(0.75, 0.45, 1),    # Purple
-	Color(1, 0.45, 0.8),     # Pink
-	Color(1, 0.55, 0.15),    # Orange
-	Color(0.15, 0.15, 0.15), # Black
-]
-const RING_NAMES := ["White", "Gold", "Green", "Cyan", "Purple", "Pink", "Orange", "Black"]
-const SAVE_PATH := "user://accounts.cfg"
+const SIZE := 96
 
 
-## [icon, ring] for the logged-in account.
-static func my_look() -> Array:
-	var key: String = Engine.get_meta("account", "").to_lower()
-	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
-	return [clampi(cfg.get_value(key, "icon", 0), 0, ICONS.size() - 1),
-			clampi(cfg.get_value(key, "ring", 0), 0, RINGS.size() - 1)]
+static func _path(account: String) -> String:
+	var safe := ""
+	for ch in account.to_lower():
+		safe += ch if ch.is_valid_identifier() or ch.is_valid_int() else "_"
+	return "user://avatars/%s.png" % safe
 
 
-static func save_my_look(icon: int, ring: int) -> void:
-	var key: String = Engine.get_meta("account", "").to_lower()
-	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
-	if key == "" or not cfg.has_section(key):
-		return
-	cfg.set_value(key, "icon", icon)
-	cfg.set_value(key, "ring", ring)
-	cfg.save(SAVE_PATH)
+## The logged-in account's picture as PNG bytes (empty = no picture).
+static func my_avatar_bytes() -> PackedByteArray:
+	var p := _path(Engine.get_meta("account", ""))
+	if FileAccess.file_exists(p):
+		return FileAccess.get_file_as_bytes(p)
+	return PackedByteArray()
 
 
-## Draws picture number `icon` centered at c, about `s` pixels wide.
-static func draw_icon(ci: CanvasItem, icon: int, c: Vector2, s: float, col: Color) -> void:
-	var r := s / 2.0
-	match icon:
-		1:   # Star
-			var pts := PackedVector2Array()
-			for i in 10:
-				var a := -PI / 2 + i * PI / 5
-				pts.append(c + Vector2.RIGHT.rotated(a) * (r if i % 2 == 0 else r * 0.45))
-			ci.draw_colored_polygon(pts, col)
-		2:   # Crown
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-r, r * 0.6), c + Vector2(-r, -r * 0.5), c + Vector2(-r * 0.5, 0),
-				c + Vector2(0, -r * 0.8), c + Vector2(r * 0.5, 0), c + Vector2(r, -r * 0.5),
-				c + Vector2(r, r * 0.6)]), col)
-		3:   # Bolt
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(r * 0.2, -r), c + Vector2(-r * 0.6, r * 0.15), c + Vector2(-r * 0.05, r * 0.15),
-				c + Vector2(-r * 0.3, r), c + Vector2(r * 0.6, -r * 0.2), c + Vector2(r * 0.05, -r * 0.2)]), col)
-		4:   # Heart
-			ci.draw_circle(c + Vector2(-r * 0.45, -r * 0.25), r * 0.5, col)
-			ci.draw_circle(c + Vector2(r * 0.45, -r * 0.25), r * 0.5, col)
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-r * 0.93, -r * 0.05), c + Vector2(r * 0.93, -r * 0.05), c + Vector2(0, r * 0.9)]), col)
-		5:   # Diamond
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(0, -r), c + Vector2(r * 0.7, 0), c + Vector2(0, r), c + Vector2(-r * 0.7, 0)]), col)
-		6:   # Flame
-			ci.draw_circle(c + Vector2(0, r * 0.3), r * 0.6, col)
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-r * 0.6, r * 0.3), c + Vector2(-r * 0.2, -r * 0.4), c + Vector2(0, -r),
-				c + Vector2(r * 0.3, -r * 0.3), c + Vector2(r * 0.6, r * 0.3)]), col)
-		7:   # Shield
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-r * 0.8, -r * 0.8), c + Vector2(r * 0.8, -r * 0.8), c + Vector2(r * 0.8, 0),
-				c + Vector2(0, r), c + Vector2(-r * 0.8, 0)]), col)
+## Load a picture file, cut it to a circle and save it. Returns "" or an error text.
+static func save_avatar_from_file(file: String) -> String:
+	var img := Image.load_from_file(file)
+	if img == null or img.is_empty():
+		return "Could not open that picture. Use a PNG, JPG or WEBP file."
+	img.convert(Image.FORMAT_RGBA8)
+	var side := mini(img.get_width(), img.get_height())
+	img = img.get_region(Rect2i((img.get_width() - side) / 2, (img.get_height() - side) / 2, side, side))
+	img.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
+	var r := SIZE / 2.0
+	for y in SIZE:
+		for x in SIZE:
+			var d := Vector2(x + 0.5 - r, y + 0.5 - r).length()
+			if d > r - 1.0:
+				var c := img.get_pixel(x, y)
+				c.a *= clampf(r - d, 0.0, 1.0)
+				img.set_pixel(x, y, c)
+	DirAccess.make_dir_recursive_absolute("user://avatars")
+	var err := img.save_png(_path(Engine.get_meta("account", "")))
+	return "" if err == OK else "Could not save the picture."
+
+
+static func remove_my_avatar() -> void:
+	DirAccess.remove_absolute(_path(Engine.get_meta("account", "")))
+
+
+## PNG bytes -> texture (null if empty or broken).
+static func texture_from_bytes(bytes: PackedByteArray) -> Texture2D:
+	if bytes.is_empty() or bytes.size() > 200000:
+		return null
+	var img := Image.new()
+	if img.load_png_from_buffer(bytes) != OK:
+		return null
+	return ImageTexture.create_from_image(img)

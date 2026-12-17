@@ -68,7 +68,7 @@ func _ready() -> void:
 	box.add_child(profile)
 
 	var info := Label.new()
-	info.text = "Single: you + 2 bots vs 3 bots\nTogether: play with your friends\nRanking: ranked matches, Bronze I to GOD\nProfile Custom: your soldier's picture and ring"
+	info.text = "Single: you + 2 bots vs 3 bots\nTogether: play with your friends\nRanking: ranked matches, Bronze I to GOD\nProfile Custom: choose your profile picture"
 	info.add_theme_font_size_override("font_size", 18)
 	info.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 	box.add_child(info)

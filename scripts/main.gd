@@ -223,8 +223,7 @@ func _ready() -> void:
 			u.peer_id = id
 			u.pname = players[id].name
 			u.board_name = u.pname
-			u.icon = clampi(players[id].get("icon", 0), 0, Profile.ICONS.size() - 1)
-			u.ring = clampi(players[id].get("ring", 0), 0, Profile.RINGS.size() - 1)
+			u.avatar = Profile.texture_from_bytes(players[id].get("avatar", PackedByteArray()))
 			u.puppet = not is_host
 		if not is_host:
 			bullet_layer = Node2D.new()
@@ -399,9 +398,7 @@ func _spawn(team: int, is_player: bool, role: String):
 	units.append(u)
 	if is_player:
 		u.board_name = "You"
-		var look := Profile.my_look()
-		u.icon = look[0]
-		u.ring = look[1]
+		u.avatar = Profile.texture_from_bytes(Profile.my_avatar_bytes())
 	else:
 		bot_count[team] += 1
 		u.board_name = "Bot %d" % bot_count[team]
@@ -646,9 +643,10 @@ func _draw_mvp() -> void:
 		var head := Vector2(cx, card.position.y + 165)
 		banner.draw_circle(head, 44, gold)
 		banner.draw_circle(head, 38, TEAM_COLORS[u.team])
-		if u.is_player and u.icon > 0:
-			Profile.draw_icon(banner, u.icon, head + Vector2(-6, 0), 36, Color.WHITE)
-		banner.draw_rect(Rect2(head.x + 18, head.y - 7, 34, 14), Color(0.15, 0.15, 0.18))
+		if u.avatar:
+			banner.draw_texture_rect(u.avatar, Rect2(head - Vector2(40, 40), Vector2(80, 80)), false)
+		else:
+			banner.draw_rect(Rect2(head.x + 18, head.y - 7, 34, 14), Color(0.15, 0.15, 0.18))
 		var me: bool = u.is_player and u.is_local()
 		var nc: Color = Color(1, 0.95, 0.5) if me else Color.WHITE
 		banner.draw_string(f, Vector2(card.position.x, card.position.y + 250), u.board_name, HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 32, nc)
@@ -708,13 +706,14 @@ func _draw_portrait(u, top: Vector2, f: Font) -> void:
 	# picture: the soldier, like on the map
 	var c := Vector2(top.x, top.y + 22)
 	var body: Color = tc.darkened(0.7) if dead else tc
-	top_bar.draw_circle(c, 15, body)
-	top_bar.draw_line(c, c + Vector2(22, 0) if u.team == 0 else c + Vector2(-22, 0), Color(0.12, 0.12, 0.12, 0.6 if dead else 1.0), 5)
-	if u.is_player:
-		var rc: Color = Profile.RINGS[u.ring]
-		top_bar.draw_arc(c, 17, 0, TAU, 32, Color(rc, 0.5 if dead else 1.0), 3 if u.is_local() else 2)
-		if u.icon > 0:
-			Profile.draw_icon(top_bar, u.icon, c + Vector2(-2, 0), 14, Color(1, 1, 1, 0.4 if dead else 0.95))
+	if u.avatar:
+		top_bar.draw_circle(c, 17, body)
+		top_bar.draw_texture_rect(u.avatar, Rect2(c - Vector2(15, 15), Vector2(30, 30)), false, Color(0.3, 0.3, 0.3) if dead else Color.WHITE)
+	else:
+		top_bar.draw_circle(c, 15, body)
+		top_bar.draw_line(c, c + Vector2(22, 0) if u.team == 0 else c + Vector2(-22, 0), Color(0.12, 0.12, 0.12, 0.6 if dead else 1.0), 5)
+	if u.is_player and u.is_local():
+		top_bar.draw_arc(c, 18, 0, TAU, 32, Color(1, 1, 1, 0.5 if dead else 1.0), 2)
 	if dead:
 		top_bar.draw_line(c + Vector2(-8, -8), c + Vector2(8, 8), Color(0, 0, 0, 0.7), 3)
 		top_bar.draw_line(c + Vector2(8, -8), c + Vector2(-8, 8), Color(0, 0, 0, 0.7), 3)

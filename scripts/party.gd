@@ -158,8 +158,7 @@ func _open_party(msg: String) -> void:
 	finder = PacketPeerUDP.new()
 	finder.set_broadcast_enabled(true)
 	finder.bind(FIND_PORT, _bind_ip())
-	var look := Profile.my_look()
-	players = {1: {"name": _my_name(), "team": 0, "rank": Ranks.my_rank(), "icon": look[0], "ring": look[1]}}
+	players = {1: {"name": _my_name(), "team": 0, "rank": Ranks.my_rank(), "avatar": Profile.my_avatar_bytes()}}
 	code_label.text = "PARTY CODE:  %d     (friends type it to join you)" % code
 	status.text = msg
 	join_edit.editable = true
@@ -210,8 +209,9 @@ func _connect_to(ip: String) -> void:
 func _on_connected() -> void:
 	var team: int = Engine.get_meta("match_team", 0)
 	register.rpc_id(1, _my_name(), Ranks.my_rank(), team, Engine.get_meta("match_size", 0))
-	var look := Profile.my_look()
-	set_look.rpc_id(1, look[0], look[1])
+	var png := Profile.my_avatar_bytes()
+	if not png.is_empty():
+		set_avatar.rpc_id(1, png)
 	status.text = "Joined! Waiting for the leader to press START." if team == 0 else "Match found! Get ready..."
 
 
@@ -254,15 +254,14 @@ func refused(why: String) -> void:
 	_open_party(why)
 
 
-## Someone tells the host their profile look (picture + ring color).
+## Someone sends the host their profile picture (small PNG).
 @rpc("any_peer", "reliable")
-func set_look(icon: int, ring: int) -> void:
+func set_avatar(png: PackedByteArray) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if players.has(id):
-		players[id]["icon"] = icon
-		players[id]["ring"] = ring
+	if players.has(id) and png.size() <= 200000:
+		players[id]["avatar"] = png
 		_sync_all()
 
 

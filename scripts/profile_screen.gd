@@ -1,24 +1,20 @@
 extends Control
-## PROFILE CUSTOM: pick the picture on your soldier and your ring color.
+## PROFILE CUSTOM: choose your profile picture from a file on your computer.
 
 const Background = preload("res://scripts/background.gd")
 const Profile = preload("res://scripts/profile.gd")
 const Ranks = preload("res://scripts/ranks.gd")
 
-var icon := 0
-var ring := 0
 var preview: Control
-var icon_btns := []
-var ring_btns := []
-var saved_msg: Label
+var tex: Texture2D
+var msg: Label
+var dialog: FileDialog
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Background.add_to(self)
-	var look := Profile.my_look()
-	icon = look[0]
-	ring = look[1]
+	tex = Profile.texture_from_bytes(Profile.my_avatar_bytes())
 
 	var title := Label.new()
 	title.text = "PROFILE CUSTOM"
@@ -29,11 +25,15 @@ func _ready() -> void:
 	title.add_theme_color_override("font_outline_color", Color.BLACK)
 	add_child(title)
 
-	# Left: big preview of your soldier, name and rank.
 	var card := Panel.new()
 	card.position = Vector2(90, 130)
 	card.size = Vector2(380, 470)
-	card.add_theme_stylebox_override("panel", _box(Color(0.04, 0.05, 0.09, 0.85), Color(1, 0.95, 0.5)))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.05, 0.09, 0.85)
+	sb.border_color = Color(1, 0.95, 0.5)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	card.add_theme_stylebox_override("panel", sb)
 	add_child(card)
 	preview = Control.new()
 	preview.position = card.position
@@ -42,40 +42,38 @@ func _ready() -> void:
 	preview.draw.connect(_draw_preview)
 	add_child(preview)
 
-	# Right: pictures and ring colors.
 	var right := VBoxContainer.new()
-	right.position = Vector2(530, 130)
-	right.add_theme_constant_override("separation", 14)
+	right.position = Vector2(530, 150)
+	right.add_theme_constant_override("separation", 18)
 	add_child(right)
-	right.add_child(_label("Picture on your soldier", 24))
-	var ig := GridContainer.new()
-	ig.columns = 4
-	ig.add_theme_constant_override("h_separation", 12)
-	ig.add_theme_constant_override("v_separation", 12)
-	right.add_child(ig)
-	for i in Profile.ICONS.size():
-		var b := _choice_button()
-		b.tooltip_text = Profile.ICONS[i]
-		b.draw.connect(_draw_icon_button.bind(b, i))
-		b.pressed.connect(func(): icon = i; _changed())
-		ig.add_child(b)
-		icon_btns.append(b)
-	right.add_child(_label("Ring color", 24))
-	var rg := GridContainer.new()
-	rg.columns = 4
-	rg.add_theme_constant_override("h_separation", 12)
-	rg.add_theme_constant_override("v_separation", 12)
-	right.add_child(rg)
-	for i in Profile.RINGS.size():
-		var b := _choice_button()
-		b.tooltip_text = Profile.RING_NAMES[i]
-		b.draw.connect(_draw_ring_button.bind(b, i))
-		b.pressed.connect(func(): ring = i; _changed())
-		rg.add_child(b)
-		ring_btns.append(b)
-	saved_msg = _label("", 18)
-	saved_msg.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
-	right.add_child(saved_msg)
+	right.add_child(_label("Your profile picture", 28))
+	right.add_child(_label("Choose any picture file from your computer\n(PNG, JPG or WEBP). It is cut to a circle.", 18))
+	var choose := _button("CHOOSE PICTURE...", Color(0.3, 0.6, 1.0))
+	choose.pressed.connect(func(): dialog.popup_centered(Vector2i(900, 560)))
+	right.add_child(choose)
+	var remove := _button("REMOVE PICTURE", Color(1.0, 0.35, 0.35))
+	remove.pressed.connect(func():
+		Profile.remove_my_avatar()
+		tex = null
+		msg.text = "Picture removed."
+		preview.queue_redraw())
+	right.add_child(remove)
+	msg = _label("", 18)
+	msg.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
+	right.add_child(msg)
+	if OS.has_feature("web"):
+		choose.disabled = true
+		remove.disabled = true
+		msg.text = "Download the PC version to choose a picture."
+
+	dialog = FileDialog.new()
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.use_native_dialog = true
+	dialog.title = "Choose your profile picture"
+	dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Pictures"])
+	dialog.file_selected.connect(_on_file)
+	add_child(dialog)
 
 	var back := Button.new()
 	back.text = "BACK"
@@ -86,64 +84,47 @@ func _ready() -> void:
 	add_child(back)
 
 
-func _changed() -> void:
-	Profile.save_my_look(icon, ring)
-	saved_msg.text = "Saved! Your friends see it too when you play together."
+func _on_file(path: String) -> void:
+	var err := Profile.save_avatar_from_file(path)
+	if err != "":
+		msg.add_theme_color_override("font_color", Color(1, 0.6, 0.5))
+		msg.text = err
+		return
+	msg.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
+	msg.text = "Saved! Friends see it too when you play together."
+	tex = Profile.texture_from_bytes(Profile.my_avatar_bytes())
 	preview.queue_redraw()
-	for b in icon_btns + ring_btns:
-		b.queue_redraw()
 
 
 func _draw_preview() -> void:
 	var f := ThemeDB.fallback_font
 	var w := preview.size.x
 	var c := Vector2(w / 2, 190)
-	var team_c := Color(0.3, 0.6, 1.0)
-	preview.draw_circle(c, 90, team_c)
-	preview.draw_line(c + Vector2(80, 0), c + Vector2(135, 0), Color(0.12, 0.12, 0.12), 26)
-	preview.draw_arc(c, 98, 0, TAU, 64, Profile.RINGS[ring], 10)
-	Profile.draw_icon(preview, icon, c, 90, Color(1, 1, 1, 0.95))
+	preview.draw_circle(c, 104, Color(1, 0.95, 0.5))
+	if tex:
+		preview.draw_texture_rect(tex, Rect2(c - Vector2(100, 100), Vector2(200, 200)), false)
+	else:
+		preview.draw_circle(c, 100, Color(0.3, 0.6, 1.0))
+		preview.draw_string(f, Vector2(0, c.y + 10), "no picture", HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1, 1, 1, 0.8))
 	var name: String = Engine.get_meta("account", "")
-	preview.draw_string(f, Vector2(0, 350), name, HORIZONTAL_ALIGNMENT_CENTER, w, 34, Color.WHITE)
+	preview.draw_string(f, Vector2(0, 360), name, HORIZONTAL_ALIGNMENT_CENTER, w, 34, Color.WHITE)
 	var rank := Ranks.my_rank()
-	preview.draw_string(f, Vector2(0, 392), Ranks.NAMES[rank], HORIZONTAL_ALIGNMENT_CENTER, w, 24, Ranks.color_of(rank))
-	preview.draw_string(f, Vector2(0, 440), "%s  /  %s ring" % [Profile.ICONS[icon], Profile.RING_NAMES[ring]], HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(1, 1, 1, 0.7))
+	preview.draw_string(f, Vector2(0, 402), Ranks.NAMES[rank], HORIZONTAL_ALIGNMENT_CENTER, w, 24, Ranks.color_of(rank))
 
 
-func _draw_icon_button(b: Button, i: int) -> void:
-	var c := b.size / 2
-	b.draw_circle(c, 30, Color(0.3, 0.6, 1.0))
-	if i == 0:
-		b.draw_string(ThemeDB.fallback_font, Vector2(0, c.y + 6), "none", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 16, Color(1, 1, 1, 0.8))
-	Profile.draw_icon(b, i, c, 34, Color.WHITE)
-	if i == icon:
-		b.draw_rect(Rect2(Vector2(2, 2), b.size - Vector2(4, 4)), Color(1, 0.95, 0.5), false, 4)
-
-
-func _draw_ring_button(b: Button, i: int) -> void:
-	var c := b.size / 2
-	b.draw_circle(c, 30, Color(0.3, 0.6, 1.0))
-	b.draw_arc(c, 30, 0, TAU, 40, Profile.RINGS[i], 7)
-	if i == ring:
-		b.draw_rect(Rect2(Vector2(2, 2), b.size - Vector2(4, 4)), Color(1, 0.95, 0.5), false, 4)
-
-
-func _choice_button() -> Button:
+func _button(t: String, color: Color) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(84, 84)
-	var sb := _box(Color(0.04, 0.05, 0.09, 0.8), Color(1, 1, 1, 0.25))
+	b.text = t
+	b.custom_minimum_size = Vector2(360, 64)
+	b.add_theme_font_size_override("font_size", 26)
 	for s in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(s, sb if s == "normal" else _box(Color(0.12, 0.14, 0.2, 0.9), Color(1, 1, 1, 0.5)))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(color, 0.3 if s == "normal" else 0.55)
+		sb.border_color = color
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(10)
+		b.add_theme_stylebox_override(s, sb)
 	return b
-
-
-func _box(bg: Color, border: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	return sb
 
 
 func _label(t: String, size: int) -> Label:

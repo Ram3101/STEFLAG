@@ -160,6 +160,7 @@ var is_host := true      # Together: the host runs the game, friends only send k
 var bullet_layer: Node2D # Together, on a friend's computer: draws the host's bullets
 
 var score_label: Label
+var top_bar: Control   # top: blue players | score + time | red players
 var msg_label: Label
 var hint_label: Label
 var rp_label: Label      # Ranking mode: "+25 RP" after the match
@@ -666,6 +667,55 @@ func _draw_energy() -> void:
 			return
 
 
+
+## Top bar: each team's players (picture, name, revive time when dead),
+## with the score and the time in the middle.
+func _draw_top_bar() -> void:
+	var f := ThemeDB.fallback_font
+	var cx := COLS * TILE / 2.0
+	var t := int(ceil(maxf(match_time, 0.0)))
+	# middle box: blue score | time | red score
+	var box := Rect2(cx - 105, 2, 210, 50)
+	top_bar.draw_rect(box, Color(0.04, 0.05, 0.09, 0.85))
+	top_bar.draw_rect(Rect2(box.position, Vector2(4, box.size.y)), TEAM_COLORS[0])
+	top_bar.draw_rect(Rect2(box.end.x - 4, box.position.y, 4, box.size.y), TEAM_COLORS[1])
+	top_bar.draw_string(f, Vector2(box.position.x + 8, 38), str(score[0]), HORIZONTAL_ALIGNMENT_CENTER, 50, 30, TEAM_COLORS[0].lightened(0.3))
+	top_bar.draw_string(f, Vector2(box.end.x - 58, 38), str(score[1]), HORIZONTAL_ALIGNMENT_CENTER, 50, 30, TEAM_COLORS[1].lightened(0.3))
+	top_bar.draw_string(f, Vector2(cx - 50, 30), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, 100, 24, Color.WHITE)
+	top_bar.draw_string(f, Vector2(cx - 50, 46), "first to %d" % WIN_SCORE, HORIZONTAL_ALIGNMENT_CENTER, 100, 11, Color(1, 1, 1, 0.6))
+	for team in 2:
+		var list := units.filter(func(u): return u.team == team and not u.gone)
+		for i in list.size():
+			var u = list[i]
+			var x: float = cx - 145 - i * 64 if team == 0 else cx + 145 + i * 64
+			_draw_portrait(u, Vector2(x, 0), f)
+
+
+func _draw_portrait(u, top: Vector2, f: Font) -> void:
+	var dead: bool = not u.alive
+	var card := Rect2(top.x - 30, top.y + 2, 60, 68)
+	top_bar.draw_rect(card, Color(0.04, 0.05, 0.09, 0.8))
+	var tc: Color = TEAM_COLORS[u.team]
+	top_bar.draw_rect(Rect2(card.position.x, card.end.y - 3, card.size.x, 3), tc.darkened(0.6) if dead else tc)
+	# picture: the soldier, like on the map
+	var c := Vector2(top.x, top.y + 22)
+	var body: Color = tc.darkened(0.7) if dead else tc
+	top_bar.draw_circle(c, 15, body)
+	top_bar.draw_line(c, c + Vector2(22, 0) if u.team == 0 else c + Vector2(-22, 0), Color(0.12, 0.12, 0.12, 0.6 if dead else 1.0), 5)
+	if u.is_player and u.is_local():
+		top_bar.draw_arc(c, 17, 0, TAU, 32, Color(1, 1, 1, 0.5 if dead else 1.0), 2)
+	if dead:
+		top_bar.draw_line(c + Vector2(-8, -8), c + Vector2(8, 8), Color(0, 0, 0, 0.7), 3)
+		top_bar.draw_line(c + Vector2(8, -8), c + Vector2(-8, 8), Color(0, 0, 0, 0.7), 3)
+	var name: String = u.board_name
+	if name.length() > 8:
+		name = name.substr(0, 7) + "."
+	var nc := Color(0.5, 0.5, 0.55) if dead else Color.WHITE
+	top_bar.draw_string(f, Vector2(card.position.x, top.y + 52), name, HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 12, nc)
+	if dead and not game_over:
+		top_bar.draw_string(f, Vector2(card.position.x, top.y + 66), "%ds" % int(ceil(maxf(u.respawn_t, 0.0))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 13, Color(1, 0.45, 0.4))
+
+
 func _return_flag(f) -> void:
 	if f.carrier:
 		f.carrier.carrying = null
@@ -708,7 +758,13 @@ func _build_hud() -> void:
 	add_child(layer)
 	score_label = _make_label(26)
 	score_label.position = Vector2(0, -4)
+	score_label.visible = false   # the top bar draws the score now
 	layer.add_child(score_label)
+	top_bar = Control.new()
+	top_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.draw.connect(_draw_top_bar)
+	layer.add_child(top_bar)
 
 	msg_label = _make_label(30)
 	msg_label.size = Vector2(COLS * TILE, 120)
@@ -782,6 +838,7 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 
 func _process(delta: float) -> void:
+	top_bar.queue_redraw()
 	energy_bar.queue_redraw()
 	# Kill board: show while Tab is held, and at the end of the match.
 	_update_score()
@@ -982,7 +1039,7 @@ func _send_state() -> void:
 	var us := []
 	for u in units:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
-				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired])
+				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -1016,6 +1073,7 @@ func net_state(st: Array) -> void:
 		u.caps = d[10]
 		u.energy = d[11]
 		u.tired = d[12]
+		u.respawn_t = d[13]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]

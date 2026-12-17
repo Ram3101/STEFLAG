@@ -1,0 +1,91 @@
+extends Node
+## Game sounds, made by code (no sound files needed).
+## play("shoot"), play("hit"), play("take"), play("score"), play("potion"),
+## play("victory"), play("defeat").
+
+const RATE := 22050
+var sounds := {}
+var players: Array[AudioStreamPlayer] = []
+var next := 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in 8:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		players.append(p)
+	sounds = {
+		"shoot": _make(_shoot(), -14.0),
+		"hit": _make(_hit(), -8.0),
+		"take": _make(_notes([660, 990], 0.09, "square"), -12.0),
+		"score": _make(_notes([523, 659, 784, 1047], 0.1, "square"), -10.0),
+		"potion": _make(_notes([880, 1175, 1568], 0.07, "sine"), -8.0),
+		"victory": _make(_notes([523, 659, 784, 1047, 784, 1047], 0.16, "square", 0.5), -8.0),
+		"defeat": _make(_notes([392, 349, 311, 262], 0.22, "square", 0.6), -8.0),
+	}
+
+
+func play(kind: String) -> void:
+	if not sounds.has(kind):
+		return
+	var p := players[next]
+	next = (next + 1) % players.size()
+	p.stream = sounds[kind][0]
+	p.volume_db = sounds[kind][1]
+	p.play()
+
+
+func _make(samples: PackedFloat32Array, vol: float) -> Array:
+	var data := PackedByteArray()
+	data.resize(samples.size() * 2)
+	for i in samples.size():
+		data.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 30000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	w.data = data
+	return [w, vol]
+
+
+func _shoot() -> PackedFloat32Array:
+	var n := int(RATE * 0.09)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / n
+		phase += (900.0 - 600.0 * t) / RATE
+		var tone := 1.0 if fmod(phase, 1.0) < 0.5 else -1.0
+		s[i] = (tone * 0.5 + randf_range(-1, 1) * 0.5) * (1.0 - t) * 0.8
+	return s
+
+
+func _hit() -> PackedFloat32Array:
+	var n := int(RATE * 0.12)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / n
+		phase += (180.0 - 100.0 * t) / RATE
+		s[i] = (sin(phase * TAU) * 0.8 + randf_range(-1, 1) * 0.3 * (1.0 - t)) * (1.0 - t)
+	return s
+
+
+func _notes(freqs: Array, each: float, wave: String, last_hold := 0.0) -> PackedFloat32Array:
+	var s := PackedFloat32Array()
+	for k in freqs.size():
+		var len := each + (last_hold if k == freqs.size() - 1 else 0.0)
+		var n := int(RATE * len)
+		var phase := 0.0
+		for i in n:
+			var t := float(i) / n
+			phase += float(freqs[k]) / RATE
+			var v := sin(phase * TAU)
+			if wave == "square":
+				v = 0.6 if fmod(phase, 1.0) < 0.5 else -0.6
+			var env := minf(1.0, t * 20.0) * (1.0 - t * 0.7)
+			s.append(v * env * 0.7)
+	return s

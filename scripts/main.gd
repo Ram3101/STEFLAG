@@ -5,6 +5,8 @@ const Unit = preload("res://scripts/unit.gd")
 const Flag = preload("res://scripts/flag.gd")
 const Ranks = preload("res://scripts/ranks.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
+const Sfx = preload("res://scripts/sfx.gd")
+const MATCH_TIME := 600.0   # 10 minutes: if no team has 10 points by then, it is a DRAW
 
 const TILE := 32
 const COLS := 40
@@ -163,6 +165,11 @@ var hint_label: Label
 var rp_label: Label      # Ranking mode: "+25 RP" after the match
 var rank_done := false
 var msg_timer := 0.0
+var match_time := MATCH_TIME
+var winner := -1           # set when the match ends: 0 blue, 1 red, -1 draw
+var end_t := 0.0           # seconds since the match ended (banner first, then the board)
+var sfx: Node
+var banner: Control
 var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 
 
@@ -404,6 +411,11 @@ func _physics_process(delta: float) -> void:
 		_send_state()
 	if game_over:
 		return
+	match_time -= delta
+	if match_time <= 0:
+		match_time = 0
+		_end_match(-1)   # time is up and nobody reached 10: DRAW
+		return
 	_update_potions(delta)
 	for f in flags:
 		if f.state == "dropped":
@@ -487,16 +499,78 @@ func _score(u) -> void:
 	u.caps += 1
 	_update_score()
 	if score[u.team] >= WIN_SCORE:
-		game_over = true
-		_ranked_result(u.team)
-		var who: String
-		if together:
-			who = "%s TEAM WINS!" % TEAM_NAMES[u.team]
-		else:
-			who = "YOU WIN!" if u.team == 0 else "RED TEAM WINS!"
-		show_msg("%s\nR = find a new match   Esc = menu" % who, 9999.0)
+		_end_match(u.team)
 	else:
 		show_msg("%s team scores!" % TEAM_NAMES[u.team])
+
+
+## The match is over: a team reached 10 points (win), or the 10 minutes ran out (draw).
+func _end_match(w: int) -> void:
+	if game_over:
+		return
+	game_over = true
+	winner = w
+	_ranked_result(w)
+	_show_end()
+
+
+## Everyone (host and friends): show VICTORY / DEFEAT / DRAW and play the sound.
+func _show_end() -> void:
+	end_t = 0.0
+	var mine := _my_team()
+	var word := "DRAW"
+	var color := Color(0.85, 0.85, 0.85)
+	if winner != -1:
+		if winner == mine:
+			word = "VICTORY"
+			color = Color(0.3, 0.95, 0.7)
+		else:
+			word = "DEFEAT"
+			color = Color(1.0, 0.3, 0.3)
+	sfx.play("defeat" if word == "DEFEAT" else "victory")
+	banner.set_meta("word", word)
+	banner.set_meta("color", color)
+	msg_label.text = ""
+	msg_timer = 0.0
+
+
+func _my_team() -> int:
+	for u in units:
+		if u.is_player and u.is_local():
+			return u.team
+	return 0
+
+
+func _draw_banner() -> void:
+	if not game_over:
+		return
+	var word: String = banner.get_meta("word", "")
+	var c: Color = banner.get_meta("color", Color.WHITE)
+	var w := COLS * TILE
+	var cy := ROWS * TILE / 2.0
+	var grow := clampf(end_t / 0.35, 0.0, 1.0)              # the band opens from the middle
+	var fade := clampf(1.0 - (end_t - 4.0) / 0.5, 0.0, 1.0)  # after 4 s it fades, then the board shows
+	if fade <= 0:
+		return
+	banner.draw_rect(Rect2(0, 0, w, ROWS * TILE), Color(0, 0, 0, 0.45 * fade))
+	var half := 560.0 * grow
+	var band := Rect2(w / 2.0 - half, cy - 70, half * 2, 140)
+	banner.draw_rect(band, Color(c.darkened(0.75), 0.85 * fade))
+	for i in 6:   # soft glow, brighter in the middle
+		var gw := half * (1.0 - i * 0.15)
+		banner.draw_rect(Rect2(w / 2.0 - gw, cy - 70, gw * 2, 140), Color(c, 0.04 * fade))
+	var line := Color(1, 1, 1, 0.8 * fade)
+	banner.draw_line(band.position, band.position + Vector2(band.size.x, 0), line, 2)
+	banner.draw_line(band.end - Vector2(band.size.x, 0), band.end, line, 2)
+	for x in [band.position.x, band.end.x]:
+		for y in [band.position.y, band.end.y]:
+			banner.draw_rect(Rect2(x - 8, y - 3, 16, 6), line)
+	if grow >= 1.0:
+		var f := ThemeDB.fallback_font
+		var a := clampf((end_t - 0.35) / 0.3, 0.0, 1.0) * fade
+		banner.draw_string(f, Vector2(0, cy + 34), word, HORIZONTAL_ALIGNMENT_CENTER, w, 96, Color(c.lightened(0.5), a))
+		banner.draw_string(f, Vector2(0, cy + 115), "BLUE  %d  -  %d  RED" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
+		banner.draw_string(f, Vector2(0, cy + 160), "R = find a new match     Esc = menu", HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.7 * a))
 
 
 func _return_flag(f) -> void:
@@ -568,6 +642,14 @@ func _build_hud() -> void:
 		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score"
 	layer.add_child(help)
 	_build_settings(layer)
+	banner = Control.new()
+	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.draw.connect(_draw_banner)
+	layer.add_child(banner)
+	layer.move_child(banner, settings.get_index())   # under the Esc menu
+	sfx = Sfx.new()
+	add_child(sfx)
 
 	board = PanelContainer.new()
 	var st := StyleBoxFlat.new()
@@ -582,7 +664,8 @@ func _build_hud() -> void:
 
 
 func _update_score() -> void:
-	score_label.text = "BLUE  %d  -  %d  RED      (first to %d)" % [score[0], score[1], WIN_SCORE]
+	var t := int(ceil(match_time))
+	score_label.text = "BLUE  %d  -  %d  RED      %d:%02d      (first to %d)" % [score[0], score[1], t / 60, t % 60, WIN_SCORE]
 
 
 func show_msg(text: String, secs := 2.5) -> void:
@@ -595,7 +678,16 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 func _process(delta: float) -> void:
 	# Kill board: show while Tab is held, and at the end of the match.
-	var show_board: bool = Input.is_physical_key_pressed(KEY_TAB) or TouchControls.state.board or game_over
+	_update_score()
+	_sounds()
+	if game_over:
+		var was := end_t
+		end_t += delta
+		banner.queue_redraw()
+		if was < 4.5 and end_t >= 4.5:   # banner gone, board shows: keep the R / Esc hint
+			show_msg("R = find a new match   Esc = menu", 9999.0)
+	var show_board: bool = Input.is_physical_key_pressed(KEY_TAB) or TouchControls.state.board \
+			or (game_over and end_t > 4.0)
 	if show_board:
 		board_t -= delta
 		if board_t <= 0 or not board.visible:
@@ -606,6 +698,40 @@ func _process(delta: float) -> void:
 		msg_timer -= delta
 		if msg_timer <= 0:
 			msg_label.text = ""
+
+
+# ---------- sounds ----------
+# A sound plays when something changes, so friends hear the same as the host.
+var snd_hp := {}
+var snd_flags := ["base", "base"]
+var snd_score := [0, 0]
+var snd_bullets := 0
+var snd_pots := [0.0, 0.0]
+
+func _sounds() -> void:
+	var bullets: int = net_bullets.size() if (together and not is_host) else get_tree().get_nodes_in_group("bullets").size()
+	if bullets > snd_bullets:
+		sfx.play("shoot")
+	snd_bullets = bullets
+	var hurt := false
+	for u in units:
+		var old: int = snd_hp.get(u, u.hp)
+		if u.hp < old:
+			hurt = true
+		snd_hp[u] = u.hp
+	if hurt:
+		sfx.play("hit")
+	for i in 2:
+		if flags[i].state == "carried" and snd_flags[i] != "carried":
+			sfx.play("take")
+		snd_flags[i] = flags[i].state
+	if score != snd_score and not game_over:
+		sfx.play("score")
+	snd_score = score.duplicate()
+	for i in potions.size():
+		if potions[i].wait > snd_pots[i] + 1.0:
+			sfx.play("potion")
+		snd_pots[i] = potions[i].wait
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -761,7 +887,7 @@ func _send_state() -> void:
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)
-	net_state.rpc([us, fs, bs, score, game_over, ps])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner])
 
 
 ## Friend: draw what the host sent.
@@ -796,9 +922,12 @@ func net_state(st: Array) -> void:
 	if score != st[3]:
 		score = st[3]
 		_update_score()
-	game_over = st[4]
-	if game_over:
-		_ranked_result(0 if score[0] >= WIN_SCORE else 1)
+	match_time = st[6]
+	if st[4] and not game_over:
+		game_over = true
+		winner = st[7]
+		_ranked_result(winner)
+		_show_end()
 
 
 var net_bullets := []
@@ -823,7 +952,7 @@ func net_restart(new_map: String) -> void:
 
 
 ## Ranking mode: win = +RP, lose = -RP, saved to your account.
-func _ranked_result(winner: int) -> void:
+func _ranked_result(win_team: int) -> void:
 	if rank_done or not together or not Engine.get_meta("ranked", false):
 		return
 	rank_done = true
@@ -833,10 +962,11 @@ func _ranked_result(winner: int) -> void:
 		if u.is_player and u.is_local():
 			my_team = u.team
 	var before := Ranks.my_rank()
-	var won := my_team == winner
-	var rp := Ranks.add_my_rp(Ranks.WIN_RP if won else -Ranks.LOSE_RP)
+	var won := my_team == win_team
+	var change := 0 if win_team == -1 else (Ranks.WIN_RP if won else -Ranks.LOSE_RP)
+	var rp := Ranks.add_my_rp(change)
 	var after := Ranks.rank_of(rp)
-	var text := ("+%d RP" % Ranks.WIN_RP) if won else ("-%d RP" % Ranks.LOSE_RP)
+	var text := "Draw: +0 RP" if win_team == -1 else (("+%d RP" % Ranks.WIN_RP) if won else ("-%d RP" % Ranks.LOSE_RP))
 	text += "   (%s, %d RP)" % [Ranks.NAMES[after], rp]
 	if after > before:
 		text += "\nRANK UP!"

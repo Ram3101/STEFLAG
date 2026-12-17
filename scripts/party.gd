@@ -115,6 +115,10 @@ func _ready() -> void:
 		join_edit.text = str(auto)
 		_join_party()
 	# Pressed R after a ranked match: start looking for a new one at once.
+	elif Engine.get_meta("auto_invite", "") != "":
+		pending_invite = Engine.get_meta("auto_invite", "")
+		Engine.set_meta("auto_invite", "")
+		status.text = "Inviting %s ..." % pending_invite
 	elif Engine.get_meta("auto_search", false):
 		Engine.set_meta("auto_search", false)
 		_on_start.call_deferred()
@@ -320,7 +324,20 @@ func start_game(p: Dictionary, map: String) -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
+var pending_invite := ""   # came from the menu's FRIENDS box: invite this friend
+var pending_t := 0.0
+
+
 func _process(delta: float) -> void:
+	# Wait until the friend's "I'm online" message arrives, then invite them.
+	if pending_invite != "":
+		pending_t += delta
+		if friends.seen.has(pending_invite.to_lower()):
+			friends.invite(pending_invite)
+			pending_invite = ""
+		elif pending_t > 5.0:
+			status.text = "%s is not online right now." % pending_invite
+			pending_invite = ""
 	if searching:
 		search_time += delta
 		status.text = "Finding a match ...  %d s" % int(search_time)

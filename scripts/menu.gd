@@ -2,12 +2,40 @@ extends Control
 ## Start menu: "Single" (you vs bots) and "Together" (friends online).
 
 const Background = preload("res://scripts/background.gd")
+const FriendsBox = preload("res://scripts/friends_box.gd")
+
+
+var friend_msg: Label
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 	Background.add_to(self)
+
+	# FRIENDS box on the right (not in the browser version: it can't reach friends).
+	if not OS.has_feature("web"):
+		var friends := FriendsBox.new()
+		friends.popup_center = Vector2(515, 360)
+		friends.message.connect(func(t): friend_msg.text = t)
+		# Invite from here: open a Ranked party and send the invite from there.
+		friends.on_invite = func(n: String):
+			Engine.set_meta("auto_invite", n)
+			Engine.set_meta("mode", "together")
+			Engine.set_meta("ranked", true)
+			get_tree().change_scene_to_file("res://party.tscn")
+		# A friend invited us: go to their party or room.
+		friends.accepted.connect(func(c: int, kind: String):
+			Engine.set_meta("auto_join", c)
+			Engine.set_meta("mode", "together")
+			Engine.set_meta("ranked", kind == "party")
+			get_tree().change_scene_to_file("res://party.tscn" if kind == "party" else "res://lobby.tscn"))
+		add_child(friends)
+	friend_msg = Label.new()
+	friend_msg.position = Vector2(90, 660)
+	friend_msg.add_theme_font_size_override("font_size", 18)
+	friend_msg.add_theme_color_override("font_color", Color(0.85, 1, 0.85))
+	add_child(friend_msg)
 
 	# Everything sits on the left side of the screen.
 	var box := VBoxContainer.new()

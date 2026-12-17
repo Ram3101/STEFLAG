@@ -16,6 +16,7 @@ var get_code: Callable = func(): return 0       # our party/room code (0 = can't
 var can_invite: Callable = func(): return true  # is there room to invite someone?
 var kind := "party"                             # "party" (Ranked) or "room" (Together)
 var popup_center := Vector2(505, 320)           # where the invite popup shows
+var on_invite := Callable()                     # set = do this instead of sending (menu screen)
 
 var hello := PacketPeerUDP.new()
 var hello_t := 0.0
@@ -247,6 +248,9 @@ func _on_menu(id: int) -> void:
 
 
 func invite(n: String) -> void:
+	if on_invite.is_valid():
+		on_invite.call(n)
+		return
 	var code: int = get_code.call()
 	if not seen.has(n.to_lower()) or code == 0:
 		return

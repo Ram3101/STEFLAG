@@ -1,6 +1,9 @@
 # STEFLAG
 2 team, 1 team 3 player. Steal enemy flag and take home to win. Which team get 10 point first, that win.
 
+## Play in your browser
+**[Click here to play STEFLAG](https://ram3101.github.io/STEFLAG/play/)** (Single mode only in the browser).
+
 ## How to open
 Open this folder in **Godot 4.8** (Import > `project.godot`), then press Play.
 

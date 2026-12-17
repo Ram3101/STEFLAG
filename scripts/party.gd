@@ -114,6 +114,10 @@ func _ready() -> void:
 	if auto != 0:
 		join_edit.text = str(auto)
 		_join_party()
+	# Pressed R after a ranked match: start looking for a new one at once.
+	elif Engine.get_meta("auto_search", false):
+		Engine.set_meta("auto_search", false)
+		_on_start.call_deferred()
 
 
 ## We said ACCEPT to a friend's invite.

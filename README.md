@@ -6,6 +6,7 @@
 
 ## Download for Windows (all modes)
 **[Download STEFLAG-windows.zip](https://ram3101.github.io/STEFLAG/download/STEFLAG-windows.zip)**, unzip it, double-click **STEFLAG.exe**.
+The game updates itself when it opens (it downloads only the small STEFLAG-update.pck).
 If Windows shows "Windows protected your PC", click **More info** then **Run anyway** (the game is not signed).
 
 ## How to open

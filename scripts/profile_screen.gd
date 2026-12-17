@@ -47,7 +47,7 @@ func _ready() -> void:
 	right.add_theme_constant_override("separation", 18)
 	add_child(right)
 	right.add_child(_label("Your profile picture", 28))
-	right.add_child(_label("Choose any picture file from your computer\n(PNG, JPG or WEBP). It is cut to a circle.", 18))
+	right.add_child(_label("Choose any file from your computer. Pictures work:\nPNG, JPG, WEBP, BMP, TGA or SVG. It is cut to a circle.", 18))
 	var choose := _button("CHOOSE PICTURE...", Color(0.3, 0.6, 1.0))
 	choose.pressed.connect(func(): dialog.popup_centered(Vector2i(900, 560)))
 	right.add_child(choose)
@@ -71,7 +71,7 @@ func _ready() -> void:
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.use_native_dialog = true
 	dialog.title = "Choose your profile picture"
-	dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Pictures"])
+	dialog.filters = PackedStringArray(["* ; All files", "*.png, *.jpg, *.jpeg, *.webp, *.bmp, *.tga, *.svg ; Pictures"])
 	dialog.file_selected.connect(_on_file)
 	add_child(dialog)
 

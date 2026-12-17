@@ -23,9 +23,9 @@ static func my_avatar_bytes() -> PackedByteArray:
 
 ## Load a picture file, cut it to a circle and save it. Returns "" or an error text.
 static func save_avatar_from_file(file: String) -> String:
-	var img := Image.load_from_file(file)
-	if img == null or img.is_empty():
-		return "Could not open that picture. Use a PNG, JPG or WEBP file."
+	var img := _load_any(file)
+	if img == null:
+		return "This file is not a picture the game can open.\nUse PNG, JPG, WEBP, BMP, TGA or SVG."
 	img.convert(Image.FORMAT_RGBA8)
 	var side := mini(img.get_width(), img.get_height())
 	img = img.get_region(Rect2i((img.get_width() - side) / 2, (img.get_height() - side) / 2, side, side))
@@ -41,6 +41,19 @@ static func save_avatar_from_file(file: String) -> String:
 	DirAccess.make_dir_recursive_absolute("user://avatars")
 	var err := img.save_png(_path(Engine.get_meta("account", "")))
 	return "" if err == OK else "Could not save the picture."
+
+
+## Tries every picture type the game knows, whatever the file is named.
+static func _load_any(file: String) -> Image:
+	var bytes := FileAccess.get_file_as_bytes(file)
+	if bytes.is_empty():
+		return null
+	var img := Image.new()
+	for f in [img.load_png_from_buffer, img.load_jpg_from_buffer, img.load_webp_from_buffer,
+			img.load_bmp_from_buffer, img.load_tga_from_buffer, img.load_svg_from_buffer]:
+		if f.call(bytes) == OK and not img.is_empty():
+			return img
+	return null
 
 
 static func remove_my_avatar() -> void:

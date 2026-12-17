@@ -1,0 +1,787 @@
+extends Node2D
+## The game manager: builds the map, spawns the teams, handles flags and score.
+
+const Unit = preload("res://scripts/unit.gd")
+const Flag = preload("res://scripts/flag.gd")
+const Ranks = preload("res://scripts/ranks.gd")
+const TouchControls = preload("res://scripts/touch_controls.gd")
+
+const TILE := 32
+const COLS := 40
+const ROWS := 22
+const WIN_SCORE := 10
+const HOLD_TIME := 2.0   # seconds to hold E (take flag) or Q (score)
+const TEAM_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.35, 0.35)]
+const TEAM_NAMES := ["BLUE", "RED"]
+
+# The 5 maps. Each is the LEFT half: "#" = wall, "." = floor.
+# The right half is a mirror copy, so every map is fair for both teams.
+# A random map is picked for every match.
+const MAPS := {
+	"Classic": [
+		"####################",
+		"#...................",
+		"#...................",
+		"#.....#####.........",
+		"#...................",
+		"#...........##......",
+		"#...........##......",
+		"#....##.............",
+		"#....##.........####",
+		"#...................",
+		"#...................",
+		"#...................",
+		"#...................",
+		"#....##.........####",
+		"#....##.............",
+		"#...........##......",
+		"#...........##......",
+		"#...................",
+		"#.....#####.........",
+		"#...................",
+		"#...................",
+		"####################",
+	],
+	"Pillars": [
+		"####################",
+		"#...................",
+		"#...................",
+		"#...##....##....##..",
+		"#...##....##....##..",
+		"#...................",
+		"#.......##.....##...",
+		"#.......##.....##...",
+		"#...................",
+		"#..........##.......",
+		"#..........##.......",
+		"#..........##.......",
+		"#..........##.......",
+		"#...................",
+		"#.......##.....##...",
+		"#.......##.....##...",
+		"#...................",
+		"#...##....##....##..",
+		"#...##....##....##..",
+		"#...................",
+		"#...................",
+		"####################",
+	],
+	"Corridors": [
+		"####################",
+		"#...................",
+		"#...................",
+		"#...........########",
+		"#...................",
+		"#...................",
+		"#...######..........",
+		"#.........#.........",
+		"#.........#....#####",
+		"#.........#.........",
+		"#...................",
+		"#...................",
+		"#.........#.........",
+		"#.........#....#####",
+		"#.........#.........",
+		"#...######..........",
+		"#...................",
+		"#...................",
+		"#...........########",
+		"#...................",
+		"#...................",
+		"####################",
+	],
+	"Fortress": [
+		"####################",
+		"#...................",
+		"#...................",
+		"#.........#.........",
+		"#.........#.........",
+		"#..#####..#.....##..",
+		"#.......#.......##..",
+		"#........#..........",
+		"#.........#.........",
+		"#.........#.....###.",
+		"#...................",
+		"#...................",
+		"#.........#.....###.",
+		"#.........#.........",
+		"#........#..........",
+		"#.......#.......##..",
+		"#..#####..#.....##..",
+		"#.........#.........",
+		"#.........#.........",
+		"#...................",
+		"#...................",
+		"####################",
+	],
+	"Open Field": [
+		"####################",
+		"#...................",
+		"#...................",
+		"#...................",
+		"#.........##........",
+		"#...................",
+		"#..............#....",
+		"#......#.......#....",
+		"#......#............",
+		"#...........##......",
+		"#...................",
+		"#...................",
+		"#...........##......",
+		"#......#............",
+		"#......#.......#....",
+		"#..............#....",
+		"#...................",
+		"#.........##........",
+		"#...................",
+		"#...................",
+		"#...................",
+		"####################",
+	],
+}
+
+var grid: Array[String] = []
+var map_name := ""
+var bot_count := [0, 0]
+var board: PanelContainer   # kill board (hold Tab)
+var board_t := 0.0
+var astar := AStarGrid2D.new()
+var base_pos := [Vector2.ZERO, Vector2.ZERO]
+var flags := []
+var units := []
+var score := [0, 0]
+var game_over := false
+var together := false   # Together = play with friends online
+var is_host := true      # Together: the host runs the game, friends only send keys
+var bullet_layer: Node2D # Together, on a friend's computer: draws the host's bullets
+
+var score_label: Label
+var msg_label: Label
+var hint_label: Label
+var rp_label: Label      # Ranking mode: "+25 RP" after the match
+var rank_done := false
+var msg_timer := 0.0
+
+
+func _ready() -> void:
+	randomize()
+	# The menu picks the mode: "single" (you vs bots) or "together" (friends online).
+	together = Engine.get_meta("mode", "single") == "together" and multiplayer.has_multiplayer_peer() \
+			and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	if together:
+		is_host = multiplayer.is_server()
+		multiplayer.peer_disconnected.connect(_on_friend_left)
+		multiplayer.server_disconnected.connect(_on_host_left)
+		if Engine.get_meta("ranked", false):
+			Ranks.set_in_match(true)   # leave before the end = ranked ban
+	# Pick the map. Online, the host picks it and sends it to everyone.
+	map_name = Engine.get_meta("map_name", "") if together else ""
+	if not MAPS.has(map_name):
+		map_name = MAPS.keys().pick_random()
+	_build_map()
+	_build_hud()
+	var touch := TouchControls.new()   # phone / iPad buttons
+	touch.exit_pressed.connect(_exit_game)
+	add_child(touch)
+	base_pos[0] = Vector2(3.5 * TILE, 11 * TILE)
+	base_pos[1] = Vector2((COLS - 3.5) * TILE, 11 * TILE)
+
+	for t in 2:
+		var f = Flag.new()
+		f.team = t
+		f.home = base_pos[t]
+		f.position = base_pos[t]
+		f.color = TEAM_COLORS[t]
+		add_child(f)
+		flags.append(f)
+
+	# Single: you + 2 bots (blue) vs 3 bots (red). Together: only friends, teams from the board.
+	var autoplay := "--autoplay" in OS.get_cmdline_user_args()
+	if together:
+		var players: Dictionary = Engine.get_meta("net_players", {})
+		var ids := players.keys()
+		ids.sort()   # same order on every computer
+		for id in ids:
+			var u = _spawn(players[id].team, true, "attack")
+			u.peer_id = id
+			u.pname = players[id].name
+			u.board_name = u.pname
+			u.puppet = not is_host
+		if not is_host:
+			bullet_layer = Node2D.new()
+			bullet_layer.z_index = 4
+			bullet_layer.draw.connect(_draw_net_bullets)
+			add_child(bullet_layer)
+	else:
+		_spawn(0, not autoplay, "attack")
+		_spawn(0, false, "attack")
+		_spawn(0, false, "defend")
+		_spawn(1, false, "attack")
+		_spawn(1, false, "attack")
+		_spawn(1, false, "defend")
+
+	_update_score()
+	if together:
+		show_msg("Map: %s\nSteal the other team's flag!" % map_name, 4.0)
+	else:
+		show_msg("Map: %s\nSteal the RED flag and bring it to your base!" % map_name, 4.0)
+
+
+# ---------- map ----------
+
+func _build_map() -> void:
+	for row in MAPS[map_name]:
+		grid.append(row + row.reverse())
+
+	astar.region = Rect2i(0, 0, COLS, ROWS)
+	astar.cell_size = Vector2(TILE, TILE)
+	astar.offset = Vector2(TILE / 2.0, TILE / 2.0)
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	astar.update()
+
+	for y in ROWS:
+		for x in COLS:
+			if grid[y][x] == "#":
+				astar.set_point_solid(Vector2i(x, y))
+				var body := StaticBody2D.new()
+				body.collision_layer = 2   # layer 2 = walls
+				body.collision_mask = 0
+				body.position = Vector2(x * TILE + TILE / 2.0, y * TILE + TILE / 2.0)
+				var cs := CollisionShape2D.new()
+				var shape := RectangleShape2D.new()
+				shape.size = Vector2(TILE, TILE)
+				cs.shape = shape
+				body.add_child(cs)
+				add_child(body)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(0, 0, COLS * TILE, ROWS * TILE), Color(0.16, 0.18, 0.16))
+	for x in range(0, COLS + 1, 2):
+		draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, ROWS * TILE), Color(1, 1, 1, 0.03))
+	for y in range(0, ROWS + 1, 2):
+		draw_line(Vector2(0, y * TILE), Vector2(COLS * TILE, y * TILE), Color(1, 1, 1, 0.03))
+	draw_line(Vector2(COLS * TILE / 2.0, 0), Vector2(COLS * TILE / 2.0, ROWS * TILE), Color(1, 1, 1, 0.08), 2)
+	for t in 2:
+		var c: Color = TEAM_COLORS[t]
+		draw_circle(base_pos[t], 40, Color(c, 0.18))
+		draw_arc(base_pos[t], 40, 0, TAU, 48, Color(c, 0.8), 3)
+	for y in ROWS:
+		for x in COLS:
+			if grid[y][x] == "#":
+				var r := Rect2(x * TILE, y * TILE, TILE, TILE)
+				draw_rect(r, Color(0.35, 0.33, 0.3))
+				draw_rect(r.grow(-3), Color(0.45, 0.42, 0.38))
+
+
+func is_free(pos: Vector2) -> bool:
+	var c := cell_of(pos)
+	return astar.is_in_boundsv(c) and not astar.is_point_solid(c)
+
+
+func cell_of(pos: Vector2) -> Vector2i:
+	return Vector2i(floori(pos.x / TILE), floori(pos.y / TILE))
+
+
+## Returns a list of points to walk through, avoiding walls.
+func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var a := cell_of(from)
+	var b := cell_of(to)
+	if not is_free(from) or not is_free(to):
+		return PackedVector2Array([to])
+	var p := astar.get_point_path(a, b)
+	if p.size() > 0:
+		p.remove_at(0)
+	p.append(to)
+	return p
+
+
+func spawn_point(team: int) -> Vector2:
+	return base_pos[team] + Vector2(randf_range(-40, 40), randf_range(-60, 60))
+
+
+func nearest_visible_enemy(u, max_dist: float):
+	var best = null
+	var best_d := max_dist
+	var space := get_world_2d().direct_space_state
+	for e in units:
+		if e.team == u.team or not e.alive:
+			continue
+		var d: float = u.global_position.distance_to(e.global_position)
+		if d < best_d:
+			var q := PhysicsRayQueryParameters2D.create(u.global_position, e.global_position, 2)
+			if space.intersect_ray(q).is_empty():
+				best = e
+				best_d = d
+	return best
+
+
+func _spawn(team: int, is_player: bool, role: String):
+	var u = Unit.new()
+	u.game = self
+	u.team = team
+	u.is_player = is_player
+	u.role = role
+	u.color = TEAM_COLORS[team]
+	u.position = spawn_point(team)
+	add_child(u)
+	units.append(u)
+	if is_player:
+		u.board_name = "You"
+	else:
+		bot_count[team] += 1
+		u.board_name = "Bot %d" % bot_count[team]
+	return u
+
+
+# ---------- flags and score ----------
+
+func _physics_process(delta: float) -> void:
+	if together:
+		net_wait -= delta   # give every computer a moment to load the map
+		if net_wait > 0:
+			return
+		if not is_host:
+			_client_tick()
+			return
+		_send_state()
+	if game_over:
+		return
+	for f in flags:
+		if f.state == "dropped":
+			f.return_t -= delta
+			if f.return_t <= 0:
+				_return_flag(f)
+				show_msg("%s flag went back home." % TEAM_NAMES[f.team])
+
+	for u in units:
+		u.hint = ""
+		if not u.alive:
+			u.take_t = 0.0
+			u.score_t = 0.0
+			continue
+		var taking := false
+		for f in flags:
+			var d: float = u.global_position.distance_to(f.global_position)
+			if f.team != u.team:
+				# Taking the enemy flag: hold E for 2 seconds (bots wait 2 seconds too).
+				if f.state != "carried" and not u.carrying and d < 40:
+					taking = true
+					if u.is_player:
+						u.hint = "Hold E to take the flag"
+					if not u.is_player or u.take_key_down():
+						u.take_t += delta
+					else:
+						u.take_t = 0.0
+					if u.take_t >= HOLD_TIME:
+						u.take_t = 0.0
+						f.state = "carried"
+						f.carrier = u
+						u.carrying = f
+						if not u.is_player:
+							u.pick_lane()
+						if u.is_player:
+							if together:
+								show_msg("%s has the %s flag!" % [u.pname, TEAM_NAMES[f.team]])
+							else:
+								show_msg("You have the %s flag! Run home!" % TEAM_NAMES[f.team])
+						else:
+							show_msg("%s team took the %s flag!" % [TEAM_NAMES[u.team], TEAM_NAMES[f.team]])
+			elif f.state == "dropped" and d < 26:
+				_return_flag(f)
+				show_msg("%s flag saved!" % TEAM_NAMES[f.team])
+		if not taking:
+			u.take_t = 0.0
+
+		# Scoring: at home with the enemy flag, hold Q for 2 seconds.
+		if u.carrying and u.global_position.distance_to(base_pos[u.team]) < 40:
+			if flags[u.team].state != "base":
+				u.score_t = 0.0
+				if u.is_player:
+					u.hint = "Your flag must be home to score!"
+			else:
+				if u.is_player:
+					u.hint = "Hold Q to score"
+				if not u.is_player or u.score_key_down():
+					u.score_t += delta
+				else:
+					u.score_t = 0.0
+				if u.score_t >= HOLD_TIME:
+					u.score_t = 0.0
+					_score(u)
+		else:
+			u.score_t = 0.0
+	hint_label.text = _my_hint()
+
+
+func _my_hint() -> String:
+	for u in units:
+		if u.is_player and u.is_local():
+			return u.hint
+	return ""
+
+
+func _score(u) -> void:
+	var f = u.carrying
+	u.carrying = null
+	_return_flag(f)
+	score[u.team] += 1
+	u.caps += 1
+	_update_score()
+	if score[u.team] >= WIN_SCORE:
+		game_over = true
+		_ranked_result(u.team)
+		var who: String
+		if together:
+			who = "%s TEAM WINS!" % TEAM_NAMES[u.team]
+		else:
+			who = "YOU WIN!" if u.team == 0 else "RED TEAM WINS!"
+		if together:
+			show_msg("%s\nHost: R = play again   Esc = leave" % who, 9999.0)
+		else:
+			show_msg("%s\nR = play again   Esc = menu" % who, 9999.0)
+	else:
+		show_msg("%s team scores!" % TEAM_NAMES[u.team])
+
+
+func _return_flag(f) -> void:
+	if f.carrier:
+		f.carrier.carrying = null
+	f.carrier = null
+	f.state = "base"
+	f.global_position = f.home
+
+
+func drop_flag(f, pos: Vector2) -> void:
+	f.carrier = null
+	f.state = "dropped"
+	f.return_t = 12.0
+	f.global_position = pos
+	show_msg("%s flag dropped!" % TEAM_NAMES[f.team])
+
+
+func on_unit_died(u) -> void:
+	if u.is_player:
+		if together:
+			show_msg("%s was hit!" % u.pname, 2.0)
+		else:
+			show_msg("You were hit! Back in %d seconds..." % u.RESPAWN_TIME, 2.5)
+
+
+# ---------- HUD ----------
+
+func _make_label(size: int) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size = Vector2(COLS * TILE, 40)
+	return l
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	score_label = _make_label(26)
+	score_label.position = Vector2(0, -4)
+	layer.add_child(score_label)
+
+	msg_label = _make_label(30)
+	msg_label.size = Vector2(COLS * TILE, 120)
+	msg_label.position = Vector2(0, 90)
+	layer.add_child(msg_label)
+
+	hint_label = _make_label(22)
+	hint_label.position = Vector2(0, ROWS * TILE - 80)
+	hint_label.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
+	layer.add_child(hint_label)
+
+	rp_label = _make_label(26)
+	rp_label.size = Vector2(COLS * TILE, 80)
+	rp_label.position = Vector2(0, 220)
+	layer.add_child(rp_label)
+
+	var help := _make_label(16)
+	help.position = Vector2(0, ROWS * TILE - 38)
+	if together:
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Esc leave"
+	else:
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   R restart   Esc menu"
+	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
+		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score"
+	layer.add_child(help)
+
+	board = PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.04, 0.08, 0.88)
+	st.border_color = Color(1, 0.95, 0.5)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(10)
+	st.set_content_margin_all(18)
+	board.add_theme_stylebox_override("panel", st)
+	board.visible = false
+	layer.add_child(board)
+
+
+func _update_score() -> void:
+	score_label.text = "BLUE  %d  -  %d  RED      (first to %d)" % [score[0], score[1], WIN_SCORE]
+
+
+func show_msg(text: String, secs := 2.5) -> void:
+	print(text.replace("\n", " "))
+	msg_label.text = text
+	msg_timer = secs
+	if together and is_host:
+		net_msg.rpc(text, secs)
+
+
+func _process(delta: float) -> void:
+	# Kill board: show while Tab is held, and at the end of the match.
+	var show_board: bool = Input.is_physical_key_pressed(KEY_TAB) or TouchControls.state.board or game_over
+	if show_board:
+		board_t -= delta
+		if board_t <= 0 or not board.visible:
+			board_t = 0.25
+			_fill_board()
+	board.visible = show_board
+	if msg_timer > 0:
+		msg_timer -= delta
+		if msg_timer <= 0:
+			msg_label.text = ""
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_R:
+			if not together:
+				get_tree().reload_current_scene()
+			elif is_host:
+				net_restart.rpc(MAPS.keys().pick_random())   # new round, new map
+		elif event.physical_keycode == KEY_ESCAPE:
+			_exit_game()
+
+
+## Esc on a computer, EXIT on a phone.
+func _exit_game() -> void:
+	if together:
+		_leave("")
+	else:
+		get_tree().change_scene_to_file("res://menu.tscn")
+
+
+# ---------- Together (online with friends) ----------
+# The host's computer runs the whole game. Each friend sends their keys to the
+# host, and the host sends back where everything is, 60 times a second.
+
+## Friend: send my keys to the host.
+func _client_tick() -> void:
+	for u in units:
+		if u.is_local():
+			var inp: Dictionary = Unit.read_local_input(u.global_position, get_global_mouse_position())
+			net_input.rpc_id(1, inp)
+			hint_label.text = u.hint
+
+
+## Host: a friend's keys arrive.
+@rpc("any_peer", "unreliable_ordered")
+func net_input(inp: Dictionary) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for u in units:
+		if u.peer_id == id:
+			u.net_in = inp
+
+
+## Host: tell every friend where everything is.
+func _send_state() -> void:
+	var us := []
+	for u in units:
+		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
+				u.kills, u.deaths, u.assists, u.caps])
+	var fs := []
+	for f in flags:
+		fs.append([f.global_position, f.state, f.return_t])
+	var bs := []
+	for b in get_tree().get_nodes_in_group("bullets"):
+		bs.append([b.global_position, b.team])
+	net_state.rpc([us, fs, bs, score, game_over])
+
+
+## Friend: draw what the host sent.
+@rpc("authority", "unreliable_ordered")
+func net_state(st: Array) -> void:
+	var us: Array = st[0]
+	for i in mini(us.size(), units.size()):
+		var u = units[i]
+		var d: Array = us[i]
+		u.global_position = d[0]
+		u.aim_dir = d[1]
+		u.hp = d[2]
+		u.alive = d[3]
+		u.visible = d[3]
+		u.take_t = d[4]
+		u.score_t = d[5]
+		u.hint = d[6]
+		u.kills = d[7]
+		u.deaths = d[8]
+		u.assists = d[9]
+		u.caps = d[10]
+	for i in 2:
+		var d: Array = st[1][i]
+		flags[i].global_position = d[0]
+		flags[i].state = d[1]
+		flags[i].return_t = d[2]
+	net_bullets = st[2]
+	bullet_layer.queue_redraw()
+	if score != st[3]:
+		score = st[3]
+		_update_score()
+	game_over = st[4]
+	if game_over:
+		_ranked_result(0 if score[0] >= WIN_SCORE else 1)
+
+
+var net_bullets := []
+var net_wait := 0.6
+
+func _draw_net_bullets() -> void:
+	for b in net_bullets:
+		bullet_layer.draw_circle(b[0], 3.5, Color(1, 0.95, 0.5) if b[1] == 0 else Color(1, 0.7, 0.3))
+
+
+@rpc("authority", "reliable")
+func net_msg(text: String, secs: float) -> void:
+	print(text.replace("\n", " "))
+	msg_label.text = text
+	msg_timer = secs
+
+
+@rpc("authority", "reliable", "call_local")
+func net_restart(new_map: String) -> void:
+	Engine.set_meta("map_name", new_map)
+	get_tree().reload_current_scene()
+
+
+## Ranking mode: win = +RP, lose = -RP, saved to your account.
+func _ranked_result(winner: int) -> void:
+	if rank_done or not together or not Engine.get_meta("ranked", false):
+		return
+	rank_done = true
+	Ranks.set_in_match(false)
+	var my_team := -1
+	for u in units:
+		if u.is_player and u.is_local():
+			my_team = u.team
+	var before := Ranks.my_rank()
+	var won := my_team == winner
+	var rp := Ranks.add_my_rp(Ranks.WIN_RP if won else -Ranks.LOSE_RP)
+	var after := Ranks.rank_of(rp)
+	var text := ("+%d RP" % Ranks.WIN_RP) if won else ("-%d RP" % Ranks.LOSE_RP)
+	text += "   (%s, %d RP)" % [Ranks.NAMES[after], rp]
+	if after > before:
+		text += "\nRANK UP!"
+	elif after < before:
+		text += "\nRank down..."
+	rp_label.text = text
+	rp_label.add_theme_color_override("font_color", Ranks.color_of(after))
+
+
+func _on_friend_left(id: int) -> void:
+	if not is_host:
+		return
+	for u in units:
+		if u.peer_id == id and not u.gone:
+			u.gone = true
+			if u.alive:
+				u.take_hit(9999)
+			show_msg("%s left the game." % u.pname)
+
+
+func _on_host_left() -> void:
+	if Engine.get_meta("ranked", false):
+		Ranks.set_in_match(false)   # not your fault: no ban
+	_leave("The host left the game.")
+
+
+func _leave(why: String) -> void:
+	multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	Engine.set_meta("menu_msg", why)
+	get_tree().change_scene_to_file("res://ranking.tscn" if Engine.get_meta("ranked", false) else "res://menu.tscn")
+
+
+# ---------- kill board (hold Tab) ----------
+# Points for MVP: kill = 2, assist = 1, flag brought home = 3, death = -1.
+# MVP = best player on the winning (or leading) team.
+# SMVP = best player on the other team.
+
+func board_points(u) -> int:
+	return u.kills * 2 + u.assists + u.caps * 3 - u.deaths
+
+
+func _fill_board() -> void:
+	for c in board.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	board.add_child(v)
+
+	var lead := 0 if score[0] >= score[1] else 1
+	var mvp = null
+	var smvp = null
+	for u in units:
+		if u.gone:
+			continue
+		if u.team == lead and (mvp == null or board_points(u) > board_points(mvp)):
+			mvp = u
+		if u.team != lead and (smvp == null or board_points(u) > board_points(smvp)):
+			smvp = u
+
+	var grid := GridContainer.new()
+	grid.columns = 7
+	grid.add_theme_constant_override("h_separation", 28)
+	grid.add_theme_constant_override("v_separation", 4)
+	v.add_child(grid)
+	for h in ["", "NAME", "K", "D", "A", "FLAGS", "POINTS"]:
+		grid.add_child(_cell(h, Color(0.7, 0.7, 0.75), 16))
+	for t in [lead, 1 - lead]:
+		var list := units.filter(func(u): return u.team == t and not u.gone)
+		list.sort_custom(func(a, b): return board_points(a) > board_points(b))
+		grid.add_child(_cell(TEAM_NAMES[t], TEAM_COLORS[t], 20))
+		for i in 6:
+			grid.add_child(_cell("", Color.WHITE, 8))
+		for u in list:
+			var badge := ""
+			var badge_color := Color.WHITE
+			if u == mvp:
+				badge = "MVP"
+				badge_color = Color(1, 0.85, 0.2)
+			elif u == smvp:
+				badge = "SMVP"
+				badge_color = Color(0.75, 0.85, 1.0)
+			var me: bool = u.is_player and u.is_local()
+			var nc: Color = Color(1, 0.95, 0.5) if me else Color.WHITE
+			grid.add_child(_cell(badge, badge_color, 18))
+			grid.add_child(_cell(u.board_name, nc, 20))
+			grid.add_child(_cell(str(u.kills), nc, 20))
+			grid.add_child(_cell(str(u.deaths), nc, 20))
+			grid.add_child(_cell(str(u.assists), nc, 20))
+			grid.add_child(_cell(str(u.caps), nc, 20))
+			grid.add_child(_cell(str(board_points(u)), nc, 20))
+	var tip := _cell("K = kills   D = deaths   A = assists   MVP: best of the %s team   SMVP: best of the other team" % ("winning" if game_over else "leading"), Color(0.7, 0.7, 0.75), 13)
+	v.add_child(tip)
+	board.reset_size()
+	board.position = (Vector2(COLS * TILE, ROWS * TILE) - board.size) / 2.0 + Vector2(0, 40)
+	if game_over:
+		board.position.y = maxf(board.position.y, 290)   # below the "WINS!" text
+
+
+func _cell(text: String, color: Color, size: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l

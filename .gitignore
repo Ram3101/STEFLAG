@@ -1,0 +1,6 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Exported game files (put them in a Release instead)
+*.exe

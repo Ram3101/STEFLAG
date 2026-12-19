@@ -110,6 +110,12 @@ func _ready() -> void:
 	var shop := Button.new()
 	var ab: Dictionary = preload("res://scripts/abilities.gd").LIST[preload("res://scripts/abilities.gd").my_ability()]
 	shop.text = "CHARACTER:  %s" % ab.char
+	var faces: Dictionary = preload("res://scripts/shop_screen.gd").FACES
+	var my_id: String = preload("res://scripts/abilities.gd").my_ability()
+	if faces.has(my_id) and ResourceLoader.exists(faces[my_id]):   # mini face on the button
+		var img: Image = load(faces[my_id]).get_image()
+		img.resize(44, 44, Image.INTERPOLATE_LANCZOS)
+		shop.icon = ImageTexture.create_from_image(img)
 	shop.position = Vector2(300, 40)
 	shop.custom_minimum_size = Vector2(300, 56)
 	shop.add_theme_font_size_override("font_size", 24)

@@ -1393,10 +1393,15 @@ func _toggle_settings() -> void:
 	# Single: pause the game while the menu is open.
 	if not together:
 		get_tree().paused = settings.visible
+	# Free the mouse right away so you can click the menu (Single pauses the frame update).
+	if settings.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		crosshair.visible = false
 
 
 func _exit_game() -> void:
 	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if together:
 		_leave("")
 	else:

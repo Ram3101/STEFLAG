@@ -3,6 +3,7 @@ extends CanvasLayer
 ## The game itself still runs on the 2D map; this only shows it in 3D.
 ## 1 map tile (32 px) = 1 meter.
 const Abilities = preload("res://scripts/abilities.gd")
+const KaiModel = preload("res://scripts/kai_model.gd")
 
 const TILE := 32.0
 const EYE := 0.85
@@ -194,7 +195,8 @@ func _unit_node(u) -> Dictionary:
 	label.modulate = game.TEAM_COLORS[u.team].lightened(0.4)
 	world.add_child(root)
 	world.add_child(label)
-	var d := {"root": root, "label": label, "helmet": helmet, "char": ""}
+	var d := {"root": root, "label": label, "helmet": helmet, "char": "", "body": body, "gun": gun,
+			"kai": null, "prev": u.global_position, "speed": 0.0}
 	unit_nodes[u] = d
 	return d
 
@@ -221,9 +223,16 @@ func refresh() -> void:
 		if d.char != ch:   # character color on the helmet
 			d.char = ch
 			d.helmet.material_override = _mat(Abilities.LIST[ch].color)
+			_set_kai(d, u, ch == "dash")
+		if d.kai:   # KAI: real model with walk / run / dash animation
+			var dt := maxf(get_process_delta_time(), 0.001)
+			var v: float = u.global_position.distance_to(d.prev) / dt / TILE
+			d.speed = lerpf(d.speed, minf(v, 40.0), minf(1.0, dt * 12.0))
+			d.kai.animate(dt, d.speed, u.dash_t > 0)
+		d.prev = u.global_position
 		d.root.position = _to3(u.global_position)
 		d.root.rotation.y = -u.aim_dir.angle()
-		d.label.position = _to3(u.global_position, 1.55)
+		d.label.position = _to3(u.global_position, 1.25 if d.kai and d.kai.visible else 1.55)
 		d.label.text = "%s  %d" % [u.board_name, u.hp]
 	for i in 2:
 		var f = game.flags[i]
@@ -290,3 +299,29 @@ func _build_potions() -> void:
 		pot.add_child(beam)
 		world.add_child(pot)
 		potion_nodes.append(pot)
+
+
+## Swap the plain capsule for the KAI model (and back).
+func _set_kai(d: Dictionary, u, on: bool) -> void:
+	d.body.visible = not on
+	d.gun.visible = not on
+	d.helmet.visible = not on
+	if on and d.kai == null:
+		var k := KaiModel.new()
+		k.scale = Vector3.ONE * 0.55
+		k.rotation_degrees.y = 90   # the model faces +Z, the game faces +X
+		d.root.add_child(k)
+		d.kai = k
+		var ring := MeshInstance3D.new()   # team colour under his feet
+		var rm := CylinderMesh.new()
+		rm.top_radius = 0.34
+		rm.bottom_radius = 0.34
+		rm.height = 0.02
+		ring.mesh = rm
+		ring.position.y = 0.012
+		ring.material_override = team_mats[u.team]
+		d.root.add_child(ring)
+		d.ring = ring
+	if d.kai:
+		d.kai.visible = on
+		d.ring.visible = on

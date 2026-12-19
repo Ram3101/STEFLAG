@@ -794,8 +794,21 @@ func _add_feed(ki: int, vi: int, streak: int) -> void:
 		feed.pop_front()
 	if k.is_player and k.is_local() and streak >= 2:
 		streak_label.text = _streak_name(streak)
-		streak_t = 2.0
+		streak_t = STREAK_WINDOW   # the line starts full again
 		sfx.play("score")
+
+
+
+## The 4-second line under DOUBLE KILL: kill again before it is empty.
+func _draw_streak_bar() -> void:
+	if streak_t <= 0:
+		return
+	var a := clampf(streak_t * 3.0, 0.0, 1.0)
+	var r := Rect2(Vector2.ZERO, streak_bar.size)
+	streak_bar.draw_rect(r, Color(0, 0, 0, 0.6 * a))
+	var w := r.size.x * streak_t / STREAK_WINDOW
+	streak_bar.draw_rect(Rect2((r.size.x - w) / 2.0, 0, w, r.size.y), Color(1, 0.85, 0.25, a))
+	streak_bar.draw_rect(r, Color(1, 1, 1, 0.8 * a), false, 2)
 
 
 ## Friend: the host says someone got a kill.
@@ -918,6 +931,12 @@ func _build_hud() -> void:
 	streak_label.position = Vector2(0, 200)
 	streak_label.add_theme_color_override("font_color", Color(1, 0.85, 0.25))
 	layer.add_child(streak_label)
+	streak_bar = Control.new()
+	streak_bar.position = Vector2(COLS * TILE / 2.0 - 150, 258)
+	streak_bar.size = Vector2(300, 12)
+	streak_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	streak_bar.draw.connect(_draw_streak_bar)
+	layer.add_child(streak_bar)
 	minimap = Control.new()
 	minimap.position = Vector2(8, 78)
 	minimap.size = Vector2(COLS * 4, ROWS * 4)
@@ -980,9 +999,10 @@ func _process(delta: float) -> void:
 	feed_view.queue_redraw()
 	if streak_t > 0:
 		streak_t -= delta
-		streak_label.modulate.a = clampf(streak_t * 2.0, 0.0, 1.0)
-		if streak_t <= 0:
+		streak_label.modulate.a = clampf(streak_t * 3.0, 0.0, 1.0)
+		if streak_t <= 0:   # no kill in time: the streak starts again
 			streak_label.text = ""
+		streak_bar.queue_redraw()
 	energy_bar.queue_redraw()
 	# Kill board: show while Tab is held, and at the end of the match.
 	_update_score()
@@ -1066,7 +1086,9 @@ var settings: PanelContainer
 var feed := []             # kill feed: [{k, kt, v, vt, tag, t}], newest last
 var feed_view: Control
 var streak_label: Label    # big "DOUBLE KILL!" for your own kills
-var streak_t := 0.0
+var streak_t := 0.0      # seconds left to get the next kill (4 s line)
+var streak_bar: Control
+const STREAK_WINDOW := 4.0
 var minimap: Control
 var minimap_tex: ImageTexture
 var settings_note: Label

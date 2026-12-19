@@ -2,6 +2,7 @@ extends CharacterBody2D
 ## A soldier. Controlled by you (is_player) or by the computer (bot).
 
 const BulletScript = preload("res://scripts/bullet.gd")
+const Abilities = preload("res://scripts/abilities.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const RADIUS := 12.0
 const MAX_HP := 100
@@ -43,6 +44,13 @@ var energy := 1.0         # 0 = empty, 1 = full
 var tired := false        # ran out: must wait until the bar is full again
 var running := false
 var avatar: Texture2D   # profile picture (top bar and MVP card)
+var ability := ""       # players: "dash", "shield", "heal", "rapid" or "ghost" (press F)
+var skill_cd := 0.0     # seconds until the ability can be used again
+var dash_t := 0.0
+var dash_dir := Vector2.RIGHT
+var shield_t := 0.0
+var ghost_t := 0.0
+var rapid_t := 0.0
 
 # bot brain
 var path := PackedVector2Array()
@@ -92,6 +100,11 @@ func _physics_process(delta: float) -> void:
 			_respawn()
 		return
 	fire_cd -= delta
+	skill_cd = maxf(skill_cd - delta, 0.0)
+	dash_t = maxf(dash_t - delta, 0.0)
+	shield_t = maxf(shield_t - delta, 0.0)
+	ghost_t = maxf(ghost_t - delta, 0.0)
+	rapid_t = maxf(rapid_t - delta, 0.0)
 	if is_player:
 		_player_control()
 	else:
@@ -123,6 +136,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"take": k.call(KEY_E),
 		"score": k.call(KEY_Q),
 		"run": k.call(KEY_SHIFT),
+		"skill": k.call(KEY_F),
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -134,6 +148,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		inp.take = inp.take or t.take
 		inp.score = inp.score or t.score
 		inp.run = inp.run or t.run
+		inp.skill = inp.skill or t.get("skill", false)
 	return inp
 
 
@@ -172,12 +187,38 @@ func _player_control() -> void:
 		if energy >= 1.0:
 			tired = false
 	velocity = dir * speed * (RUN_BOOST if running else 1.0)
+	if dir != Vector2.ZERO:
+		dash_dir = dir
+	if inp.get("skill", false) and ability != "" and skill_cd <= 0:
+		_use_ability()
+	if dash_t > 0:
+		velocity = dash_dir * speed * 4.5
 	var aim: Vector2 = inp.get("aim", Vector2.ZERO)
 	if aim != Vector2.ZERO:
 		aim_dir = aim.normalized()
 	if inp.get("fire", false) and fire_cd <= 0:
 		_shoot(aim_dir)
-		fire_cd = 0.22
+		fire_cd = 0.22 * (0.4 if rapid_t > 0 else 1.0)
+
+
+## F: use my ability, then wait for the cooldown.
+func _use_ability() -> void:
+	var a: Dictionary = Abilities.LIST.get(ability, {})
+	if a.is_empty():
+		return
+	skill_cd = a.cd
+	match ability:
+		"dash":
+			dash_t = a.time
+		"shield":
+			shield_t = a.time
+		"heal":
+			hp = mini(MAX_HP, hp + 40)
+		"rapid":
+			rapid_t = a.time
+		"ghost":
+			ghost_t = a.time
+	game.on_ability_used(self)
 
 
 # ---------- bots ----------
@@ -264,7 +305,7 @@ func _shoot(dir: Vector2) -> void:
 
 
 func take_hit(dmg: int, from = null) -> void:
-	if not alive:
+	if not alive or shield_t > 0:
 		return
 	hp -= dmg
 	if from and is_instance_valid(from):
@@ -302,6 +343,10 @@ func _respawn() -> void:
 	hp = MAX_HP
 	energy = 1.0
 	tired = false
+	dash_t = 0.0
+	shield_t = 0.0
+	ghost_t = 0.0
+	rapid_t = 0.0
 	visible = true
 	global_position = game.spawn_point(team)
 	shape_node.set_deferred("disabled", false)
@@ -311,7 +356,24 @@ func _respawn() -> void:
 	pick_lane()
 
 
+## Ghost: see-through for my team, almost invisible for the enemy.
+func _process(_delta: float) -> void:
+	var a := 1.0
+	if ghost_t > 0:
+		a = 0.45 if game._my_team() == team else 0.08
+	if not is_equal_approx(modulate.a, a):
+		modulate.a = a
+
+
 func _draw() -> void:
+	if shield_t > 0:
+		draw_circle(Vector2.ZERO, RADIUS + 9, Color(0.4, 0.7, 1.0, 0.25))
+		draw_arc(Vector2.ZERO, RADIUS + 9, 0, TAU, 32, Color(0.6, 0.85, 1.0, 0.9), 2)
+	if rapid_t > 0:
+		draw_arc(Vector2.ZERO, RADIUS + 5, 0, TAU, 32, Color(1.0, 0.6, 0.2, 0.9), 2)
+	if dash_t > 0:
+		for i in 3:
+			draw_circle(-dash_dir * (10 + i * 9), RADIUS * (0.8 - i * 0.2), Color(color, 0.35 - i * 0.1))
 	draw_circle(Vector2.ZERO, RADIUS, color)
 	draw_line(Vector2.ZERO, aim_dir * (RADIUS + 8), Color(0.12, 0.12, 0.12), 5)
 	if is_player:

@@ -106,6 +106,26 @@ func _ready() -> void:
 		get_tree().change_scene_to_file("res://account.tscn"))
 	add_child(logout)
 
+	# SHOP at the top: buy abilities with coins.
+	var shop := Button.new()
+	shop.text = "SHOP   %d coins" % preload("res://scripts/abilities.gd").my_coins()
+	shop.position = Vector2(300, 40)
+	shop.custom_minimum_size = Vector2(240, 56)
+	shop.add_theme_font_size_override("font_size", 24)
+	var ss := StyleBoxFlat.new()
+	ss.bg_color = Color(1, 0.8, 0.2, 0.3)
+	ss.border_color = Color(1, 0.85, 0.25)
+	ss.set_border_width_all(3)
+	ss.set_corner_radius_all(10)
+	var sh := ss.duplicate()
+	sh.bg_color = Color(1, 0.8, 0.2, 0.55)
+	shop.add_theme_stylebox_override("normal", ss)
+	shop.add_theme_stylebox_override("hover", sh)
+	shop.add_theme_stylebox_override("pressed", sh)
+	shop.add_theme_stylebox_override("focus", sh)
+	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://shop.tscn"))
+	add_child(shop)
+
 	single.grab_focus()
 
 

@@ -159,7 +159,7 @@ func _open_party(msg: String) -> void:
 	finder = PacketPeerUDP.new()
 	finder.set_broadcast_enabled(true)
 	finder.bind(FIND_PORT, _bind_ip())
-	players = {1: {"name": _my_name(), "team": 0, "rank": Ranks.my_rank(), "avatar": Profile.my_avatar_bytes()}}
+	players = {1: {"name": _my_name(), "team": 0, "rank": Ranks.my_rank(), "avatar": Profile.my_avatar_bytes(), "ability": preload("res://scripts/abilities.gd").my_ability()}}
 	code_label.text = "PARTY CODE:  %d     (friends type it to join you)" % code
 	status.text = msg
 	join_edit.editable = true
@@ -213,6 +213,7 @@ func _on_connected() -> void:
 	var png := Profile.my_avatar_bytes()
 	if not png.is_empty():
 		set_avatar.rpc_id(1, png)
+	set_ability.rpc_id(1, preload("res://scripts/abilities.gd").my_ability())
 	status.text = "Joined! Waiting for the leader to press START." if team == 0 else "Match found! Get ready..."
 
 
@@ -263,6 +264,17 @@ func set_avatar(png: PackedByteArray) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if players.has(id) and png.size() <= 200000:
 		players[id]["avatar"] = png
+		_sync_all()
+
+
+## Someone tells the host which ability they use (F).
+@rpc("any_peer", "reliable")
+func set_ability(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var pid := multiplayer.get_remote_sender_id()
+	if players.has(pid):
+		players[pid]["ability"] = id
 		_sync_all()
 
 

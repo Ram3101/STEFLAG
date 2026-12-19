@@ -9,6 +9,8 @@ const Profile = preload("res://scripts/profile.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Music = preload("res://scripts/music.gd")
+const Abilities = preload("res://scripts/abilities.gd")
+const ShopScreen = preload("res://scripts/shop_screen.gd")
 const MATCH_TIME := 600.0   # 10 minutes: if no team has 10 points by then, it is a DRAW
 
 const TILE := 32
@@ -227,6 +229,8 @@ func _ready() -> void:
 			u.pname = players[id].name
 			u.board_name = u.pname
 			u.avatar = Profile.texture_from_bytes(players[id].get("avatar", PackedByteArray()))
+			var ab: String = players[id].get("ability", "dash")
+			u.ability = ab if Abilities.LIST.has(ab) else "dash"
 			u.puppet = not is_host
 		if not is_host:
 			bullet_layer = Node2D.new()
@@ -378,7 +382,7 @@ func nearest_visible_enemy(u, max_dist: float):
 	var best_d := max_dist
 	var space := get_world_2d().direct_space_state
 	for e in units:
-		if e.team == u.team or not e.alive:
+		if e.team == u.team or not e.alive or e.ghost_t > 0:   # bots can't see a ghost
 			continue
 		var d: float = u.global_position.distance_to(e.global_position)
 		if d < best_d:
@@ -402,6 +406,7 @@ func _spawn(team: int, is_player: bool, role: String):
 	if is_player:
 		u.board_name = "You"
 		u.avatar = Profile.texture_from_bytes(Profile.my_avatar_bytes())
+		u.ability = Abilities.my_ability()
 	else:
 		bot_count[team] += 1
 		u.board_name = "Bot %d" % bot_count[team]
@@ -554,6 +559,9 @@ func _record_stats(word: String) -> void:
 			var pair := _mvp_pair()
 			var result: String = {"VICTORY": "win", "DEFEAT": "loss"}.get(word, "draw")
 			Profile.record_match(result, u.kills, u.deaths, u.assists, u.caps, pair[0] == u, pair[1] == u)
+			var coins := Abilities.match_coins(result, u.kills, u.caps)
+			Abilities.add_coins(coins)
+			banner.set_meta("coins", coins)
 			return
 
 
@@ -624,7 +632,7 @@ func _draw_banner() -> void:
 		var f := ThemeDB.fallback_font
 		var a := clampf((end_t - 0.35) / 0.3, 0.0, 1.0) * fade
 		banner.draw_string(f, Vector2(0, cy + 34), word, HORIZONTAL_ALIGNMENT_CENTER, w, 96, Color(c.lightened(0.5), a))
-		banner.draw_string(f, Vector2(0, cy + 115), "BLUE  %d  -  %d  RED" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
+		banner.draw_string(f, Vector2(0, cy + 115), ("BLUE  %d  -  %d  RED" % [score[0], score[1]]) + ("        +%d coins" % banner.get_meta("coins") if banner.has_meta("coins") else ""), HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
 		banner.draw_string(f, Vector2(0, cy + 160), "NEXT = see MVP     R = find a new match     Esc = menu", HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.7 * a))
 
 
@@ -668,6 +676,38 @@ func _draw_mvp() -> void:
 		banner.draw_string(f, Vector2(card.position.x, card.position.y + 330), "K %d    D %d    A %d" % [u.kills, u.deaths, u.assists], HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 24, Color.WHITE)
 		banner.draw_string(f, Vector2(card.position.x, card.position.y + 368), "Flags %d    Points %d" % [u.caps, board_points(u)], HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 20, Color(1, 1, 1, 0.8))
 
+
+
+## The unit this computer plays (null if none).
+func _local_unit():
+	for u in units:
+		if u.is_player and u.is_local():
+			return u
+	return null
+
+
+func on_ability_used(_u) -> void:
+	pass
+
+
+## Bottom: "F  SHIELD" with the cooldown filling up.
+func _draw_skill_box() -> void:
+	var u = _local_unit()
+	if u == null or u.ability == "" or not u.alive or game_over:
+		return
+	var a: Dictionary = Abilities.LIST[u.ability]
+	var col: Color = a.color
+	var r := Rect2(Vector2.ZERO, skill_box.size)
+	var is_ready: bool = u.skill_cd <= 0
+	skill_box.draw_rect(r, Color(0, 0, 0, 0.65))
+	if not is_ready:
+		skill_box.draw_rect(Rect2(0, 0, r.size.x * (1.0 - u.skill_cd / a.cd), r.size.y), Color(col, 0.3))
+	skill_box.draw_rect(r, col if is_ready else Color(1, 1, 1, 0.4), false, 2)
+	ShopScreen.draw_ability_icon(skill_box, u.ability, Vector2(18, 17), col if is_ready else Color(0.6, 0.6, 0.6), 0.55)
+	var f := ThemeDB.fallback_font
+	var t: String = ("F  " + a.name) if is_ready else ("%s  %ds" % [a.name, ceili(u.skill_cd)])
+	skill_box.draw_string_outline(f, Vector2(36, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
+	skill_box.draw_string(f, Vector2(36, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if is_ready else Color(0.75, 0.75, 0.75))
 
 
 func _draw_energy() -> void:
@@ -920,11 +960,11 @@ func _build_hud() -> void:
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
 	if together:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   Esc menu"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   F ability   Esc menu"
 	else:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   Esc menu"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
-		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run"
+		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run   SKILL: ability"
 	layer.add_child(help)
 	feed_view = Control.new()
 	feed_view.position = Vector2(COLS * TILE - 470, 124)
@@ -948,6 +988,12 @@ func _build_hud() -> void:
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap.draw.connect(_draw_minimap)
 	layer.add_child(minimap)
+	skill_box = Control.new()
+	skill_box.position = Vector2(COLS * TILE / 2.0 + 122, ROWS * TILE - 76)
+	skill_box.size = Vector2(170, 34)
+	skill_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_box.draw.connect(_draw_skill_box)
+	layer.add_child(skill_box)
 	energy_bar = Control.new()
 	energy_bar.position = Vector2(COLS * TILE / 2.0 - 110, ROWS * TILE - 64)
 	energy_bar.size = Vector2(220, 20)
@@ -997,6 +1043,7 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 func _process(delta: float) -> void:
 	top_bar.queue_redraw()
+	skill_box.queue_redraw()
 	minimap.queue_redraw()
 	for e in feed:
 		e.t -= delta
@@ -1052,6 +1099,11 @@ func _sounds() -> void:
 		snd_hp[u] = u.hp
 	if hurt:
 		sfx.play("hit")
+	var me = _local_unit()
+	if me and me.skill_cd > snd_skill_cd + 0.5:
+		sfx.play("potion")   # I used my ability
+	if me:
+		snd_skill_cd = me.skill_cd
 	for i in 2:
 		if flags[i].state == "carried" and snd_flags[i] != "carried":
 			sfx.play("take")
@@ -1095,6 +1147,8 @@ var streak_t := 0.0      # seconds left to get the next kill (4 s line)
 var streak_bar: Control
 const STREAK_WINDOW := 4.0
 var minimap: Control
+var skill_box: Control      # F ability and its cooldown, bottom of the screen
+var snd_skill_cd := 0.0
 var minimap_tex: ImageTexture
 var settings_note: Label
 
@@ -1252,7 +1306,8 @@ func _send_state() -> void:
 	var us := []
 	for u in units:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
-				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t])
+				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
+				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -1287,6 +1342,12 @@ func net_state(st: Array) -> void:
 		u.energy = d[11]
 		u.tired = d[12]
 		u.respawn_t = d[13]
+		u.ability = d[14]
+		u.skill_cd = d[15]
+		u.dash_t = d[16]
+		u.shield_t = d[17]
+		u.ghost_t = d[18]
+		u.rapid_t = d[19]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]

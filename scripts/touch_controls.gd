@@ -6,7 +6,7 @@ extends CanvasLayer
 
 ## What the touch controls want right now. unit.gd reads this.
 static var state := {"dir": Vector2.ZERO, "aim": Vector2.ZERO, "fire": false,
-		"take": false, "score": false, "board": false, "run": false}
+		"take": false, "score": false, "board": false, "run": false, "skill": false}
 static var active := false
 
 const PAD_C := Vector2(170, 540)      # middle of the move pad
@@ -17,6 +17,7 @@ const AIM_R := 130.0                  # drag ring around the gun button
 const TAKE_C := Vector2(920, 560)
 const SCORE_C := Vector2(960, 440)
 const RUN_C := Vector2(1100, 390)
+const SKILL_C := Vector2(1200, 290)
 const SMALL_R := 46.0
 const BOARD_RECT := Rect2(1150, 70, 110, 44)
 const EXIT_RECT := Rect2(1150, 14, 110, 44)
@@ -31,6 +32,7 @@ var take_touch := -1
 var score_touch := -1
 var board_touch := -1
 var run_touch := -1
+var skill_touch := -1
 var view: Control
 
 
@@ -40,7 +42,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	state = {"dir": Vector2.ZERO, "aim": Vector2.ZERO, "fire": false,
-			"take": false, "score": false, "board": false, "run": false}
+			"take": false, "score": false, "board": false, "run": false, "skill": false}
 	# Phones and iPads show them at once; any other screen after the first touch.
 	active = OS.has_feature("mobile") or Engine.get_meta("force_touch", false)
 	view = Control.new()
@@ -72,6 +74,8 @@ func _input(event: InputEvent) -> void:
 			score_touch = i
 		elif p.distance_to(RUN_C) < SMALL_R + 10:
 			run_touch = i
+		elif p.distance_to(SKILL_C) < SMALL_R + 10:
+			skill_touch = i
 		elif p.distance_to(GUN_C) < AIM_R:
 			gun_touch = i
 			gun_pos = p
@@ -95,6 +99,8 @@ func _input(event: InputEvent) -> void:
 			board_touch = -1
 		if i == run_touch:
 			run_touch = -1
+		if i == skill_touch:
+			skill_touch = -1
 	else:   # finger moved
 		if i == pad_touch:
 			pad_pos = p
@@ -126,6 +132,7 @@ func _update_state() -> void:
 	state.score = score_touch != -1
 	state.board = board_touch != -1
 	state.run = run_touch != -1
+	state.skill = skill_touch != -1
 
 
 func _draw_controls() -> void:
@@ -157,6 +164,7 @@ func _draw_controls() -> void:
 	_small_button(TAKE_C, "TAKE", "E", take_touch != -1, Color(0.3, 0.6, 1.0))
 	_small_button(SCORE_C, "SCORE", "Q", score_touch != -1, Color(0.3, 0.85, 0.4))
 	_small_button(RUN_C, "RUN", "Shift", run_touch != -1, Color(1.0, 0.75, 0.15))
+	_small_button(SKILL_C, "SKILL", "F", skill_touch != -1, Color(0.75, 0.45, 1.0))
 	_rect_button(BOARD_RECT, "BOARD", board_touch != -1)
 	_rect_button(EXIT_RECT, "MENU", false)
 

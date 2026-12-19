@@ -157,20 +157,6 @@ func _build_map() -> void:
 		root.add_child(cloth)
 		world.add_child(root)
 		flag_nodes.append(root)
-	# potions
-	for p in game.potions:
-		var pot := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.2
-		sm.height = 0.4
-		pot.mesh = sm
-		var pmat := _mat(Color(1, 0.25, 0.3))
-		pmat.emission_enabled = true
-		pmat.emission = Color(1, 0.2, 0.25)
-		pmat.emission_energy_multiplier = 0.6
-		pot.material_override = pmat
-		world.add_child(pot)
-		potion_nodes.append(pot)
 
 
 func _unit_node(u) -> Dictionary:
@@ -242,6 +228,11 @@ func refresh() -> void:
 	for i in 2:
 		var f = game.flags[i]
 		flag_nodes[i].position = _to3(f.global_position, 0.6 if f.state == "carried" else 0.0)
+	if potion_nodes.size() != game.potions.size():
+		for pn in potion_nodes:
+			pn.queue_free()
+		potion_nodes.clear()
+		_build_potions()
 	for i in potion_nodes.size():
 		var p = game.potions[i]
 		potion_nodes[i].visible = p.wait <= 0
@@ -267,3 +258,35 @@ func refresh() -> void:
 		bullet_pool[i].visible = i < list.size()
 		if i < list.size():
 			bullet_pool[i].position = _to3(list[i], 0.75)
+
+
+## Healing potions (made when the match has placed them).
+func _build_potions() -> void:
+	for p in game.potions:
+		var pot := Node3D.new()
+		var orb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.32
+		sm.height = 0.64
+		orb.mesh = sm
+		var pmat := _mat(Color(1, 0.25, 0.3))
+		pmat.emission_enabled = true
+		pmat.emission = Color(1, 0.2, 0.25)
+		pmat.emission_energy_multiplier = 1.2
+		orb.material_override = pmat
+		pot.add_child(orb)
+		var beam := MeshInstance3D.new()   # light beam so you can find it from far away
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.07
+		cm.bottom_radius = 0.07
+		cm.height = 4.0
+		beam.mesh = cm
+		beam.position.y = 2.0
+		var bmat := StandardMaterial3D.new()
+		bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bmat.albedo_color = Color(0.4, 1.0, 0.5, 0.45)
+		beam.material_override = bmat
+		pot.add_child(beam)
+		world.add_child(pot)
+		potion_nodes.append(pot)

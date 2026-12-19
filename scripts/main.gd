@@ -986,6 +986,11 @@ func _draw_minimap() -> void:
 		var fp: Vector2 = flags[i].global_position * k
 		minimap.draw_rect(Rect2(fp - Vector2(4, 4), Vector2(8, 8)), Color.BLACK)
 		minimap.draw_rect(Rect2(fp - Vector2(3, 3), Vector2(6, 6)), TEAM_COLORS[i].lightened(0.2))
+	for p in potions:   # healing potions: green +
+		if p.wait <= 0:
+			var pp: Vector2 = p.pos * k
+			minimap.draw_rect(Rect2(pp - Vector2(1.5, 4), Vector2(3, 8)), Color(0.4, 1, 0.5))
+			minimap.draw_rect(Rect2(pp - Vector2(4, 1.5), Vector2(8, 3)), Color(0.4, 1, 0.5))
 	var mine := _my_team()
 	for u in units:
 		if u.team != mine or not u.alive or u.gone:

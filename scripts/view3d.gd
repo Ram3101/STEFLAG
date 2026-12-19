@@ -322,7 +322,7 @@ func _set_kai(d: Dictionary, u, on: bool) -> void:
 
 
 ## Lunar New Year street market (3D only; the game itself still uses the 2D walls).
-## Inside walls = market stalls, outer walls = shop fronts, with high-rise buildings
+## Inside walls = market stalls or tall buildings, outer walls = high-rise buildings,
 ## around the map, lantern strings over the streets, and fireworks in the sky.
 func _build_festival(walls: Array[Vector2i]) -> void:
 	var cols: int = game.COLS
@@ -376,9 +376,7 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 
 	# ---- market stalls (one per wall tile in the middle) ----
 	var awn_cols := [Color(0.85, 0.1, 0.08), Color(0.95, 0.7, 0.15), Color(0.9, 0.35, 0.1), Color(0.75, 0.08, 0.2)]
-	var counter_cols := [Color(0.6, 0.08, 0.06), Color(0.45, 0.24, 0.12), Color(0.7, 0.45, 0.15)]
 	var goods_cols := [Color(1, 0.55, 0.1), Color(0.95, 0.85, 0.2), Color(0.9, 0.15, 0.15), Color(0.3, 0.7, 0.3), Color(1, 0.4, 0.6)]
-	var counters: Array = []
 	var awnings: Array = []
 	var stripes: Array = []
 	var poles: Array = []
@@ -387,7 +385,6 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 	for w in market:
 		var c := Vector3(w.x + 0.5, 0, w.y + 0.5)
 		var ac: Color = awn_cols[(w.x * 3 + w.y * 5) % awn_cols.size()]
-		counters.append([Transform3D(Basis(), c + Vector3(0, 0.6, 0)), counter_cols[(w.x + w.y) % counter_cols.size()]])
 		# awning slightly tilted, on four poles
 		var tilt := Basis(Vector3.RIGHT, deg_to_rad(8 if (w.x + w.y) % 2 == 0 else -8))
 		awnings.append([Transform3D(tilt, c + Vector3(0, 2.05, 0)), ac])
@@ -396,13 +393,14 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 			for dz in [-0.45, 0.45]:
 				poles.append([Transform3D(Basis(), c + Vector3(dx, 1.6, dz)), Color(0.3, 0.18, 0.1)])
 		# goods on the counter: little boxes and fruit
-		for k in 3:
-			var gp := c + Vector3(rng.randf_range(-0.32, 0.32), 1.28, rng.randf_range(-0.32, 0.32))
-			var sc := rng.randf_range(0.7, 1.2)
-			goods.append([Transform3D(Basis().scaled(Vector3(sc, sc, sc)), gp), goods_cols[rng.randi() % goods_cols.size()]])
+		# goods on the ground: crates and boxes of fruit
+		for k in 4:
+			var sc := rng.randf_range(1.3, 2.2)
+			var gp := c + Vector3(rng.randf_range(-0.3, 0.3), 0.08 * sc, rng.randf_range(-0.3, 0.3))
+			var gb := Basis(Vector3.UP, rng.randf_range(0, PI)).scaled(Vector3(sc, sc, sc))
+			goods.append([Transform3D(gb, gp), goods_cols[rng.randi() % goods_cols.size()]])
 		if (w.x * 7 + w.y * 3) % 3 == 0:
 			stall_lamps.append(c + Vector3(0.42, 1.72, 0.42))
-	_multi(_box(Vector3(1, 1.2, 1)), counters, _vc_mat(0.8))
 	_multi(_box(Vector3(1.25, 0.06, 1.25)), awnings, _vc_mat(0.7))
 	_multi(_box(Vector3(0.18, 0.065, 1.26)), stripes, _vc_mat(0.7))
 	_multi(_cyl(0.035, 1.0), poles, _vc_mat(0.8))
@@ -421,19 +419,14 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 	city_mat.vertex_color_use_as_albedo = true
 	var towers: Array = []
 	var tops: Array = []
-	var shops: Array = []
 	var neon: Array = []
-	var shop_cols := [Color(0.75, 0.1, 0.08), Color(0.85, 0.55, 0.12), Color(0.6, 0.1, 0.3)]
 	for blk in city:
 		var h: float = blk[1]
 		var tint: Color = [Color(1, 1, 1), Color(0.85, 0.9, 1), Color(1, 0.88, 0.85)][rng.randi() % 3]
-		var shop_c: Color = shop_cols[rng.randi() % shop_cols.size()]
 		for cc in blk[0]:
 			var base := Vector3(cc.x + 0.5, 0, cc.y + 0.5)
 			towers.append([Transform3D(Basis().scaled(Vector3(1, h, 1)), base + Vector3(0, h / 2, 0)), tint])
 			tops.append([Transform3D(Basis().scaled(Vector3(1.06, 0.3, 1.06)), base + Vector3(0, h + 0.15, 0)), Color(0.12, 0.1, 0.12)])
-			# glowing shop on the ground floor
-			shops.append([Transform3D(Basis().scaled(Vector3(1.04, 1.3, 1.04)), base + Vector3(0, 0.65, 0)), shop_c])
 		# one neon sign per building
 		var first: Vector2i = blk[0][0]
 		neon.append([Transform3D(Basis().scaled(Vector3(1.12, 0.5, 1.12)), Vector3(first.x + 0.5, rng.randf_range(2.5, 4.5), first.y + 0.5)),
@@ -444,24 +437,7 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 		_multi(_box(Vector3.ONE), tops, _vc_mat(0.9))
 		var shop_mat := _vc_mat(0.5)
 		shop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_multi(_box(Vector3.ONE), shops, _vc_mat(0.6))
 		_multi(_box(Vector3.ONE), neon, shop_mat)
-	# shop fronts on the outer walls
-	var fronts: Array = []
-	for w in outer:
-		fronts.append([Transform3D(Basis(), Vector3(w.x + 0.5, WALL_H / 2, w.y + 0.5)), Color(0.55, 0.08, 0.06) if (w.x + w.y) % 2 == 0 else Color(0.45, 0.24, 0.12)])
-	_multi(_box(Vector3(1, WALL_H, 1)), fronts, _vc_mat(0.8))
-	var trim := MultiMesh.new()
-	trim.transform_format = MultiMesh.TRANSFORM_3D
-	trim.mesh = _box(Vector3(1.04, 0.1, 1.04))
-	trim.instance_count = outer.size()
-	for i in outer.size():
-		trim.set_instance_transform(i, Transform3D(Basis(), Vector3(outer[i].x + 0.5, WALL_H + 0.05, outer[i].y + 0.5)))
-	var tmi := MultiMeshInstance3D.new()
-	tmi.multimesh = trim
-	tmi.material_override = gold
-	world.add_child(tmi)
-
 	# ---- high-rise buildings around the market ----
 	var win_mat := StandardMaterial3D.new()
 	win_mat.albedo_texture = _window_texture(rng)
@@ -480,15 +456,15 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 	var x := -6.0
 	while x < cols + 6:
 		var wd := rng.randf_range(4.0, 7.0)
-		rects.append([x + wd / 2, -3.2, wd - 0.3, 5.5])
-		rects.append([x + wd / 2, rows + 3.2, wd - 0.3, 5.5])
+		rects.append([x + wd / 2, -2.0, wd - 0.3, 6.0])
+		rects.append([x + wd / 2, rows + 2.0, wd - 0.3, 6.0])
 		x += wd
 	var z := 0.5
 	while z < rows - 0.5:
 		var dp := rng.randf_range(4.0, 6.5)
 		dp = minf(dp, rows - 0.5 - z)
-		rects.append([-3.2, z + dp / 2, 5.5, dp - 0.3])
-		rects.append([cols + 3.2, z + dp / 2, 5.5, dp - 0.3])
+		rects.append([-2.0, z + dp / 2, 6.0, dp - 0.3])
+		rects.append([cols + 2.0, z + dp / 2, 6.0, dp - 0.3])
 		z += dp
 	for r in rects:
 		var h := rng.randf_range(7.0, 18.0)

@@ -741,10 +741,12 @@ func _update_view() -> void:
 	if Unit.fps and not _fps_wanted():   # a touch screen was used: back to top-down
 		_apply_view()
 	if not Unit.fps:
+		spec_label.visible = false
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		return
 	view3d.refresh()
+	_update_spectate()
 	mouse_check_t -= get_process_delta_time()
 	if mouse_check_t <= 0:   # the Mouse slider in the Esc MENU
 		mouse_check_t = 0.5
@@ -753,10 +755,37 @@ func _update_view() -> void:
 	var want := Input.MOUSE_MODE_CAPTURED if lock else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
-	crosshair.visible = lock
+	crosshair.visible = lock and spectate_target() == null
+
+
+## While you are dead: the living teammate the camera follows (null if none).
+func spectate_target():
+	var me = _local_unit()
+	if me == null or me.alive or game_over:
+		return null
+	var mates := []
+	for u in units:
+		if u != me and u.team == me.team and u.alive and not u.gone:
+			mates.append(u)
+	if mates.is_empty():
+		return null
+	return mates[posmod(spec_idx, mates.size())]
+
+
+func _update_spectate() -> void:
+	var w = spectate_target() if Unit.fps else null
+	spec_label.visible = w != null
+	if w:
+		var me = _local_unit()
+		spec_label.text = "WATCHING  %s     revive in %ds\nclick: next teammate" % [w.board_name, ceili(maxf(me.respawn_t, 0.0))]
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and spectate_target() != null:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			spec_idx += 1
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			spec_idx -= 1
 	if Unit.fps and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Unit.fps_yaw = wrapf(Unit.fps_yaw + event.relative.x * MOUSE_SPEED * mouse_mult, -PI, PI)
 
@@ -1000,6 +1029,12 @@ func _build_hud() -> void:
 		crosshair.draw_circle(c, 2, Color.WHITE))
 	crosshair.visible = false
 	layer.add_child(crosshair)
+	spec_label = _make_label(20)
+	spec_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	spec_label.size = Vector2(COLS * TILE, 60)
+	spec_label.position = Vector2(0, ROWS * TILE - 150)
+	spec_label.visible = false
+	layer.add_child(spec_label)
 	score_label = _make_label(26)
 	score_label.position = Vector2(0, -4)
 	score_label.visible = false   # the top bar draws the score now
@@ -1221,6 +1256,8 @@ const STREAK_WINDOW := 4.0
 var minimap: Control
 var view3d = null           # first-person 3D view (V)
 var crosshair: Control
+var spec_label: Label
+var spec_idx := 0
 const MOUSE_SPEED := 0.0035
 var mouse_mult := 1.0
 var mouse_check_t := 0.0

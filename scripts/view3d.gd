@@ -208,7 +208,10 @@ func _unit_node(u) -> Dictionary:
 func refresh() -> void:
 	t += get_process_delta_time()
 	var me = game._local_unit()
-	# camera: your eyes
+	# camera: your eyes, or a teammate's eyes while you wait to revive
+	var watched = game.spectate_target()
+	if watched:
+		me = watched
 	if me:
 		var a: float = me.aim_dir.angle()
 		var eye := _to3(me.global_position, EYE)

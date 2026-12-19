@@ -292,7 +292,7 @@ func _die(killer = null) -> void:
 	if carrying:
 		game.drop_flag(carrying, global_position)
 		carrying = null
-	game.on_unit_died(self)
+	game.on_unit_died(self, killer)
 
 
 func _respawn() -> void:

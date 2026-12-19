@@ -7,6 +7,8 @@ const Ranks = preload("res://scripts/ranks.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const Profile = preload("res://scripts/profile.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Settings = preload("res://scripts/settings.gd")
+const Music = preload("res://scripts/music.gd")
 const MATCH_TIME := 600.0   # 10 minutes: if no team has 10 points by then, it is a DRAW
 
 const TILE := 32
@@ -180,6 +182,7 @@ var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 
 func _ready() -> void:
 	randomize()
+	Music.stop(get_tree())   # the lobby song stops when a match starts
 	# The menu picks the mode: "single" (you vs bots) or "together" (friends online).
 	together = Engine.get_meta("mode", "single") == "together" and multiplayer.has_multiplayer_peer() \
 			and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
@@ -541,6 +544,17 @@ func _show_end() -> void:
 	msg_timer = 0.0
 	end_step = 0
 	next_btn.visible = true
+	_record_stats(word)
+
+
+## Profile stats: add this match to my account (once per match).
+func _record_stats(word: String) -> void:
+	for u in units:
+		if u.is_player and u.is_local():
+			var pair := _mvp_pair()
+			var result: String = {"VICTORY": "win", "DEFEAT": "loss"}.get(word, "draw")
+			Profile.record_match(result, u.kills, u.deaths, u.assists, u.caps, pair[0] == u, pair[1] == u)
+			return
 
 
 ## NEXT button (or Enter): VICTORY -> MVP / SMVP -> kill board.
@@ -742,12 +756,106 @@ func drop_flag(f, pos: Vector2) -> void:
 	show_msg("%s flag dropped!" % TEAM_NAMES[f.team])
 
 
-func on_unit_died(u) -> void:
+func on_unit_died(u, killer = null) -> void:
+	if killer and is_instance_valid(killer) and killer != u:
+		# Double / triple kill: kills less than 4 seconds apart.
+		var now := Time.get_ticks_msec()
+		var streak: int = killer.get_meta("streak", 0)
+		streak = streak + 1 if now - int(killer.get_meta("streak_ms", -99999)) < 4000 else 1
+		killer.set_meta("streak", streak)
+		killer.set_meta("streak_ms", now)
+		_add_feed(units.find(killer), units.find(u), streak)
+		if together and is_host:
+			net_feed.rpc(units.find(killer), units.find(u), streak)
 	if u.is_player:
 		if together:
 			show_msg("%s was hit!" % u.pname, 2.0)
 		else:
 			show_msg("You were hit! Back in %d seconds..." % u.RESPAWN_TIME, 2.5)
+
+
+const STREAK_NAMES := {2: "DOUBLE KILL!", 3: "TRIPLE KILL!", 4: "QUAD KILL!"}
+
+
+func _streak_name(n: int) -> String:
+	if n >= 5:
+		return "RAMPAGE!"
+	return STREAK_NAMES.get(n, "")
+
+
+func _add_feed(ki: int, vi: int, streak: int) -> void:
+	if ki < 0 or vi < 0 or ki >= units.size() or vi >= units.size():
+		return
+	var k = units[ki]
+	var v = units[vi]
+	feed.append({"k": k.board_name, "kt": k.team, "v": v.board_name, "vt": v.team,
+			"tag": _streak_name(streak), "t": 6.0})
+	if feed.size() > 5:
+		feed.pop_front()
+	if k.is_player and k.is_local() and streak >= 2:
+		streak_label.text = _streak_name(streak)
+		streak_t = 2.0
+		sfx.play("score")
+
+
+## Friend: the host says someone got a kill.
+@rpc("authority", "reliable")
+func net_feed(ki: int, vi: int, streak: int) -> void:
+	_add_feed(ki, vi, streak)
+
+
+func _draw_feed() -> void:
+	var f := ThemeDB.fallback_font
+	var y := 0.0
+	for e in feed:
+		var a := clampf(e.t, 0.0, 1.0)
+		var line: String = "%s  >  %s" % [e.k, e.v]
+		var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16
+		if e.tag != "":
+			w += f.get_string_size("  " + e.tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var x := feed_view.size.x - w
+		feed_view.draw_rect(Rect2(x, y, w, 24), Color(0, 0, 0, 0.55 * a))
+		var kx := x + 8
+		feed_view.draw_string(f, Vector2(kx, y + 17), e.k, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(TEAM_COLORS[e.kt].lightened(0.25), a))
+		kx += f.get_string_size(e.k, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		feed_view.draw_string(f, Vector2(kx, y + 17), "  >  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.8 * a))
+		kx += f.get_string_size("  >  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		feed_view.draw_string(f, Vector2(kx, y + 17), e.v, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(TEAM_COLORS[e.vt].lightened(0.25), a))
+		kx += f.get_string_size(e.v, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		if e.tag != "":
+			feed_view.draw_string(f, Vector2(kx, y + 17), "  " + e.tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.85, 0.25, a))
+		y += 28
+
+
+# ---------- mini-map (top left): walls, flags, your team ----------
+
+func _draw_minimap() -> void:
+	if grid.is_empty():
+		return
+	var sc := minimap.size.x / COLS
+	if minimap_tex == null:
+		var img := Image.create(COLS, ROWS, false, Image.FORMAT_RGBA8)
+		for y in ROWS:
+			for x in COLS:
+				img.set_pixel(x, y, Color(0.55, 0.55, 0.6, 0.9) if grid[y][x] == "#" else Color(0.05, 0.06, 0.1, 0.7))
+		minimap_tex = ImageTexture.create_from_image(img)
+	minimap.draw_texture_rect(minimap_tex, Rect2(Vector2.ZERO, minimap.size), false)
+	minimap.draw_rect(Rect2(Vector2.ZERO, minimap.size), Color(1, 1, 1, 0.5), false, 1)
+	var k := sc / TILE
+	for i in flags.size():
+		var fp: Vector2 = flags[i].global_position * k
+		minimap.draw_rect(Rect2(fp - Vector2(4, 4), Vector2(8, 8)), Color.BLACK)
+		minimap.draw_rect(Rect2(fp - Vector2(3, 3), Vector2(6, 6)), TEAM_COLORS[i].lightened(0.2))
+	var mine := _my_team()
+	for u in units:
+		if u.team != mine or not u.alive or u.gone:
+			continue
+		var p: Vector2 = u.global_position * k
+		if u.is_player and u.is_local():
+			minimap.draw_circle(p, 4.5, Color.WHITE)
+			minimap.draw_circle(p, 3, TEAM_COLORS[mine])
+		else:
+			minimap.draw_circle(p, 3, TEAM_COLORS[mine].lightened(0.3))
 
 
 # ---------- HUD ----------
@@ -800,6 +908,22 @@ func _build_hud() -> void:
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
 		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run"
 	layer.add_child(help)
+	feed_view = Control.new()
+	feed_view.position = Vector2(COLS * TILE - 470, 124)
+	feed_view.size = Vector2(460, 150)
+	feed_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	feed_view.draw.connect(_draw_feed)
+	layer.add_child(feed_view)
+	streak_label = _make_label(44)
+	streak_label.position = Vector2(0, 200)
+	streak_label.add_theme_color_override("font_color", Color(1, 0.85, 0.25))
+	layer.add_child(streak_label)
+	minimap = Control.new()
+	minimap.position = Vector2(8, 78)
+	minimap.size = Vector2(COLS * 4, ROWS * 4)
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap.draw.connect(_draw_minimap)
+	layer.add_child(minimap)
 	energy_bar = Control.new()
 	energy_bar.position = Vector2(COLS * TILE / 2.0 - 110, ROWS * TILE - 64)
 	energy_bar.size = Vector2(220, 20)
@@ -849,6 +973,16 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 func _process(delta: float) -> void:
 	top_bar.queue_redraw()
+	minimap.queue_redraw()
+	for e in feed:
+		e.t -= delta
+	feed = feed.filter(func(e): return e.t > 0)
+	feed_view.queue_redraw()
+	if streak_t > 0:
+		streak_t -= delta
+		streak_label.modulate.a = clampf(streak_t * 2.0, 0.0, 1.0)
+		if streak_t <= 0:
+			streak_label.text = ""
 	energy_bar.queue_redraw()
 	# Kill board: show while Tab is held, and at the end of the match.
 	_update_score()
@@ -929,6 +1063,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------- settings menu (Esc) ----------
 var settings: PanelContainer
+var feed := []             # kill feed: [{k, kt, v, vt, tag, t}], newest last
+var feed_view: Control
+var streak_label: Label    # big "DOUBLE KILL!" for your own kills
+var streak_t := 0.0
+var minimap: Control
+var minimap_tex: ImageTexture
 var settings_note: Label
 
 
@@ -962,6 +1102,15 @@ func _build_settings(layer: CanvasLayer) -> void:
 	settings_note = _make_label(17)
 	settings_note.autowrap_mode = TextServer.AUTOWRAP_WORD
 	v.add_child(settings_note)
+	v.add_child(_slider_row("Sound", "sound", 80))
+	v.add_child(_slider_row("Music", "music", 60))
+	if not OS.has_feature("web"):
+		var fs := CheckButton.new()
+		fs.text = "Fullscreen"
+		fs.add_theme_font_size_override("font_size", 22)
+		fs.button_pressed = Settings.get_value("fullscreen", false)
+		fs.toggled.connect(func(on): Settings.set_value("fullscreen", on))
+		v.add_child(fs)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -972,6 +1121,33 @@ func _build_settings(layer: CanvasLayer) -> void:
 	var stay := _menu_button("STAY", Color(0.3, 0.85, 0.4))
 	stay.pressed.connect(_toggle_settings)
 	row.add_child(stay)
+
+
+## A "Sound 80%" slider row for the Esc MENU.
+func _slider_row(text: String, key: String, default: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(90, 0)
+	l.add_theme_font_size_override("font_size", 22)
+	row.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = 100
+	sl.step = 5
+	sl.value = Settings.get_value(key, default)
+	sl.custom_minimum_size = Vector2(220, 30)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(sl)
+	var pct := Label.new()
+	pct.text = "%d%%" % sl.value
+	pct.add_theme_font_size_override("font_size", 20)
+	row.add_child(pct)
+	sl.value_changed.connect(func(val):
+		pct.text = "%d%%" % val
+		Settings.set_value(key, int(val)))
+	return row
 
 
 class EscCatcher extends Node:

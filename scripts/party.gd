@@ -38,6 +38,7 @@ var friends: PanelContainer   # the FRIENDS box on the right
 
 
 func _ready() -> void:
+	preload("res://scripts/music.gd").play(get_tree())   # lobby song
 	Ranks.check_unfinished()
 	if Ranks.ban_left() != 0:   # banned: back to the Ranking screen
 		get_tree().change_scene_to_file.call_deferred("res://ranking.tscn")

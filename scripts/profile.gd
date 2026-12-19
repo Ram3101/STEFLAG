@@ -68,3 +68,33 @@ static func texture_from_bytes(bytes: PackedByteArray) -> Texture2D:
 	if img.load_png_from_buffer(bytes) != OK:
 		return null
 	return ImageTexture.create_from_image(img)
+
+
+# ---------- player stats (Profile screen) ----------
+const STAT_KEYS := ["matches", "wins", "losses", "draws", "kills", "deaths", "assists", "flags", "mvp", "smvp"]
+const SAVE_PATH := "user://accounts.cfg"
+
+
+static func my_stats() -> Dictionary:
+	var key: String = Engine.get_meta("account", "").to_lower()
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	var s := {}
+	for k in STAT_KEYS:
+		s[k] = int(cfg.get_value(key, "stat_" + k, 0))
+	return s
+
+
+## Called once when a match ends. result: "win", "loss" or "draw".
+static func record_match(result: String, kills: int, deaths: int, assists: int, flags: int, mvp: bool, smvp: bool) -> void:
+	var key: String = Engine.get_meta("account", "").to_lower()
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	if key == "" or not cfg.has_section(key):
+		return
+	var add := {"matches": 1, "wins": int(result == "win"), "losses": int(result == "loss"),
+			"draws": int(result == "draw"), "kills": kills, "deaths": deaths, "assists": assists,
+			"flags": flags, "mvp": int(mvp), "smvp": int(smvp)}
+	for k in add:
+		cfg.set_value(key, "stat_" + k, int(cfg.get_value(key, "stat_" + k, 0)) + add[k])
+	cfg.save(SAVE_PATH)

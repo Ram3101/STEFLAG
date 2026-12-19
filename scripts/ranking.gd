@@ -32,6 +32,7 @@ func _update_ban() -> void:
 
 
 func _ready() -> void:
+	preload("res://scripts/music.gd").play(get_tree())   # lobby song
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Background.add_to(self)
 

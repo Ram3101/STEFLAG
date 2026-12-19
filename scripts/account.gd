@@ -19,6 +19,7 @@ var status: Label
 
 
 func _ready() -> void:
+	preload("res://scripts/music.gd").play(get_tree())   # lobby song
 	# Window / taskbar icon: the game logo (also for games updated from an older version).
 	var icon = load("res://logo.png")
 	if icon and not OS.has_feature("web"):

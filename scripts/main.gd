@@ -777,9 +777,14 @@ func on_unit_died(u, killer = null) -> void:
 const STREAK_NAMES := {2: "DOUBLE KILL!", 3: "TRIPLE KILL!", 4: "QUAD KILL!"}
 
 
+## 2 double, 3 triple, 4 quad, 5 mega, 6 ace, 7 = ACE 1, 8 = ACE 2 ... up to ACE 100.
 func _streak_name(n: int) -> String:
-	if n >= 5:
-		return "RAMPAGE!"
+	if n == 5:
+		return "MEGA KILL!"
+	if n == 6:
+		return "ACE!"
+	if n >= 7:
+		return "ACE %d!" % mini(n - 6, 100)
 	return STREAK_NAMES.get(n, "")
 
 

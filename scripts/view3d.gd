@@ -39,19 +39,22 @@ func setup(g) -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.42, 0.6, 0.85)
+	# Lunar New Year night: dark sky, warm lantern light
+	env.background_color = Color(0.06, 0.04, 0.14)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.78, 0.85)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(1.0, 0.75, 0.6)
+	env.ambient_light_energy = 0.6
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.55, 0.68, 0.85)
-	env.fog_density = 0.012
+	env.fog_light_color = Color(0.3, 0.1, 0.12)
+	env.fog_density = 0.015
+	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, 35, 0)
-	sun.light_energy = 1.1
+	sun.light_energy = 0.8
+	sun.light_color = Color(1.0, 0.85, 0.7)
 	world.add_child(sun)
 
 	cam = Camera3D.new()
@@ -93,11 +96,13 @@ func _build_map() -> void:
 	var rows: int = game.ROWS
 	# floor with a soft grid
 	var img := Image.create(cols * 8, rows * 8, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.2, 0.24, 0.2))
+	img.fill(Color(0.36, 0.14, 0.1))
 	for y in rows * 8:
 		for x in cols * 8:
 			if x % 16 == 0 or y % 16 == 0:
-				img.set_pixel(x, y, Color(0.25, 0.3, 0.25))
+				img.set_pixel(x, y, Color(0.6, 0.42, 0.18))
+			elif (x / 8 + y / 8) % 2 == 0:
+				img.set_pixel(x, y, Color(0.4, 0.16, 0.11))
 	var floor_m := _mat(Color.WHITE)
 	floor_m.albedo_texture = ImageTexture.create_from_image(img)
 	floor_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -124,8 +129,9 @@ func _build_map() -> void:
 		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(walls[i].x + 0.5, WALL_H / 2, walls[i].y + 0.5)))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = _mat(Color(0.5, 0.46, 0.42))
+	mmi.material_override = _mat(Color(0.7, 0.1, 0.08))
 	world.add_child(mmi)
+	_build_festival(walls)
 	# bases
 	for tm in 2:
 		var b := MeshInstance3D.new()
@@ -325,3 +331,110 @@ func _set_kai(d: Dictionary, u, on: bool) -> void:
 	if d.kai:
 		d.kai.visible = on
 		d.ring.visible = on
+
+
+## Lunar New Year decorations: gold roof trim on the walls, red lanterns, fireworks.
+func _build_festival(walls: Array[Vector2i]) -> void:
+	var cols: int = game.COLS
+	var rows: int = game.ROWS
+	var gold := _mat(Color(0.95, 0.72, 0.2))
+	gold.metallic = 0.6
+	gold.roughness = 0.35
+	# gold trim on top of every wall
+	var tm := MultiMesh.new()
+	tm.transform_format = MultiMesh.TRANSFORM_3D
+	var tb := BoxMesh.new()
+	tb.size = Vector3(1.08, 0.12, 1.08)
+	tm.mesh = tb
+	tm.instance_count = walls.size()
+	for i in walls.size():
+		tm.set_instance_transform(i, Transform3D(Basis(), Vector3(walls[i].x + 0.5, WALL_H + 0.06, walls[i].y + 0.5)))
+	var tmi := MultiMeshInstance3D.new()
+	tmi.multimesh = tm
+	tmi.material_override = gold
+	world.add_child(tmi)
+	# lanterns: along the outer walls, and on some inside walls
+	var spots: Array[Vector3] = []
+	for x in range(2, cols - 1, 4):
+		spots.append(Vector3(x + 0.5, WALL_H + 0.75, 0.5))
+		spots.append(Vector3(x + 0.5, WALL_H + 0.75, rows - 0.5))
+	for y in range(3, rows - 2, 4):
+		spots.append(Vector3(0.5, WALL_H + 0.75, y + 0.5))
+		spots.append(Vector3(cols - 0.5, WALL_H + 0.75, y + 0.5))
+	for w in walls:
+		if w.x > 0 and w.x < cols - 1 and w.y > 0 and w.y < rows - 1 and (w.x * 7 + w.y * 3) % 5 == 0:
+			spots.append(Vector3(w.x + 0.5, WALL_H + 0.7, w.y + 0.5))
+	var lamp := _mat(Color(1.0, 0.15, 0.08))
+	lamp.emission_enabled = true
+	lamp.emission = Color(1.0, 0.25, 0.1)
+	lamp.emission_energy_multiplier = 1.6
+	var parts := [
+		[_sphere(0.24, 0.32), lamp, Vector3.ZERO],
+		[_cyl(0.13, 0.05), gold, Vector3(0, 0.3, 0)],
+		[_cyl(0.13, 0.05), gold, Vector3(0, -0.3, 0)],
+		[_cyl(0.015, 0.5), gold, Vector3(0, 0.58, 0)],
+		[_cyl(0.03, 0.22), gold, Vector3(0, -0.43, 0)],
+	]
+	for pr in parts:
+		var m := MultiMesh.new()
+		m.transform_format = MultiMesh.TRANSFORM_3D
+		m.mesh = pr[0]
+		m.instance_count = spots.size()
+		for i in spots.size():
+			m.set_instance_transform(i, Transform3D(Basis(), spots[i] + pr[2]))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = m
+		mi.material_override = pr[1]
+		world.add_child(mi)
+	# fireworks in the night sky, around the map
+	var colors := [Color(1, 0.3, 0.2), Color(1, 0.85, 0.3), Color(0.4, 1, 0.5), Color(1, 0.5, 0.9), Color(0.5, 0.8, 1)]
+	var places := [Vector3(-8, 9, 4), Vector3(-8, 11, 17), Vector3(cols + 8, 10, 6), Vector3(cols + 8, 9, 16),
+		Vector3(10, 10, -8), Vector3(30, 11, -8), Vector3(12, 9, rows + 8), Vector3(28, 10, rows + 8)]
+	for i in places.size():
+		var fw := CPUParticles3D.new()
+		fw.amount = 70
+		fw.lifetime = 1.8
+		fw.explosiveness = 1.0
+		fw.preprocess = 0.3 * i
+		fw.direction = Vector3.UP
+		fw.spread = 180.0
+		fw.initial_velocity_min = 3.0
+		fw.initial_velocity_max = 4.0
+		fw.gravity = Vector3(0, -1.5, 0)
+		fw.damping_min = 1.0
+		fw.damping_max = 1.5
+		var dm := SphereMesh.new()
+		dm.radius = 0.08
+		dm.height = 0.16
+		dm.radial_segments = 6
+		dm.rings = 3
+		var fm := StandardMaterial3D.new()
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.albedo_color = colors[i % colors.size()]
+		fm.disable_fog = true
+		dm.material = fm
+		fw.mesh = dm
+		var ramp := Curve.new()
+		ramp.add_point(Vector2(0, 1))
+		ramp.add_point(Vector2(1, 0))
+		fw.scale_amount_curve = ramp
+		fw.position = places[i]
+		world.add_child(fw)
+
+
+func _sphere(r: float, h: float) -> SphereMesh:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = h * 2
+	m.radial_segments = 12
+	m.rings = 6
+	return m
+
+
+func _cyl(r: float, h: float) -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.top_radius = r
+	m.bottom_radius = r
+	m.height = h
+	m.radial_segments = 10
+	return m

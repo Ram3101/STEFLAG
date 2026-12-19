@@ -345,7 +345,36 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 		else:
 			inner.append(w)
 
-	# ---- market stalls (one per inside wall tile) ----
+	# Group touching inside walls into blocks. Blocks in the middle of the map are the
+	# market (stalls); the other blocks become tall city buildings.
+	var market: Array[Vector2i] = []
+	var city: Array = []   # [[cells], height]
+	var left := {}
+	for w in inner:
+		left[w] = true
+	for w in inner:
+		if not left.has(w):
+			continue
+		var cells: Array[Vector2i] = []
+		var todo: Array[Vector2i] = [w]
+		left.erase(w)
+		while todo.size() > 0:
+			var c0: Vector2i = todo.pop_back()
+			cells.append(c0)
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if left.has(c0 + d):
+					left.erase(c0 + d)
+					todo.append(c0 + d)
+		var mx := 0.0
+		for c1 in cells:
+			mx += c1.x + 0.5
+		mx /= cells.size()
+		if absf(mx - cols / 2.0) < 8.0:
+			market.append_array(cells)
+		else:
+			city.append([cells, rng.randf_range(6.0, 12.0)])
+
+	# ---- market stalls (one per wall tile in the middle) ----
 	var awn_cols := [Color(0.85, 0.1, 0.08), Color(0.95, 0.7, 0.15), Color(0.9, 0.35, 0.1), Color(0.75, 0.08, 0.2)]
 	var counter_cols := [Color(0.6, 0.08, 0.06), Color(0.45, 0.24, 0.12), Color(0.7, 0.45, 0.15)]
 	var goods_cols := [Color(1, 0.55, 0.1), Color(0.95, 0.85, 0.2), Color(0.9, 0.15, 0.15), Color(0.3, 0.7, 0.3), Color(1, 0.4, 0.6)]
@@ -355,7 +384,7 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 	var poles: Array = []
 	var goods: Array = []
 	var stall_lamps: Array[Vector3] = []
-	for w in inner:
+	for w in market:
 		var c := Vector3(w.x + 0.5, 0, w.y + 0.5)
 		var ac: Color = awn_cols[(w.x * 3 + w.y * 5) % awn_cols.size()]
 		counters.append([Transform3D(Basis(), c + Vector3(0, 0.6, 0)), counter_cols[(w.x + w.y) % counter_cols.size()]])
@@ -378,6 +407,45 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 	_multi(_box(Vector3(0.18, 0.065, 1.26)), stripes, _vc_mat(0.7))
 	_multi(_cyl(0.035, 1.0), poles, _vc_mat(0.8))
 	_multi(_box(Vector3(0.18, 0.16, 0.18)), goods, _vc_mat(0.6))
+
+	# ---- tall buildings on the city blocks inside the map ----
+	var city_mat := StandardMaterial3D.new()
+	city_mat.albedo_texture = _window_texture(rng)
+	city_mat.emission_enabled = true
+	city_mat.emission_texture = city_mat.albedo_texture
+	city_mat.emission_energy_multiplier = 1.2
+	city_mat.uv1_triplanar = true
+	city_mat.uv1_world_triplanar = true
+	city_mat.uv1_scale = Vector3(0.125, 0.125, 0.125)
+	city_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	city_mat.vertex_color_use_as_albedo = true
+	var towers: Array = []
+	var tops: Array = []
+	var shops: Array = []
+	var neon: Array = []
+	var shop_cols := [Color(0.75, 0.1, 0.08), Color(0.85, 0.55, 0.12), Color(0.6, 0.1, 0.3)]
+	for blk in city:
+		var h: float = blk[1]
+		var tint: Color = [Color(1, 1, 1), Color(0.85, 0.9, 1), Color(1, 0.88, 0.85)][rng.randi() % 3]
+		var shop_c: Color = shop_cols[rng.randi() % shop_cols.size()]
+		for cc in blk[0]:
+			var base := Vector3(cc.x + 0.5, 0, cc.y + 0.5)
+			towers.append([Transform3D(Basis().scaled(Vector3(1, h, 1)), base + Vector3(0, h / 2, 0)), tint])
+			tops.append([Transform3D(Basis().scaled(Vector3(1.06, 0.3, 1.06)), base + Vector3(0, h + 0.15, 0)), Color(0.12, 0.1, 0.12)])
+			# glowing shop on the ground floor
+			shops.append([Transform3D(Basis().scaled(Vector3(1.04, 1.3, 1.04)), base + Vector3(0, 0.65, 0)), shop_c])
+		# one neon sign per building
+		var first: Vector2i = blk[0][0]
+		neon.append([Transform3D(Basis().scaled(Vector3(1.12, 0.5, 1.12)), Vector3(first.x + 0.5, rng.randf_range(2.5, 4.5), first.y + 0.5)),
+			[Color(1, 0.2, 0.15), Color(1, 0.8, 0.2), Color(1, 0.35, 0.7), Color(0.3, 0.9, 1)][rng.randi() % 4]])
+		stall_lamps.append(Vector3(first.x + 0.5, 1.8, first.y + 1.15))
+	if towers.size() > 0:
+		_multi(_box(Vector3.ONE), towers, city_mat)
+		_multi(_box(Vector3.ONE), tops, _vc_mat(0.9))
+		var shop_mat := _vc_mat(0.5)
+		shop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_multi(_box(Vector3.ONE), shops, _vc_mat(0.6))
+		_multi(_box(Vector3.ONE), neon, shop_mat)
 	# shop fronts on the outer walls
 	var fronts: Array = []
 	for w in outer:

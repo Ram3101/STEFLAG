@@ -119,18 +119,6 @@ func _build_map() -> void:
 		for x in cols:
 			if game.grid[y][x] == "#":
 				walls.append(Vector2i(x, y))
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1, WALL_H, 1)
-	mm.mesh = bm
-	mm.instance_count = walls.size()
-	for i in walls.size():
-		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(walls[i].x + 0.5, WALL_H / 2, walls[i].y + 0.5)))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.material_override = _mat(Color(0.7, 0.1, 0.08))
-	world.add_child(mmi)
 	_build_festival(walls)
 	# bases
 	for tm in 2:
@@ -333,47 +321,166 @@ func _set_kai(d: Dictionary, u, on: bool) -> void:
 		d.ring.visible = on
 
 
-## Lunar New Year decorations: gold roof trim on the walls, red lanterns, fireworks.
+## Lunar New Year street market (3D only; the game itself still uses the 2D walls).
+## Inside walls = market stalls, outer walls = shop fronts, with high-rise buildings
+## around the map, lantern strings over the streets, and fireworks in the sky.
 func _build_festival(walls: Array[Vector2i]) -> void:
 	var cols: int = game.COLS
 	var rows: int = game.ROWS
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2027
 	var gold := _mat(Color(0.95, 0.72, 0.2))
 	gold.metallic = 0.6
 	gold.roughness = 0.35
-	# gold trim on top of every wall
-	var tm := MultiMesh.new()
-	tm.transform_format = MultiMesh.TRANSFORM_3D
-	var tb := BoxMesh.new()
-	tb.size = Vector3(1.08, 0.12, 1.08)
-	tm.mesh = tb
-	tm.instance_count = walls.size()
-	for i in walls.size():
-		tm.set_instance_transform(i, Transform3D(Basis(), Vector3(walls[i].x + 0.5, WALL_H + 0.06, walls[i].y + 0.5)))
-	var tmi := MultiMeshInstance3D.new()
-	tmi.multimesh = tm
-	tmi.material_override = gold
-	world.add_child(tmi)
-	# lanterns: along the outer walls, and on some inside walls
-	var spots: Array[Vector3] = []
-	for x in range(2, cols - 1, 4):
-		spots.append(Vector3(x + 0.5, WALL_H + 0.75, 0.5))
-		spots.append(Vector3(x + 0.5, WALL_H + 0.75, rows - 0.5))
-	for y in range(3, rows - 2, 4):
-		spots.append(Vector3(0.5, WALL_H + 0.75, y + 0.5))
-		spots.append(Vector3(cols - 0.5, WALL_H + 0.75, y + 0.5))
-	for w in walls:
-		if w.x > 0 and w.x < cols - 1 and w.y > 0 and w.y < rows - 1 and (w.x * 7 + w.y * 3) % 5 == 0:
-			spots.append(Vector3(w.x + 0.5, WALL_H + 0.7, w.y + 0.5))
 	var lamp := _mat(Color(1.0, 0.15, 0.08))
 	lamp.emission_enabled = true
 	lamp.emission = Color(1.0, 0.25, 0.1)
 	lamp.emission_energy_multiplier = 1.6
+	var wood := _mat(Color(0.42, 0.22, 0.12))
+	var inner: Array[Vector2i] = []
+	var outer: Array[Vector2i] = []
+	for w in walls:
+		if w.x == 0 or w.y == 0 or w.x == cols - 1 or w.y == rows - 1:
+			outer.append(w)
+		else:
+			inner.append(w)
+
+	# ---- market stalls (one per inside wall tile) ----
+	var awn_cols := [Color(0.85, 0.1, 0.08), Color(0.95, 0.7, 0.15), Color(0.9, 0.35, 0.1), Color(0.75, 0.08, 0.2)]
+	var counter_cols := [Color(0.6, 0.08, 0.06), Color(0.45, 0.24, 0.12), Color(0.7, 0.45, 0.15)]
+	var goods_cols := [Color(1, 0.55, 0.1), Color(0.95, 0.85, 0.2), Color(0.9, 0.15, 0.15), Color(0.3, 0.7, 0.3), Color(1, 0.4, 0.6)]
+	var counters: Array = []
+	var awnings: Array = []
+	var stripes: Array = []
+	var poles: Array = []
+	var goods: Array = []
+	var stall_lamps: Array[Vector3] = []
+	for w in inner:
+		var c := Vector3(w.x + 0.5, 0, w.y + 0.5)
+		var ac: Color = awn_cols[(w.x * 3 + w.y * 5) % awn_cols.size()]
+		counters.append([Transform3D(Basis(), c + Vector3(0, 0.6, 0)), counter_cols[(w.x + w.y) % counter_cols.size()]])
+		# awning slightly tilted, on four poles
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(8 if (w.x + w.y) % 2 == 0 else -8))
+		awnings.append([Transform3D(tilt, c + Vector3(0, 2.05, 0)), ac])
+		stripes.append([Transform3D(tilt, c + Vector3(0, 2.07, 0)), Color(1, 0.95, 0.85)])
+		for dx in [-0.45, 0.45]:
+			for dz in [-0.45, 0.45]:
+				poles.append([Transform3D(Basis(), c + Vector3(dx, 1.6, dz)), Color(0.3, 0.18, 0.1)])
+		# goods on the counter: little boxes and fruit
+		for k in 3:
+			var gp := c + Vector3(rng.randf_range(-0.32, 0.32), 1.28, rng.randf_range(-0.32, 0.32))
+			var sc := rng.randf_range(0.7, 1.2)
+			goods.append([Transform3D(Basis().scaled(Vector3(sc, sc, sc)), gp), goods_cols[rng.randi() % goods_cols.size()]])
+		if (w.x * 7 + w.y * 3) % 3 == 0:
+			stall_lamps.append(c + Vector3(0.42, 1.72, 0.42))
+	_multi(_box(Vector3(1, 1.2, 1)), counters, _vc_mat(0.8))
+	_multi(_box(Vector3(1.25, 0.06, 1.25)), awnings, _vc_mat(0.7))
+	_multi(_box(Vector3(0.18, 0.065, 1.26)), stripes, _vc_mat(0.7))
+	_multi(_cyl(0.035, 1.0), poles, _vc_mat(0.8))
+	_multi(_box(Vector3(0.18, 0.16, 0.18)), goods, _vc_mat(0.6))
+	# shop fronts on the outer walls
+	var fronts: Array = []
+	for w in outer:
+		fronts.append([Transform3D(Basis(), Vector3(w.x + 0.5, WALL_H / 2, w.y + 0.5)), Color(0.55, 0.08, 0.06) if (w.x + w.y) % 2 == 0 else Color(0.45, 0.24, 0.12)])
+	_multi(_box(Vector3(1, WALL_H, 1)), fronts, _vc_mat(0.8))
+	var trim := MultiMesh.new()
+	trim.transform_format = MultiMesh.TRANSFORM_3D
+	trim.mesh = _box(Vector3(1.04, 0.1, 1.04))
+	trim.instance_count = outer.size()
+	for i in outer.size():
+		trim.set_instance_transform(i, Transform3D(Basis(), Vector3(outer[i].x + 0.5, WALL_H + 0.05, outer[i].y + 0.5)))
+	var tmi := MultiMeshInstance3D.new()
+	tmi.multimesh = trim
+	tmi.material_override = gold
+	world.add_child(tmi)
+
+	# ---- high-rise buildings around the market ----
+	var win_mat := StandardMaterial3D.new()
+	win_mat.albedo_texture = _window_texture(rng)
+	win_mat.emission_enabled = true
+	win_mat.emission_texture = win_mat.albedo_texture
+	win_mat.emission_energy_multiplier = 1.2
+	win_mat.uv1_triplanar = true
+	win_mat.uv1_world_triplanar = true
+	win_mat.uv1_scale = Vector3(0.125, 0.125, 0.125)
+	win_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var tints := [Color(1, 1, 1), Color(0.85, 0.9, 1), Color(1, 0.9, 0.85), Color(0.9, 1, 0.95)]
+	var blds: Array = []
+	var roofs: Array = []
+	var signs: Array = []
+	var rects: Array = []   # [center x, center z, size x, size z]
+	var x := -6.0
+	while x < cols + 6:
+		var wd := rng.randf_range(4.0, 7.0)
+		rects.append([x + wd / 2, -3.2, wd - 0.3, 5.5])
+		rects.append([x + wd / 2, rows + 3.2, wd - 0.3, 5.5])
+		x += wd
+	var z := 0.5
+	while z < rows - 0.5:
+		var dp := rng.randf_range(4.0, 6.5)
+		dp = minf(dp, rows - 0.5 - z)
+		rects.append([-3.2, z + dp / 2, 5.5, dp - 0.3])
+		rects.append([cols + 3.2, z + dp / 2, 5.5, dp - 0.3])
+		z += dp
+	for r in rects:
+		var h := rng.randf_range(7.0, 18.0)
+		var pos := Vector3(r[0], h / 2, r[1])
+		blds.append([Transform3D(Basis().scaled(Vector3(r[2], h, r[3])), pos), tints[rng.randi() % tints.size()]])
+		roofs.append([Transform3D(Basis().scaled(Vector3(r[2] + 0.3, 0.4, r[3] + 0.3)), Vector3(r[0], h + 0.2, r[1])), Color(0.12, 0.1, 0.12)])
+		# a glowing vertical shop sign on the side that faces the market
+		var to_map := Vector3(cols / 2.0 - r[0], 0, rows / 2.0 - r[1])
+		var face := Vector3(signf(to_map.x), 0, 0) if absf(r[0] - cols / 2.0) > cols / 2.0 else Vector3(0, 0, signf(to_map.z))
+		var half := Vector3(r[2] / 2, 0, r[3] / 2)
+		var sp := Vector3(r[0], rng.randf_range(3.5, 6.0), r[1]) + face * (half.dot(face.abs()) + 0.12)
+		var sign_col: Color = [Color(1, 0.15, 0.1), Color(1, 0.75, 0.15), Color(1, 0.3, 0.6), Color(0.3, 0.9, 1)][rng.randi() % 4]
+		var sb := Basis().scaled(Vector3(0.6, rng.randf_range(2.0, 4.0), 0.2))
+		if face.x != 0:
+			sb = Basis(Vector3.UP, PI / 2) * sb
+		signs.append([Transform3D(sb, sp), sign_col])
+		# a few red lanterns hanging from the roof edge
+		stall_lamps.append(Vector3(r[0], 2.9, r[1]) + face * (half.dot(face.abs()) + 0.3))
+	_multi(_box(Vector3.ONE), blds, win_mat, true)
+	_multi(_box(Vector3.ONE), roofs, _vc_mat(0.9))
+	var sign_mat := _vc_mat(0.4)
+	sign_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # glowing neon look
+	_multi(_box(Vector3.ONE), signs, sign_mat)
+
+	# ---- lantern strings across the streets ----
+	var spots: Array[Vector3] = stall_lamps.duplicate()
+	var wires: Array = []
+	for sx in [6.5, 13.5, 26.5, 33.5]:
+		var n := 12
+		var prev := Vector3(sx, 4.2, -0.6)
+		for i in range(1, n + 1):
+			var t := float(i) / n
+			var pz := lerpf(-0.6, rows + 0.6, t)
+			var py := 4.2 - sin(t * PI) * 1.0
+			var cur := Vector3(sx, py, pz)
+			var mid := (prev + cur) / 2
+			var ln := prev.distance_to(cur)
+			var bas := Basis.looking_at(cur - prev, Vector3.UP).scaled(Vector3(0.02, 0.02, ln))
+			wires.append([Transform3D(bas, mid), Color(0.1, 0.08, 0.06)])
+			if i < n:
+				spots.append(cur + Vector3(0, -0.35, 0))
+			prev = cur
+	for sz in [5.5, rows - 5.5]:
+		var n2 := 16
+		var prev2 := Vector3(-0.6, 4.0, sz)
+		for i in range(1, n2 + 1):
+			var t2 := float(i) / n2
+			var cur2 := Vector3(lerpf(-0.6, cols + 0.6, t2), 4.0 - sin(t2 * PI) * 0.8, sz)
+			var bas2 := Basis.looking_at(cur2 - prev2, Vector3.UP).scaled(Vector3(0.02, 0.02, prev2.distance_to(cur2)))
+			wires.append([Transform3D(bas2, (prev2 + cur2) / 2), Color(0.1, 0.08, 0.06)])
+			if i < n2 and i % 2 == 0:
+				spots.append(cur2 + Vector3(0, -0.35, 0))
+			prev2 = cur2
+	_multi(_box(Vector3.ONE), wires, _vc_mat(0.9))
 	var parts := [
-		[_sphere(0.24, 0.32), lamp, Vector3.ZERO],
-		[_cyl(0.13, 0.05), gold, Vector3(0, 0.3, 0)],
-		[_cyl(0.13, 0.05), gold, Vector3(0, -0.3, 0)],
-		[_cyl(0.015, 0.5), gold, Vector3(0, 0.58, 0)],
-		[_cyl(0.03, 0.22), gold, Vector3(0, -0.43, 0)],
+		[_sphere(0.2, 0.26), lamp, Vector3.ZERO],
+		[_cyl(0.11, 0.05), gold, Vector3(0, 0.25, 0)],
+		[_cyl(0.11, 0.05), gold, Vector3(0, -0.25, 0)],
+		[_cyl(0.012, 0.25), gold, Vector3(0, 0.4, 0)],
+		[_cyl(0.025, 0.18), gold, Vector3(0, -0.36, 0)],
 	]
 	for pr in parts:
 		var m := MultiMesh.new()
@@ -386,26 +493,27 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 		mi.multimesh = m
 		mi.material_override = pr[1]
 		world.add_child(mi)
-	# fireworks in the night sky, around the map
+
+	# ---- fireworks over the market ----
 	var colors := [Color(1, 0.3, 0.2), Color(1, 0.85, 0.3), Color(0.4, 1, 0.5), Color(1, 0.5, 0.9), Color(0.5, 0.8, 1)]
-	var places := [Vector3(-8, 9, 4), Vector3(-8, 11, 17), Vector3(cols + 8, 10, 6), Vector3(cols + 8, 9, 16),
-		Vector3(10, 10, -8), Vector3(30, 11, -8), Vector3(12, 9, rows + 8), Vector3(28, 10, rows + 8)]
+	var places := [Vector3(5, 16, 4), Vector3(15, 19, 18), Vector3(25, 17, 3), Vector3(35, 18, 17),
+		Vector3(-6, 22, 11), Vector3(cols + 6, 21, 11), Vector3(20, 22, -8), Vector3(20, 20, rows + 8)]
 	for i in places.size():
 		var fw := CPUParticles3D.new()
-		fw.amount = 70
-		fw.lifetime = 1.8
+		fw.amount = 80
+		fw.lifetime = 2.0
 		fw.explosiveness = 1.0
-		fw.preprocess = 0.3 * i
+		fw.preprocess = 0.35 * i
 		fw.direction = Vector3.UP
 		fw.spread = 180.0
-		fw.initial_velocity_min = 3.0
-		fw.initial_velocity_max = 4.0
+		fw.initial_velocity_min = 4.0
+		fw.initial_velocity_max = 5.0
 		fw.gravity = Vector3(0, -1.5, 0)
 		fw.damping_min = 1.0
 		fw.damping_max = 1.5
 		var dm := SphereMesh.new()
-		dm.radius = 0.08
-		dm.height = 0.16
+		dm.radius = 0.1
+		dm.height = 0.2
 		dm.radial_segments = 6
 		dm.rings = 3
 		var fm := StandardMaterial3D.new()
@@ -420,6 +528,54 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 		fw.scale_amount_curve = ramp
 		fw.position = places[i]
 		world.add_child(fw)
+
+
+## Material whose colour comes from each MultiMesh instance.
+func _vc_mat(rough: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = rough
+	return m
+
+
+## Adds many copies of one mesh. items = [[Transform3D, Color], ...]
+func _multi(mesh: Mesh, items: Array, mat: Material, tint := false) -> void:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	m.mesh = mesh
+	m.instance_count = items.size()
+	for i in items.size():
+		m.set_instance_transform(i, items[i][0])
+		m.set_instance_color(i, items[i][1])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = m
+	mi.material_override = mat
+	if tint:
+		(mat as StandardMaterial3D).vertex_color_use_as_albedo = true
+	world.add_child(mi)
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+
+## Building wall texture: dark facade with rows of windows, some lit warm.
+func _window_texture(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.16, 0.13, 0.16))
+	for wy in 8:
+		for wx in 8:
+			var lit := rng.randf() < 0.55
+			var col := Color(1.0, 0.8, 0.45) if lit else Color(0.08, 0.1, 0.16)
+			if lit and rng.randf() < 0.2:
+				col = Color(1.0, 0.45, 0.3)
+			for py in range(wy * 8 + 2, wy * 8 + 6):
+				for px in range(wx * 8 + 2, wx * 8 + 6):
+					img.set_pixel(px, py, col)
+	return ImageTexture.create_from_image(img)
 
 
 func _sphere(r: float, h: float) -> SphereMesh:

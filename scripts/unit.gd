@@ -44,6 +44,8 @@ var energy := 1.0         # 0 = empty, 1 = full
 var tired := false        # ran out: must wait until the bar is full again
 var running := false
 var avatar: Texture2D   # profile picture (top bar and MVP card)
+static var fps := false       # first-person view is on (this computer)
+static var fps_yaw := 0.0     # where you look in first person (mouse turns it)
 var ability := ""       # players: "dash", "shield", "heal", "rapid" or "ghost" (press F)
 var skill_cd := 0.0     # seconds until the ability can be used again
 var dash_t := 0.0
@@ -129,6 +131,12 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 	if k.call(KEY_D) or k.call(KEY_RIGHT):
 		dir.x += 1
 	var to_mouse := mouse - from
+	if fps:
+		# First person: W walks where you look, A / D step to the side, aim = look.
+		var fwd := Vector2.from_angle(fps_yaw)
+		var side := fwd.rotated(PI / 2)
+		dir = fwd * -dir.y + side * dir.x
+		to_mouse = fwd * 100.0
 	var inp := {
 		"dir": dir.normalized(),
 		"aim": to_mouse.normalized() if to_mouse.length() > 2 else Vector2.ZERO,

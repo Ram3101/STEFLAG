@@ -10,6 +10,7 @@ const Sfx = preload("res://scripts/sfx.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Music = preload("res://scripts/music.gd")
 const Abilities = preload("res://scripts/abilities.gd")
+const View3D = preload("res://scripts/view3d.gd")
 const ShopScreen = preload("res://scripts/shop_screen.gd")
 const MATCH_TIME := 600.0   # 10 minutes: if no team has 10 points by then, it is a DRAW
 
@@ -200,6 +201,7 @@ func _ready() -> void:
 		map_name = MAPS.keys().pick_random()
 	_build_map()
 	_build_hud()
+	_apply_view()
 	var touch := TouchControls.new()   # phone / iPad buttons
 	touch.exit_pressed.connect(_toggle_settings)
 	add_child(touch)
@@ -710,6 +712,60 @@ func _draw_skill_box() -> void:
 	skill_box.draw_string(f, Vector2(36, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if is_ready else Color(0.75, 0.75, 0.75))
 
 
+# ---------- first-person view (V) ----------
+
+func _fps_wanted() -> bool:
+	return Settings.get_value("fps_view", true) and not TouchControls.active
+
+
+func _apply_view() -> void:
+	var on := _fps_wanted()
+	if on and view3d == null:
+		view3d = View3D.new()
+		add_child(view3d)
+		view3d.setup(self)
+	if view3d:
+		view3d.visible = on
+	if on and not Unit.fps:
+		var me = _local_unit()
+		if me:
+			Unit.fps_yaw = me.aim_dir.angle()
+	Unit.fps = on
+	crosshair.visible = on
+	if fps_check:
+		fps_check.set_pressed_no_signal(on)
+
+
+## Every frame: move the 3D camera, and keep the mouse locked while you play.
+func _update_view() -> void:
+	if Unit.fps and not _fps_wanted():   # a touch screen was used: back to top-down
+		_apply_view()
+	if not Unit.fps:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	view3d.refresh()
+	mouse_check_t -= get_process_delta_time()
+	if mouse_check_t <= 0:   # the Mouse slider in the Esc MENU
+		mouse_check_t = 0.5
+		mouse_mult = maxf(Settings.get_value("mouse", 50), 5) / 50.0
+	var lock := not settings.visible and not game_over and DisplayServer.window_is_focused()
+	var want := Input.MOUSE_MODE_CAPTURED if lock else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+	crosshair.visible = lock
+
+
+func _input(event: InputEvent) -> void:
+	if Unit.fps and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Unit.fps_yaw = wrapf(Unit.fps_yaw + event.relative.x * MOUSE_SPEED * mouse_mult, -PI, PI)
+
+
+func _exit_tree() -> void:
+	Unit.fps = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
 func _draw_energy() -> void:
 	for u in units:
 		if u.is_player and u.is_local():
@@ -931,7 +987,19 @@ func _make_label(size: int) -> Label:
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.layer = 2   # above the first-person 3D view
 	add_child(layer)
+	crosshair = Control.new()
+	crosshair.set_anchors_preset(Control.PRESET_FULL_RECT)
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair.draw.connect(func():
+		var c := Vector2(COLS * TILE / 2.0, ROWS * TILE / 2.0)
+		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			crosshair.draw_line(c + d * 5, c + d * 14, Color.BLACK, 4)
+			crosshair.draw_line(c + d * 5, c + d * 14, Color.WHITE, 2)
+		crosshair.draw_circle(c, 2, Color.WHITE))
+	crosshair.visible = false
+	layer.add_child(crosshair)
 	score_label = _make_label(26)
 	score_label.position = Vector2(0, -4)
 	score_label.visible = false   # the top bar draws the score now
@@ -1042,6 +1110,7 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_view()
 	top_bar.queue_redraw()
 	skill_box.queue_redraw()
 	minimap.queue_redraw()
@@ -1136,6 +1205,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_tree().change_scene_to_file("res://lobby.tscn")
 		elif event.physical_keycode == KEY_ESCAPE:
 			_toggle_settings()
+		elif event.physical_keycode == KEY_V:
+			Settings.set_value("fps_view", not Unit.fps)
+			_apply_view()
 
 
 # ---------- settings menu (Esc) ----------
@@ -1147,10 +1219,16 @@ var streak_t := 0.0      # seconds left to get the next kill (4 s line)
 var streak_bar: Control
 const STREAK_WINDOW := 4.0
 var minimap: Control
+var view3d = null           # first-person 3D view (V)
+var crosshair: Control
+const MOUSE_SPEED := 0.0035
+var mouse_mult := 1.0
+var mouse_check_t := 0.0
 var skill_box: Control      # F ability and its cooldown, bottom of the screen
 var snd_skill_cd := 0.0
 var minimap_tex: ImageTexture
 var settings_note: Label
+var fps_check: CheckButton
 
 
 func _build_settings(layer: CanvasLayer) -> void:
@@ -1164,7 +1242,7 @@ func _build_settings(layer: CanvasLayer) -> void:
 	st.set_content_margin_all(28)
 	settings.add_theme_stylebox_override("panel", st)
 	settings.custom_minimum_size = Vector2(460, 0)
-	settings.position = Vector2(COLS * TILE / 2.0 - 230, 190)
+	settings.position = Vector2(COLS * TILE / 2.0 - 230, 100)
 	settings.visible = false
 	layer.add_child(settings)
 	# While Single is paused this game node sleeps, so Esc is caught here instead.
@@ -1185,6 +1263,15 @@ func _build_settings(layer: CanvasLayer) -> void:
 	v.add_child(settings_note)
 	v.add_child(_slider_row("Sound", "sound", 80))
 	v.add_child(_slider_row("Music", "music", 60))
+	fps_check = CheckButton.new()
+	fps_check.text = "First person view (V)"
+	fps_check.add_theme_font_size_override("font_size", 22)
+	fps_check.button_pressed = Settings.get_value("fps_view", true)
+	fps_check.toggled.connect(func(on):
+		Settings.set_value("fps_view", on)
+		_apply_view())
+	v.add_child(fps_check)
+	v.add_child(_slider_row("Mouse", "mouse", 50))
 	if not OS.has_feature("web"):
 		var fs := CheckButton.new()
 		fs.text = "Fullscreen"

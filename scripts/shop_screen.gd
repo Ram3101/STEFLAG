@@ -4,6 +4,7 @@ extends Control
 const Background = preload("res://scripts/background.gd")
 const Abilities = preload("res://scripts/abilities.gd")
 
+const FACES := {"dash": "res://kai_face.png"}   # characters that have a 3D model
 var msg: Label
 var row: HBoxContainer
 
@@ -65,8 +66,15 @@ func _card(id: String, picked: bool) -> PanelContainer:
 	card.add_child(v)
 	var pic := Control.new()
 	pic.custom_minimum_size = Vector2(180, 130)
+	var face: Texture2D = load(FACES[id]) if FACES.has(id) and ResourceLoader.exists(FACES[id]) else null
 	pic.draw.connect(func():
 		var c := Vector2(90, 62)
+		if face:   # mini face picture of the character's 3D model
+			pic.draw_circle(c, 62, col)
+			pic.draw_texture_rect(face, Rect2(c - Vector2(58, 58), Vector2(116, 116)), false)
+			pic.draw_circle(c + Vector2(-52, 44), 20, Color(0.05, 0.06, 0.1))
+			draw_ability_icon(pic, id, c + Vector2(-52, 44), col, 0.55)
+			return
 		pic.draw_circle(c, 58, Color(col, 0.18))
 		pic.draw_circle(c, 40, Color(0.3, 0.55, 1.0))           # soldier
 		pic.draw_circle(c, 17, col)                            # character mark

@@ -1,10 +1,9 @@
 extends Control
-## SHOP: buy abilities with coins, and pick the one you use (F in a match).
+## CHARACTERS: pick who you play. Each character has its own ability (F in a match). All free.
 
 const Background = preload("res://scripts/background.gd")
 const Abilities = preload("res://scripts/abilities.gd")
 
-var coins_label: Label
 var msg: Label
 var row: HBoxContainer
 
@@ -14,17 +13,13 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Background.add_to(self)
 
-	var title := _label("SHOP", 48)
+	var title := _label("CHARACTERS", 48)
 	title.position = Vector2(90, 30)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)
-	var sub := _label("Abilities: press F in a match (phone: SKILL button). Pick one to use.", 18)
+	var sub := _label("Pick your character. Each one has its own ability: press F in a match (phone: SKILL).", 18)
 	sub.position = Vector2(92, 98)
 	add_child(sub)
-	coins_label = _label("", 30)
-	coins_label.position = Vector2(900, 40)
-	coins_label.add_theme_color_override("font_color", Color(1, 0.85, 0.25))
-	add_child(coins_label)
 
 	row = HBoxContainer.new()
 	row.position = Vector2(90, 150)
@@ -32,12 +27,8 @@ func _ready() -> void:
 	add_child(row)
 
 	msg = _label("", 20)
-	msg.position = Vector2(92, 560)
+	msg.position = Vector2(92, 580)
 	add_child(msg)
-	var how := _label("Earn coins in every match: win 100, draw 60, lose 40, +5 a kill, +20 a flag.", 17)
-	how.position = Vector2(92, 590)
-	how.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
-	add_child(how)
 
 	var back := Button.new()
 	back.text = "BACK"
@@ -50,46 +41,52 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
-	coins_label.text = "COINS: %d" % Abilities.my_coins()
 	for c in row.get_children():
 		c.queue_free()
-	var owned := Abilities.owned()
 	var mine := Abilities.my_ability()
 	for id in Abilities.LIST:
-		row.add_child(_card(id, id in owned, id == mine))
+		row.add_child(_card(id, id == mine))
 
 
-func _card(id: String, have: bool, equipped: bool) -> PanelContainer:
+func _card(id: String, picked: bool) -> PanelContainer:
 	var a: Dictionary = Abilities.LIST[id]
 	var col: Color = a.color
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(205, 390)
+	card.custom_minimum_size = Vector2(205, 410)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.05, 0.09, 0.9)
-	sb.border_color = Color(1, 0.95, 0.5) if equipped else Color(col, 0.6)
-	sb.set_border_width_all(4 if equipped else 2)
+	sb.border_color = Color(1, 0.95, 0.5) if picked else Color(col, 0.6)
+	sb.set_border_width_all(4 if picked else 2)
 	sb.set_corner_radius_all(12)
 	sb.set_content_margin_all(12)
 	card.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 6)
 	card.add_child(v)
 	var pic := Control.new()
-	pic.custom_minimum_size = Vector2(180, 110)
+	pic.custom_minimum_size = Vector2(180, 130)
 	pic.draw.connect(func():
-		var c := Vector2(90, 55)
-		pic.draw_circle(c, 46, Color(col, 0.25))
-		pic.draw_arc(c, 46, 0, TAU, 48, col, 4)
-		draw_ability_icon(pic, id, c, col))
+		var c := Vector2(90, 62)
+		pic.draw_circle(c, 58, Color(col, 0.18))
+		pic.draw_circle(c, 40, Color(0.3, 0.55, 1.0))           # soldier
+		pic.draw_circle(c, 17, col)                            # character mark
+		pic.draw_arc(c, 17, 0, TAU, 24, Color(0, 0, 0, 0.5), 2)
+		pic.draw_line(c, c + Vector2(56, 0), Color(0.12, 0.12, 0.12), 8)   # gun
+		pic.draw_circle(c + Vector2(-52, 44), 20, Color(0.05, 0.06, 0.1))
+		draw_ability_icon(pic, id, c + Vector2(-52, 44), col, 0.55))
 	v.add_child(pic)
-	var n := _label(a.name, 26)
+	var n := _label(a.char, 30)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.add_theme_color_override("font_color", col)
 	v.add_child(n)
-	var d := _label(a.desc, 16)
+	var ab := _label("Ability: " + a.name, 17)
+	ab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(ab)
+	var d := _label(a.desc, 15)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD
-	d.custom_minimum_size = Vector2(180, 70)
+	d.custom_minimum_size = Vector2(180, 60)
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	v.add_child(d)
 	var cd := _label("Wait %d s to use again" % int(a.cd), 14)
 	cd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -98,21 +95,14 @@ func _card(id: String, have: bool, equipped: bool) -> PanelContainer:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(180, 48)
 	b.add_theme_font_size_override("font_size", 20)
-	if equipped:
-		b.text = "EQUIPPED"
+	if picked:
+		b.text = "SELECTED"
 		b.disabled = true
-	elif have:
-		b.text = "EQUIP"
+	else:
+		b.text = "SELECT"
 		b.pressed.connect(func():
 			Abilities.equip(id)
-			msg.text = "%s is ready. Press F in a match." % a.name
-			_refresh())
-	else:
-		b.text = "BUY  %d" % a.price
-		b.disabled = Abilities.my_coins() < a.price
-		b.pressed.connect(func():
-			var err := Abilities.buy(id)
-			msg.text = err if err != "" else "You bought %s! It is equipped." % a.name
+			msg.text = "You play %s now. Press F in a match for %s." % [a.char, a.name]
 			_refresh())
 	v.add_child(b)
 	return card

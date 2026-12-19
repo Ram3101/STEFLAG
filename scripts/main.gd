@@ -561,9 +561,6 @@ func _record_stats(word: String) -> void:
 			var pair := _mvp_pair()
 			var result: String = {"VICTORY": "win", "DEFEAT": "loss"}.get(word, "draw")
 			Profile.record_match(result, u.kills, u.deaths, u.assists, u.caps, pair[0] == u, pair[1] == u)
-			var coins := Abilities.match_coins(result, u.kills, u.caps)
-			Abilities.add_coins(coins)
-			banner.set_meta("coins", coins)
 			return
 
 
@@ -634,7 +631,7 @@ func _draw_banner() -> void:
 		var f := ThemeDB.fallback_font
 		var a := clampf((end_t - 0.35) / 0.3, 0.0, 1.0) * fade
 		banner.draw_string(f, Vector2(0, cy + 34), word, HORIZONTAL_ALIGNMENT_CENTER, w, 96, Color(c.lightened(0.5), a))
-		banner.draw_string(f, Vector2(0, cy + 115), ("BLUE  %d  -  %d  RED" % [score[0], score[1]]) + ("        +%d coins" % banner.get_meta("coins") if banner.has_meta("coins") else ""), HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
+		banner.draw_string(f, Vector2(0, cy + 115), "BLUE  %d  -  %d  RED" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
 		banner.draw_string(f, Vector2(0, cy + 160), "NEXT = see MVP     R = find a new match     Esc = menu", HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.7 * a))
 
 

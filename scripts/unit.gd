@@ -383,6 +383,9 @@ func _draw() -> void:
 		for i in 3:
 			draw_circle(-dash_dir * (10 + i * 9), RADIUS * (0.8 - i * 0.2), Color(color, 0.35 - i * 0.1))
 	draw_circle(Vector2.ZERO, RADIUS, color)
+	var ch: Dictionary = Abilities.LIST[Abilities.char_of(ability, board_name)]
+	draw_circle(Vector2.ZERO, RADIUS * 0.42, ch.color)   # character mark
+	draw_arc(Vector2.ZERO, RADIUS * 0.42, 0, TAU, 20, Color(0, 0, 0, 0.5), 1.5)
 	draw_line(Vector2.ZERO, aim_dir * (RADIUS + 8), Color(0.12, 0.12, 0.12), 5)
 	if is_player:
 		draw_arc(Vector2.ZERO, RADIUS + 3, 0, TAU, 32, Color.WHITE, 2)

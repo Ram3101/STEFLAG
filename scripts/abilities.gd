@@ -1,17 +1,17 @@
 extends RefCounted
-## Abilities (press F in a match) and coins, saved with your account.
-## Buy them in the SHOP, then EQUIP one. Dash is free.
+## Characters: each one has its own ability (press F in a match).
+## Pick one on the CHARACTERS screen. All are free. Saved with your account.
 
 const LIST := {
-	"dash":   {"name": "DASH",       "price": 0,   "cd": 6.0,  "time": 0.18, "color": Color(0.35, 0.9, 1.0),
+	"dash":   {"char": "KAI",   "name": "DASH",       "price": 0,   "cd": 6.0,  "time": 0.18, "color": Color(0.35, 0.9, 1.0),
 			"desc": "Jump forward very fast in the way you walk."},
-	"shield": {"name": "SHIELD",     "price": 300, "cd": 15.0, "time": 3.0,  "color": Color(0.4, 0.7, 1.0),
+	"shield": {"char": "BRUNO", "name": "SHIELD",     "price": 300, "cd": 15.0, "time": 3.0,  "color": Color(0.4, 0.7, 1.0),
 			"desc": "No damage for 3 seconds."},
-	"heal":   {"name": "HEAL",       "price": 350, "cd": 18.0, "time": 0.0,  "color": Color(0.35, 1.0, 0.45),
+	"heal":   {"char": "MIA",   "name": "HEAL",       "price": 350, "cd": 18.0, "time": 0.0,  "color": Color(0.35, 1.0, 0.45),
 			"desc": "Get 40 HP back at once."},
-	"rapid":  {"name": "RAPID FIRE", "price": 450, "cd": 20.0, "time": 4.0,  "color": Color(1.0, 0.6, 0.2),
+	"rapid":  {"char": "REX",   "name": "RAPID FIRE", "price": 450, "cd": 20.0, "time": 4.0,  "color": Color(1.0, 0.6, 0.2),
 			"desc": "Shoot 2.5 times faster for 4 seconds."},
-	"ghost":  {"name": "GHOST",      "price": 600, "cd": 22.0, "time": 4.0,  "color": Color(0.8, 0.6, 1.0),
+	"ghost":  {"char": "SHADE", "name": "GHOST",      "price": 600, "cd": 22.0, "time": 4.0,  "color": Color(0.8, 0.6, 1.0),
 			"desc": "Enemies can't see you for 4 seconds."},
 }
 const START_COINS := 300
@@ -41,10 +41,15 @@ static func add_coins(n: int) -> void:
 
 
 static func owned() -> Array:
-	var o: Array = _cfg().get_value(_key(), "owned", ["dash"])
-	if not "dash" in o:
-		o.append("dash")
-	return o
+	return LIST.keys()   # every character is free
+
+
+## The character someone plays (bots get one from their name, so everyone sees the same).
+static func char_of(ability: String, name: String) -> String:
+	if LIST.has(ability):
+		return ability
+	var keys := LIST.keys()
+	return keys[posmod(name.hash(), keys.size())]
 
 
 static func my_ability() -> String:

@@ -2,6 +2,7 @@ extends CanvasLayer
 ## First-person view: draws the same match in 3D, seen through your soldier's eyes.
 ## The game itself still runs on the 2D map; this only shows it in 3D.
 ## 1 map tile (32 px) = 1 meter.
+const Abilities = preload("res://scripts/abilities.gd")
 
 const TILE := 32.0
 const EYE := 0.85
@@ -191,6 +192,13 @@ func _unit_node(u) -> Dictionary:
 	gun.position = Vector3(0.4, 0.75, 0.12)
 	gun.material_override = _mat(Color(0.12, 0.12, 0.14))
 	root.add_child(gun)
+	var helmet := MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = 0.24
+	hm.height = 0.3
+	helmet.mesh = hm
+	helmet.position.y = 1.12
+	root.add_child(helmet)
 	var label := Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size = 40
@@ -200,7 +208,7 @@ func _unit_node(u) -> Dictionary:
 	label.modulate = game.TEAM_COLORS[u.team].lightened(0.4)
 	world.add_child(root)
 	world.add_child(label)
-	var d := {"root": root, "label": label}
+	var d := {"root": root, "label": label, "helmet": helmet, "char": ""}
 	unit_nodes[u] = d
 	return d
 
@@ -223,6 +231,10 @@ func refresh() -> void:
 		d.label.visible = vis
 		if not vis:
 			continue
+		var ch: String = Abilities.char_of(u.ability, u.board_name)
+		if d.char != ch:   # character color on the helmet
+			d.char = ch
+			d.helmet.material_override = _mat(Abilities.LIST[ch].color)
 		d.root.position = _to3(u.global_position)
 		d.root.rotation.y = -u.aim_dir.angle()
 		d.label.position = _to3(u.global_position, 1.55)

@@ -106,11 +106,12 @@ func _ready() -> void:
 		get_tree().change_scene_to_file("res://account.tscn"))
 	add_child(logout)
 
-	# SHOP at the top: buy abilities with coins.
+	# CHARACTERS at the top: pick your character (each has its own ability).
 	var shop := Button.new()
-	shop.text = "SHOP   %d coins" % preload("res://scripts/abilities.gd").my_coins()
+	var ab: Dictionary = preload("res://scripts/abilities.gd").LIST[preload("res://scripts/abilities.gd").my_ability()]
+	shop.text = "CHARACTER:  %s" % ab.char
 	shop.position = Vector2(300, 40)
-	shop.custom_minimum_size = Vector2(240, 56)
+	shop.custom_minimum_size = Vector2(300, 56)
 	shop.add_theme_font_size_override("font_size", 24)
 	var ss := StyleBoxFlat.new()
 	ss.bg_color = Color(1, 0.8, 0.2, 0.3)

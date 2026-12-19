@@ -180,6 +180,9 @@ var banner: Control
 var end_step := 0   # 0 = VICTORY/DEFEAT, 1 = MVP / SMVP, 2 = kill board
 var next_btn: Button
 var energy_bar: Control   # Shift = run: big energy bar at the bottom
+var health_bar: Control   # your HP, bottom left of the energy bar
+var hp_shown := 100.0     # the white "damage" part that drains after a hit
+var hp_flash := 0.0
 var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 
 
@@ -810,6 +813,41 @@ func _draw_energy() -> void:
 
 
 
+## Health bar: green when healthy, yellow, then red and blinking when low.
+func _draw_health() -> void:
+	var u = _local_unit()
+	if u == null or not u.alive or game_over:
+		hp_shown = Unit.MAX_HP
+		return
+	var dt := get_process_delta_time()
+	var ratio := clampf(float(u.hp) / Unit.MAX_HP, 0.0, 1.0)
+	if u.hp < hp_shown - 0.5:
+		hp_flash = 0.25 if hp_shown - u.hp > 1 else hp_flash
+	hp_shown = maxf(u.hp, hp_shown - 60.0 * dt) if u.hp < hp_shown else float(u.hp)
+	hp_flash = maxf(0.0, hp_flash - dt)
+	var r := Rect2(Vector2(34, 0), health_bar.size - Vector2(34, 0))
+	var col := Color(0.3, 0.9, 0.35) if ratio > 0.6 else (Color(1.0, 0.8, 0.2) if ratio > 0.3 else Color(1.0, 0.25, 0.25))
+	if ratio <= 0.3 and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.3:
+		col = col.lightened(0.35)
+	health_bar.draw_rect(r, Color(0, 0, 0, 0.65))
+	health_bar.draw_rect(Rect2(r.position, Vector2(r.size.x * hp_shown / Unit.MAX_HP, r.size.y)), Color(1, 1, 1, 0.75))
+	health_bar.draw_rect(Rect2(r.position, Vector2(r.size.x * ratio, r.size.y)), col)
+	for i in range(1, 4):   # ticks every 25 HP
+		var x := r.position.x + r.size.x * i / 4.0
+		health_bar.draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(0, 0, 0, 0.35), 2)
+	if hp_flash > 0:
+		health_bar.draw_rect(r, Color(1, 0.2, 0.2, hp_flash * 2.4), false, 4)
+	health_bar.draw_rect(r, Color(1, 1, 1, 0.8), false, 2)
+	# red cross icon
+	health_bar.draw_rect(Rect2(4, 4, 26, 24), Color(0, 0, 0, 0.65))
+	health_bar.draw_rect(Rect2(13, 7, 8, 18), Color(1, 0.3, 0.3))
+	health_bar.draw_rect(Rect2(8, 12, 18, 8), Color(1, 0.3, 0.3))
+	var f := ThemeDB.fallback_font
+	var t := "%d / %d" % [u.hp, Unit.MAX_HP]
+	health_bar.draw_string_outline(f, Vector2(r.position.x, 23), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, 5, Color.BLACK)
+	health_bar.draw_string(f, Vector2(r.position.x, 23), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color.WHITE)
+
+
 ## Top bar: each team's players (picture, name, revive time when dead),
 ## with the score and the time in the middle.
 func _draw_top_bar() -> void:
@@ -1105,6 +1143,12 @@ func _build_hud() -> void:
 	energy_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	energy_bar.draw.connect(_draw_energy)
 	layer.add_child(energy_bar)
+	health_bar = Control.new()
+	health_bar.position = Vector2(COLS * TILE / 2.0 - 362, ROWS * TILE - 74)
+	health_bar.size = Vector2(240, 32)
+	health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	health_bar.draw.connect(_draw_health)
+	layer.add_child(health_bar)
 	_build_settings(layer)
 	banner = Control.new()
 	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1162,6 +1206,7 @@ func _process(delta: float) -> void:
 			streak_label.text = ""
 		streak_bar.queue_redraw()
 	energy_bar.queue_redraw()
+	health_bar.queue_redraw()
 	# Kill board: show while Tab is held, and at the end of the match.
 	_update_score()
 	_sounds()

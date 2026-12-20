@@ -6,19 +6,21 @@ const LIST := {
 	"dash":   {"char": "KAI",   "role": "attack", "name": "DASH + WIND", "price": 0,   "cd": 10.0, "time": 0.18, "color": Color(0.35, 0.9, 1.0),
 			"keys": true, "cd2": 20.0, "f_name": "DASH", "q_name": "WIND", "x_name": "AIR LOCK", "x_short": "AIR",
 			"desc": "F: dash (10 s).  Q: wind pushes enemies back, -10 HP (20 s).  X: air lock (8 kills)."},
-	"shield": {"char": "BRUNO", "role": "help", "name": "SHIELDS + GRENADE", "price": 300, "cd": 15.0, "time": 0.0, "color": Color(0.4, 0.7, 1.0),
+	"shield": {"char": "BRUNO", "role": "help", "name": "SHIELDS + GRENADE", "price": 0, "cd": 15.0, "time": 0.0, "color": Color(0.4, 0.7, 1.0),
 			"keys": true, "cd2": 10.0, "f_name": "SHIELD", "q_name": "GRENADE", "x_name": "3 SHIELDS", "x_short": "SHIELDS",
 			"desc": "F: 50 HP shield on a teammate (15 s).  Q: bouncing grenade, 35-40 damage (10 s).  X: 3 shields, 150 HP (8 kills)."},
-	"heal":   {"char": "MIA",   "role": "defend", "name": "POTION + POLLEN", "price": 350, "cd": 7.0, "time": 0.0, "color": Color(0.35, 1.0, 0.45),
+	"heal":   {"char": "MIA",   "role": "defend", "name": "POTION + POLLEN", "price": 0, "cd": 7.0, "time": 0.0, "color": Color(0.35, 1.0, 0.45),
 			"keys": true, "cd2": 10.0, "f_name": "POTION", "q_name": "POLLEN", "x_name": "RECALL", "x_short": "RECALL",
 			"desc": "F: healing potion area (7 s).  Q: pollen cloud hides vision, heals teammates (10 s).  X: pull a teammate back to you (8 kills)."},
-	"rapid":  {"char": "REX",   "role": "help", "name": "FLASH + FIRE BOW", "price": 450, "cd": 10.0, "time": 0.0,  "color": Color(1.0, 0.6, 0.2),
+	"rapid":  {"char": "REX",   "role": "help", "name": "FLASH + FIRE BOW", "price": 0, "cd": 10.0, "time": 0.0,  "color": Color(1.0, 0.6, 0.2),
 			"keys": true, "cd2": 15.0, "f_name": "FLASH", "q_name": "FIRE BOW", "x_name": "SUN BEAM", "x_short": "BEAM",
 			"desc": "F: sunlight flash blinds enemies (10 s).  Q: fire bow, 3 arrows of 25 + burning (15 s).  X: light beam you can steer, 40 damage (8 kills)."},
-	"ghost":  {"char": "SHADE", "role": "attack", "name": "GHOST",      "price": 600, "cd": 22.0, "time": 4.0,  "color": Color(0.8, 0.6, 1.0),
+	"ghost":  {"char": "SHADE", "role": "attack", "name": "GHOST",      "price": 0, "cd": 22.0, "time": 4.0,  "color": Color(0.8, 0.6, 1.0),
 			"desc": "Enemies can't see you for 4 seconds."},
 }
 const START_COINS := 300
+## Free for every player (newbies too). New characters added later go to the shop.
+const STARTERS := ["dash", "shield", "heal", "rapid", "ghost"]
 ## Roles (person's design, like agent classes): each character has one role.
 ## ATTACK (Kai, Shade) steals the flag, HELPER (Rex, Bruno) helps attack or defense, DEFENDER (Mia) guards the flag.
 const ROLES := {
@@ -56,13 +58,10 @@ static func add_coins(n: int) -> void:
 ## Characters you own. KAI is free; buy the others in the CHARACTER SHOP.
 ## (The character you used before shops came back stays yours.)
 static func owned() -> Array:
-	var cfg := _cfg()
-	var o: Array = cfg.get_value(_key(), "owned", ["dash"]).duplicate()
-	if not "dash" in o:
-		o.append("dash")
-	var last: String = cfg.get_value(_key(), "ability", "dash")
-	if LIST.has(last) and not last in o:
-		o.append(last)
+	var o: Array = _cfg().get_value(_key(), "owned", []).duplicate()
+	for id in STARTERS:   # the 5 starter characters are free for everyone
+		if not id in o:
+			o.append(id)
 	return o
 
 

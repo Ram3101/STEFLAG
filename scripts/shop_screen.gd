@@ -20,7 +20,7 @@ func _ready() -> void:
 	title.position = Vector2(90, 30)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)
-	var sub := _label("Buy characters with coins. Pick who you play before each match. Win matches to get coins.", 18)
+	var sub := _label("The 5 starter characters are free for everyone. New characters will come here. Pick who you play before each match.", 18)
 	sub.position = Vector2(92, 98)
 	add_child(sub)
 	coins_lbl = _label("", 30)
@@ -50,7 +50,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	for c in row.get_children():
 		c.queue_free()
-	coins_lbl.text = "COINS:  %d" % Abilities.my_coins()
+	coins_lbl.text = ""
 	var own := Abilities.owned()
 	for id in Abilities.LIST:
 		row.add_child(_card(id, id in own))
@@ -116,7 +116,7 @@ func _card(id: String, picked: bool) -> PanelContainer:
 	b.custom_minimum_size = Vector2(180, 48)
 	b.add_theme_font_size_override("font_size", 20)
 	if picked:
-		b.text = "OWNED"
+		b.text = "FREE - OWNED"
 		b.disabled = true
 	else:
 		b.text = "BUY  %d coins" % a.price

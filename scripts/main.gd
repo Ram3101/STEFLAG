@@ -518,10 +518,6 @@ func _record_stats(word: String) -> void:
 			var pair := _mvp_pair()
 			var result: String = {"VICTORY": "win", "DEFEAT": "loss"}.get(word, "draw")
 			Profile.record_match(result, u.kills, u.deaths, u.assists, u.caps, pair[0] == u, pair[1] == u)
-			var coins := Abilities.match_coins(result, u.kills, u.caps)
-			Abilities.add_coins(coins)
-			msg_label.text = "+%d coins  (buy characters in the CHARACTER SHOP)" % coins
-			msg_timer = 6.0
 			return
 
 

@@ -108,7 +108,7 @@ func _ready() -> void:
 
 	# CHARACTER SHOP at the top: buy characters with coins (you pick one before each match).
 	var shop := Button.new()
-	shop.text = "CHARACTER SHOP   %d coins" % preload("res://scripts/abilities.gd").my_coins()
+	shop.text = "CHARACTER SHOP"
 	shop.position = Vector2(300, 40)
 	shop.custom_minimum_size = Vector2(340, 56)
 	shop.add_theme_font_size_override("font_size", 22)

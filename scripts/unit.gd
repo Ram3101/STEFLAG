@@ -65,6 +65,8 @@ var keys_was := {}      # E / Q last frame (to catch a new press)
 const WIND_RANGE := 140.0   # pixels (about 4 tiles)
 const WIND_DAMAGE := 10
 var shield_t := 0.0
+var armor := 0.0      # BRUNO's shields: extra HP lost before real HP (50 per shield)
+const ARMOR_MAX := 200.0
 var ghost_t := 0.0
 var rapid_t := 0.0
 
@@ -235,14 +237,25 @@ func _player_control() -> void:
 		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false)
 		keys_was = {"f": f_now, "q": inp.get("score", false), "x": keys_was.get("x", false)}
 		if f_new and skill_cd <= 0:
-			if dir == Vector2.ZERO:
-				dash_dir = aim_dir
-			_use_ability()
+			if ability == "shield":
+				_use_ally_shield()
+			else:
+				if dir == Vector2.ZERO:
+					dash_dir = aim_dir
+				_use_ability()
 		if q_new and skill2_cd <= 0 and not game.can_score(self):
-			_use_wind()
+			if ability == "shield":
+				_throw_grenade()
+			else:
+				_use_wind()
 		var x_now: bool = inp.get("ult", false)
 		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS:
-			_use_air_blast()
+			if ability == "shield":
+				ult_kills = 0
+				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
+				game.on_ability_used(self)
+			else:
+				_use_air_blast()
 		keys_was["x"] = x_now
 	elif inp.get("skill", false) and ability != "" and skill_cd <= 0:
 		_use_ability()
@@ -299,6 +312,42 @@ func _use_wind() -> void:
 		if to.length() < WIND_RANGE and to.normalized().dot(aim_dir) > 0.5:
 			u.knock = to.normalized() * 1100.0
 			u.take_hit(WIND_DAMAGE, self)
+	game.on_ability_used(self)
+
+
+## BRUNO's F: a 50 HP shield on one teammate (the one you look at, else the nearest).
+func _use_ally_shield() -> void:
+	var best = null
+	var best_s := -INF
+	for u in game.units:
+		if u == self or u.team != team or not u.alive or u.gone:
+			continue
+		var to: Vector2 = u.global_position - global_position
+		if to.length() > 700:
+			continue
+		var s: float = to.normalized().dot(aim_dir) * 2.0 - to.length() / 700.0
+		if s > best_s:
+			best_s = s
+			best = u
+	if best == null:
+		if is_local():
+			game.show_msg("No teammate close enough for a shield", 1.5)
+		return
+	best.armor = minf(best.armor + 50.0, ARMOR_MAX)
+	skill_cd = Abilities.LIST[ability].cd
+	game.on_ability_used(self)
+
+
+## BRUNO's Q: throw a grenade that bounces off walls and explodes.
+func _throw_grenade() -> void:
+	skill2_cd = Abilities.LIST[ability].get("cd2", 10.0)
+	var b = BulletScript.new()
+	b.team = team
+	b.shooter = self
+	b.dir = aim_dir
+	b.grenade = true
+	b.position = global_position + aim_dir * (RADIUS + 8)
+	game.add_child(b)
 	game.on_ability_used(self)
 
 
@@ -435,6 +484,10 @@ func _shoot(dir: Vector2) -> void:
 func take_hit(dmg: int, from = null) -> void:
 	if not alive or shield_t > 0:
 		return
+	if armor > 0:   # shields take the damage first
+		var a := minf(armor, float(dmg))
+		armor -= a
+		dmg -= int(a)
 	hp -= dmg
 	if from and is_instance_valid(from):
 		damaged_by[from] = Time.get_ticks_msec()
@@ -474,6 +527,7 @@ func _respawn() -> void:
 	tired = false
 	dash_t = 0.0
 	shield_t = 0.0
+	armor = 0.0
 	ghost_t = 0.0
 	rapid_t = 0.0
 	wind_t = 0.0
@@ -500,6 +554,11 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if armor > 0:   # BRUNO's shields: one ring per 50 HP
+		var n := ceili(armor / 50.0)
+		draw_circle(Vector2.ZERO, RADIUS + 7, Color(0.45, 0.8, 1.0, 0.18))
+		for i in n:
+			draw_arc(Vector2.ZERO, RADIUS + 5 + i * 3, 0, TAU, 32, Color(0.55, 0.85, 1.0, 0.85), 2)
 	if shield_t > 0:
 		draw_circle(Vector2.ZERO, RADIUS + 9, Color(0.4, 0.7, 1.0, 0.25))
 		draw_arc(Vector2.ZERO, RADIUS + 9, 0, TAU, 32, Color(0.6, 0.85, 1.0, 0.9), 2)

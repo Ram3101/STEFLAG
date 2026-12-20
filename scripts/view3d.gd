@@ -199,6 +199,9 @@ func _unit_node(u) -> Dictionary:
 
 var wind_nodes := {}
 var air_mat: StandardMaterial3D = null
+var gren_mat: StandardMaterial3D = null
+var blast_mat: StandardMaterial3D = null
+var blast_pool := []
 
 
 func refresh() -> void:
@@ -282,10 +285,31 @@ func refresh() -> void:
 	var list := []
 	if game.together and not game.is_host:
 		for b in game.net_bullets:
-			list.append([b[0], b.size() > 2 and b[2]])
+			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3]])
 	else:
 		for b in game.get_tree().get_nodes_in_group("bullets"):
-			list.append([b.global_position, b.air])
+			list.append([b.global_position, b.air, b.grenade])
+	if gren_mat == null:
+		gren_mat = _mat(Color(0.25, 0.35, 0.18))
+		blast_mat = _mat(Color(1.0, 0.65, 0.2, 0.6))
+		blast_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# grenade explosions: orange balls that grow and fade
+	while blast_pool.size() < game.blasts.size():
+		var bm := MeshInstance3D.new()
+		var bs := SphereMesh.new()
+		bs.radius = 1.0
+		bs.height = 2.0
+		bm.mesh = bs
+		bm.material_override = blast_mat.duplicate()
+		world.add_child(bm)
+		blast_pool.append(bm)
+	for i in blast_pool.size():
+		blast_pool[i].visible = i < game.blasts.size()
+		if i < game.blasts.size():
+			var k: float = clampf(game.blasts[i][1] / 0.45, 0.0, 1.0)
+			blast_pool[i].position = _to3(game.blasts[i][0], 0.5)
+			blast_pool[i].scale = Vector3.ONE * lerpf(0.3, 2.5, sqrt(k))
+			blast_pool[i].material_override.albedo_color = Color(1.0, 0.65, 0.2, 0.65 * (1.0 - k))
 	while bullet_pool.size() < list.size():
 		var m := MeshInstance3D.new()
 		var sm := SphereMesh.new()
@@ -300,8 +324,10 @@ func refresh() -> void:
 		if i < list.size():
 			bullet_pool[i].position = _to3(list[i][0], 0.75)
 			var big: bool = list[i][1]   # KAI's air blast: big see-through ball
-			bullet_pool[i].scale = Vector3.ONE * (5.0 if big else 1.0)
-			bullet_pool[i].material_override = air_mat if big else bullet_mat
+			var gren: bool = list[i][2]  # BRUNO's grenade
+			bullet_pool[i].position.y = 0.25 if gren else 0.75
+			bullet_pool[i].scale = Vector3.ONE * (5.0 if big else (1.6 if gren else 1.0))
+			bullet_pool[i].material_override = air_mat if big else (gren_mat if gren else bullet_mat)
 
 
 ## Healing potions (made when the match has placed them).

@@ -4,10 +4,11 @@ extends RefCounted
 
 const LIST := {
 	"dash":   {"char": "KAI",   "role": "attack", "name": "DASH + WIND", "price": 0,   "cd": 10.0, "time": 0.18, "color": Color(0.35, 0.9, 1.0),
-			"keys": true, "cd2": 20.0,
+			"keys": true, "cd2": 20.0, "f_name": "DASH", "q_name": "WIND", "x_name": "AIR LOCK", "x_short": "AIR",
 			"desc": "F: dash (10 s).  Q: wind pushes enemies back, -10 HP (20 s).  X: air lock (8 kills)."},
-	"shield": {"char": "BRUNO", "role": "help", "name": "SHIELD",     "price": 300, "cd": 15.0, "time": 3.0,  "color": Color(0.4, 0.7, 1.0),
-			"desc": "No damage for 3 seconds."},
+	"shield": {"char": "BRUNO", "role": "help", "name": "SHIELDS + GRENADE", "price": 300, "cd": 15.0, "time": 0.0, "color": Color(0.4, 0.7, 1.0),
+			"keys": true, "cd2": 10.0, "f_name": "SHIELD", "q_name": "GRENADE", "x_name": "3 SHIELDS", "x_short": "SHIELDS",
+			"desc": "F: 50 HP shield on a teammate (15 s).  Q: bouncing grenade, 35-40 damage (10 s).  X: 3 shields, 150 HP (8 kills)."},
 	"heal":   {"char": "MIA",   "role": "defend", "name": "HEAL",       "price": 350, "cd": 18.0, "time": 0.0,  "color": Color(0.35, 1.0, 0.45),
 			"desc": "Get 40 HP back at once."},
 	"rapid":  {"char": "REX",   "role": "help", "name": "RAPID FIRE", "price": 450, "cd": 20.0, "time": 4.0,  "color": Color(1.0, 0.6, 0.2),

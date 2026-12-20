@@ -11,11 +11,18 @@ var life := 1.2
 var air := false     # KAI's X: air blast that locks the enemy's gun for 5 s
 const AIR_SPEED := 480.0
 const LOCK_TIME := 5.0
+var grenade := false  # BRUNO's Q: bounces off walls, then explodes
+const GREN_SPEED := 460.0
+const GREN_RADIUS := 100.0
+var gspeed := GREN_SPEED
+var exploded := false
 
 
 func _ready() -> void:
 	collision_layer = 0
-	collision_mask = 1 | 2   # units and walls
+	collision_mask = 1 if grenade else (1 | 2)   # units (and walls; a grenade bounces off walls itself)
+	if grenade:
+		life = 1.1
 	var cs := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
 	shape.radius = 12 if air else 3
@@ -27,6 +34,21 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if grenade:
+		var g = shooter.game if is_instance_valid(shooter) else null
+		var step := dir * gspeed * delta
+		if g:
+			if not g.is_free(position + Vector2(step.x, 0)):
+				dir.x = -dir.x
+			if not g.is_free(position + Vector2(0, step.y)):
+				dir.y = -dir.y
+		position += dir * gspeed * delta
+		gspeed *= exp(-1.3 * delta)
+		queue_redraw()
+		life -= delta
+		if life <= 0:
+			_explode()
+		return
 	position += dir * (AIR_SPEED if air else SPEED) * delta
 	if air:
 		queue_redraw()
@@ -35,7 +57,29 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+## Grenade blast: 35-40 damage to enemies close by, and a small push back.
+func _explode() -> void:
+	if exploded:
+		return
+	exploded = true
+	var g = shooter.game if is_instance_valid(shooter) else null
+	if g:
+		for u in g.units:
+			if u.team == team or not u.alive:
+				continue
+			var to: Vector2 = u.global_position - global_position
+			if to.length() < GREN_RADIUS:
+				u.knock = (to.normalized() if to.length() > 1 else dir) * 520.0
+				u.take_hit(randi_range(35, 40), shooter)
+		g.add_blast(global_position)
+	queue_free()
+
+
 func _on_body_entered(body: Node) -> void:
+	if grenade:
+		if body.has_method("take_hit") and body.team != team and body.alive and not body.in_air():
+			_explode()
+		return
 	if body is StaticBody2D:
 		queue_free()
 	elif body.has_method("take_hit") and body.team != team and body.alive and not body.in_air():
@@ -48,6 +92,9 @@ func _on_body_entered(body: Node) -> void:
 
 
 func _draw() -> void:
+	if grenade:
+		draw_grenade(self, Vector2.ZERO, life)
+		return
 	if air:
 		draw_air(self, Vector2.ZERO, life)
 		return
@@ -60,3 +107,11 @@ static func draw_air(ci: CanvasItem, c: Vector2, spin: float) -> void:
 	for i in 3:
 		var a := spin * 9.0 + i * TAU / 3
 		ci.draw_arc(c, 10 - i * 2, a, a + 2.2, 10, Color(0.85, 1.0, 1.0, 0.9), 2.5)
+
+
+## Bruno's grenade (also used on friends' screens).
+static func draw_grenade(ci: CanvasItem, c: Vector2, t: float) -> void:
+	ci.draw_circle(c, 6, Color(0.2, 0.3, 0.15))
+	ci.draw_circle(c + Vector2(-1.5, -1.5), 2.5, Color(0.45, 0.55, 0.35))
+	if fmod(t * 8.0, 1.0) < 0.5:
+		ci.draw_circle(c + Vector2(0, -6), 2, Color(1, 0.2, 0.1))

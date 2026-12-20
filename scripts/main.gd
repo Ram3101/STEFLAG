@@ -649,20 +649,24 @@ func _draw_skill_box() -> void:
 		skill_box.draw_string(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.6, 0.95, 1.0))
 	var a: Dictionary = Abilities.LIST[u.ability]
 	if a.get("keys", false):
-		# KAI: two boxes, E DASH and Q WIND
+		# KAI / BRUNO: three boxes, F, Q and X
+		var bruno: bool = u.ability == "shield"
 		var tw := skill_box.size.x / 3.0 - 4
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", "DASH", u.skill_cd, a.cd, a.color, "dash")
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "WIND", u.skill2_cd, a.cd2, Color(0.7, 0.95, 1.0), "wind")
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", a.f_name, u.skill_cd, a.cd, a.color, u.ability)
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, Color(0.75, 0.85, 0.5) if bruno else Color(0.7, 0.95, 1.0), "grenade" if bruno else "wind")
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.6, 1.0, 1.0)
+		var xc := Color(0.55, 0.85, 1.0) if bruno else Color(0.6, 1.0, 1.0)
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
-		Bullet.draw_air(skill_box, xr.position + Vector2(16, xr.size.y / 2), Time.get_ticks_msec() / 1000.0 if xready else 0.0)
+		if bruno:
+			ShopScreen.draw_ability_icon(skill_box, "shield", xr.position + Vector2(16, xr.size.y / 2), xc if xready else Color(0.6, 0.6, 0.6), 0.45)
+		else:
+			Bullet.draw_air(skill_box, xr.position + Vector2(16, xr.size.y / 2), Time.get_ticks_msec() / 1000.0 if xready else 0.0)
 		var f := ThemeDB.fallback_font
-		var xt: String = "X  AIR LOCK" if xready else "AIR  %d/%d kills" % [u.ult_kills, ULT_KILLS]
+		var xt: String = ("X  " + a.x_name) if xready else "%s  %d/%d kills" % [a.x_short, u.ult_kills, ULT_KILLS]
 		skill_box.draw_string_outline(f, xr.position + Vector2(32, 23), xt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
 		skill_box.draw_string(f, xr.position + Vector2(32, 23), xt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE if xready else Color(0.75, 0.75, 0.75))
 		return
@@ -691,6 +695,9 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	if icon == "wind":
 		for i in 3:
 			skill_box.draw_arc(ic + Vector2(-8, 0), 6.0 + i * 4, -0.8, 0.8, 8, ic_col, 2)
+	elif icon == "grenade":
+		skill_box.draw_circle(ic, 7, ic_col.darkened(0.4))
+		skill_box.draw_rect(Rect2(ic + Vector2(-2, -11), Vector2(4, 5)), ic_col)
 	else:
 		ShopScreen.draw_ability_icon(skill_box, icon, ic, ic_col, 0.45)
 	var f := ThemeDB.fallback_font
@@ -826,12 +833,21 @@ func _draw_health() -> void:
 	if hp_flash > 0:
 		health_bar.draw_rect(r, Color(1, 0.2, 0.2, hp_flash * 2.4), false, 4)
 	health_bar.draw_rect(r, Color(1, 1, 1, 0.8), false, 2)
+	if u.armor > 0:   # BRUNO's shields: blue blocks above the bar, 50 HP each
+		var n := ceili(u.armor / 50.0)
+		var sw := 46.0
+		for i in n:
+			var part: float = clampf((u.armor - i * 50.0) / 50.0, 0.0, 1.0)
+			var sr := Rect2(r.position.x + i * (sw + 4), r.position.y - 12, sw, 8)
+			health_bar.draw_rect(sr, Color(0, 0, 0, 0.6))
+			health_bar.draw_rect(Rect2(sr.position, Vector2(sw * part, 8)), Color(0.5, 0.85, 1.0))
+			health_bar.draw_rect(sr, Color(1, 1, 1, 0.7), false, 1)
 	# red cross icon
 	health_bar.draw_rect(Rect2(4, 4, 26, 24), Color(0, 0, 0, 0.65))
 	health_bar.draw_rect(Rect2(13, 7, 8, 18), Color(1, 0.3, 0.3))
 	health_bar.draw_rect(Rect2(8, 12, 18, 8), Color(1, 0.3, 0.3))
 	var f := ThemeDB.fallback_font
-	var t := "%d / %d" % [u.hp, Unit.MAX_HP]
+	var t := "%d / %d" % [u.hp, Unit.MAX_HP] + ("   +%d shield" % ceili(u.armor) if u.armor > 0 else "")
 	health_bar.draw_string_outline(f, Vector2(r.position.x, 23), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, 5, Color.BLACK)
 	health_bar.draw_string(f, Vector2(r.position.x, 23), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color.WHITE)
 
@@ -1093,8 +1109,9 @@ func _build_hud() -> void:
 
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
-	if Abilities.LIST.get(Abilities.my_ability(), {}).get("keys", false):
-		help.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E flag   F dash   Q wind / score   X air lock   Esc menu"
+	var my_ab: Dictionary = Abilities.LIST.get(Abilities.my_ability(), {})
+	if my_ab.get("keys", false):
+		help.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
 		help.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
@@ -1124,7 +1141,7 @@ func _build_hud() -> void:
 	layer.add_child(minimap)
 	skill_box = Control.new()
 	skill_box.position = Vector2(COLS * TILE / 2.0 + 122, ROWS * TILE - 76)
-	skill_box.size = Vector2(390, 34)
+	skill_box.size = Vector2(450, 34)
 	skill_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	skill_box.draw.connect(_draw_skill_box)
 	layer.add_child(skill_box)
@@ -1182,6 +1199,15 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 
 func _process(delta: float) -> void:
+	if fx_layer == null:
+		fx_layer = Node2D.new()
+		fx_layer.z_index = 6
+		fx_layer.draw.connect(_draw_blasts)
+		add_child(fx_layer)
+	for b in blasts:
+		b[1] += delta
+	blasts = blasts.filter(func(b): return b[1] < 0.45)
+	fx_layer.queue_redraw()
 	_update_view()
 	top_bar.queue_redraw()
 	skill_box.queue_redraw()
@@ -1477,17 +1503,17 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
 	var bs := []
 	for b in get_tree().get_nodes_in_group("bullets"):
-		bs.append([b.global_position, b.team, b.air])
+		bs.append([b.global_position, b.team, b.air, b.grenade])
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts])
 
 
 ## Friend: draw what the host sent.
@@ -1524,12 +1550,16 @@ func net_state(st: Array) -> void:
 		u.lock_t = d[23]
 		u.crouching = d[24]
 		u.jump_t = d[25]
+		if d.size() > 26:
+			u.armor = d[26]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
 		flags[i].state = d[1]
 		flags[i].return_t = d[2]
 	net_bullets = st[2]
+	if st.size() > 8:
+		blasts = st[8]
 	for i in mini(potions.size(), st[5].size()):
 		potions[i].wait = st[5][i]
 	queue_redraw()
@@ -1548,8 +1578,27 @@ func net_state(st: Array) -> void:
 var net_bullets := []
 var net_wait := 0.6
 
+## Grenade explosions: [position, age in seconds]. Drawn in 2D here and in 3D by view3d.
+var blasts := []
+var fx_layer: Node2D = null
+
+func add_blast(p: Vector2) -> void:
+	blasts.append([p, 0.0])
+
+
+func _draw_blasts() -> void:
+	for b in blasts:
+		var k: float = clampf(b[1] / 0.45, 0.0, 1.0)
+		var r: float = lerpf(20.0, Bullet.GREN_RADIUS, sqrt(k))
+		fx_layer.draw_circle(b[0], r, Color(1.0, 0.6, 0.15, 0.45 * (1.0 - k)))
+		fx_layer.draw_circle(b[0], r * 0.55, Color(1.0, 0.9, 0.5, 0.6 * (1.0 - k)))
+		fx_layer.draw_arc(b[0], r, 0, TAU, 40, Color(1.0, 0.75, 0.3, 1.0 - k), 3)
+
 func _draw_net_bullets() -> void:
 	for b in net_bullets:
+		if b.size() > 3 and b[3]:
+			Bullet.draw_grenade(bullet_layer, b[0], Time.get_ticks_msec() / 1000.0)
+			continue
 		if b.size() > 2 and b[2]:
 			Bullet.draw_air(bullet_layer, b[0], Time.get_ticks_msec() / 1000.0)
 			continue

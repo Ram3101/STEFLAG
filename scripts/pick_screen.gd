@@ -11,6 +11,7 @@ const MODELS := {
 	"shield": preload("res://scripts/bruno_model.gd"),
 	"heal": preload("res://scripts/mia_model.gd"),
 	"rapid": preload("res://scripts/rex_model.gd"),
+	"ghost": preload("res://scripts/shade_model.gd"),
 }
 const CARD := 100.0
 const GOLD := Color(1.0, 0.85, 0.45)

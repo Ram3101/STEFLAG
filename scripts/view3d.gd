@@ -7,6 +7,7 @@ const KaiModel = preload("res://scripts/kai_model.gd")
 const BrunoModel = preload("res://scripts/bruno_model.gd")
 const MiaModel = preload("res://scripts/mia_model.gd")
 const RexModel = preload("res://scripts/rex_model.gd")
+const ShadeModel = preload("res://scripts/shade_model.gd")
 const Unit = preload("res://scripts/unit.gd")
 
 const TILE := 32.0
@@ -468,7 +469,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

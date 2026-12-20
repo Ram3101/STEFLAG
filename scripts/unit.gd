@@ -34,6 +34,8 @@ var carrying = null    # the enemy flag, if we have it
 var aim_dir := Vector2.RIGHT
 var speed := 200.0
 var fire_cd := 0.0
+var aim_pitch := 0.0   # shots go up / down with the first-person crosshair
+var my_grenade = null  # BRUNO: the grenade in the air (Q again blows it up)
 var respawn_t := 0.0
 var take_t := 0.0    # how long we have held E on the enemy flag
 var score_t := 0.0   # how long we have held Q at home
@@ -173,6 +175,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"run": k.call(KEY_SHIFT),
 		"skill": k.call(KEY_F),
 		"ult": k.call(KEY_X),
+		"pitch": fps_pitch if fps else 0.0,
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -243,10 +246,14 @@ func _player_control() -> void:
 				if dir == Vector2.ZERO:
 					dash_dir = aim_dir
 				_use_ability()
-		if q_new and skill2_cd <= 0 and not game.can_score(self):
+		if q_new and not game.can_score(self):
 			if ability == "shield":
-				_throw_grenade()
-			else:
+				if is_instance_valid(my_grenade) and not my_grenade.exploded:
+					my_grenade._explode()   # Q again: blow it up now
+					my_grenade = null
+				elif skill2_cd <= 0:
+					_throw_grenade()
+			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
 		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS:
@@ -264,6 +271,7 @@ func _player_control() -> void:
 	var aim: Vector2 = inp.get("aim", Vector2.ZERO)
 	if aim != Vector2.ZERO:
 		aim_dir = aim.normalized()
+	aim_pitch = inp.get("pitch", 0.0)
 	if inp.get("fire", false) and fire_cd <= 0:
 		_shoot(aim_dir)
 		fire_cd = 0.22 * (0.4 if rapid_t > 0 else 1.0)
@@ -287,6 +295,11 @@ func _use_ability() -> void:
 		"ghost":
 			ghost_t = a.time
 	game.on_ability_used(self)
+
+
+## Where shots start: at your eyes (so they fly along the crosshair); bots shoot from the chest.
+func shot_h() -> float:
+	return (0.85 if is_player else 0.75) - (0.3 if crouching else 0.0) + jump_h()
 
 
 ## How high the soldier is in a jump (metres in 3D, 0 on the ground).
@@ -346,8 +359,11 @@ func _throw_grenade() -> void:
 	b.shooter = self
 	b.dir = aim_dir
 	b.grenade = true
+	b.pitch = aim_pitch
+	b.h = shot_h()
 	b.position = global_position + aim_dir * (RADIUS + 8)
 	game.add_child(b)
+	my_grenade = b
 	game.on_ability_used(self)
 
 
@@ -359,6 +375,8 @@ func _use_air_blast() -> void:
 	b.shooter = self
 	b.dir = aim_dir
 	b.air = true
+	b.pitch = aim_pitch
+	b.h = shot_h()
 	b.position = global_position + aim_dir * (RADIUS + 14)
 	game.add_child(b)
 	game.on_ability_used(self)
@@ -477,6 +495,8 @@ func _shoot(dir: Vector2) -> void:
 	b.team = team
 	b.shooter = self
 	b.dir = dir
+	b.pitch = aim_pitch if is_player else 0.0
+	b.h = shot_h()
 	b.position = global_position + dir * (RADIUS + 6)
 	game.add_child(b)
 

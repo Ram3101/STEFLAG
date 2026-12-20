@@ -16,13 +16,23 @@ const GREN_SPEED := 460.0
 const GREN_RADIUS := 100.0
 var gspeed := GREN_SPEED
 var exploded := false
+## Height in metres (1 tile = 32 px = 1 m). Shots follow the crosshair up and down.
+var pitch := 0.0      # aim up (+) / down (-), radians
+var h := 0.75
+var vh := 0.0         # metres per second up
+const GRAVITY := 14.0
+const GREN_FUSE := 5.0   # explodes by itself after 5 s (Q blows it up sooner)
 
 
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1 if grenade else (1 | 2)   # units (and walls; a grenade bounces off walls itself)
 	if grenade:
-		life = 1.1
+		life = GREN_FUSE
+		gspeed = GREN_SPEED * cos(pitch)
+		vh = GREN_SPEED / 32.0 * sin(pitch)
+	else:
+		vh = (AIR_SPEED if air else SPEED) / 32.0 * sin(pitch)
 	var cs := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
 	shape.radius = 12 if air else 3
@@ -43,18 +53,40 @@ func _physics_process(delta: float) -> void:
 			if not g.is_free(position + Vector2(0, step.y)):
 				dir.y = -dir.y
 		position += dir * gspeed * delta
-		gspeed *= exp(-1.3 * delta)
+		vh -= GRAVITY * delta
+		h += vh * delta
+		if h <= 0.0:   # bounce on the ground, then roll and stop
+			h = 0.0
+			vh = -vh * 0.4 if absf(vh) > 1.5 else 0.0
+			gspeed *= exp(-3.0 * delta)
+		else:
+			gspeed *= exp(-0.3 * delta)
 		queue_redraw()
 		life -= delta
 		if life <= 0:
 			_explode()
 		return
-	position += dir * (AIR_SPEED if air else SPEED) * delta
+	position += dir * (AIR_SPEED if air else SPEED) * cos(pitch) * delta
+	h += vh * delta
+	if h < 0.0:   # hit the ground
+		queue_free()
+		return
 	if air:
 		queue_redraw()
 	life -= delta
 	if life <= 0:
 		queue_free()
+
+
+## Is the bullet at the soldier's height? (feet to head; lower when crouching, higher in a jump)
+## Flat shots (bots) keep the old rule: high in a jump, bullets fly under you.
+func _hits_height(body) -> bool:
+	if absf(pitch) < 0.01:
+		return not body.in_air()
+	var bottom: float = body.jump_h()
+	var top: float = bottom + (0.9 if body.crouching else 1.3)
+	var pad := 0.35 if air else 0.05
+	return h >= bottom - pad and h <= top + pad
 
 
 ## Grenade blast: 35-40 damage to enemies close by, and a small push back.
@@ -77,12 +109,10 @@ func _explode() -> void:
 
 func _on_body_entered(body: Node) -> void:
 	if grenade:
-		if body.has_method("take_hit") and body.team != team and body.alive and not body.in_air():
-			_explode()
-		return
+		return   # rolls past soldiers; Bruno blows it up with Q (or after 5 s)
 	if body is StaticBody2D:
 		queue_free()
-	elif body.has_method("take_hit") and body.team != team and body.alive and not body.in_air():
+	elif body.has_method("take_hit") and body.team != team and body.alive and _hits_height(body):
 		if air:
 			if body.shield_t <= 0:
 				body.lock_t = LOCK_TIME

@@ -285,10 +285,10 @@ func refresh() -> void:
 	var list := []
 	if game.together and not game.is_host:
 		for b in game.net_bullets:
-			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3]])
+			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75])
 	else:
 		for b in game.get_tree().get_nodes_in_group("bullets"):
-			list.append([b.global_position, b.air, b.grenade])
+			list.append([b.global_position, b.air, b.grenade, b.h])
 	if gren_mat == null:
 		gren_mat = _mat(Color(0.25, 0.35, 0.18))
 		blast_mat = _mat(Color(1.0, 0.65, 0.2, 0.6))
@@ -325,7 +325,7 @@ func refresh() -> void:
 			bullet_pool[i].position = _to3(list[i][0], 0.75)
 			var big: bool = list[i][1]   # KAI's air blast: big see-through ball
 			var gren: bool = list[i][2]  # BRUNO's grenade
-			bullet_pool[i].position.y = 0.25 if gren else 0.75
+			bullet_pool[i].position.y = list[i][3] + (0.1 if gren else 0.0)
 			bullet_pool[i].scale = Vector3.ONE * (5.0 if big else (1.6 if gren else 1.0))
 			bullet_pool[i].material_override = air_mat if big else (gren_mat if gren else bullet_mat)
 

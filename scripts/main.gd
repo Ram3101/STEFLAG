@@ -1509,7 +1509,7 @@ func _send_state() -> void:
 		fs.append([f.global_position, f.state, f.return_t])
 	var bs := []
 	for b in get_tree().get_nodes_in_group("bullets"):
-		bs.append([b.global_position, b.team, b.air, b.grenade])
+		bs.append([b.global_position, b.team, b.air, b.grenade, b.h])
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)

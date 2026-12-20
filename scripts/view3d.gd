@@ -419,28 +419,29 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 	var poles: Array = []
 	var goods: Array = []
 	var stall_lamps: Array[Vector3] = []
+	var pole_spots := {}
 	for w in market:
 		var c := Vector3(w.x + 0.5, 0, w.y + 0.5)
 		var ac: Color = awn_cols[(w.x * 3 + w.y * 5) % awn_cols.size()]
-		# awning slightly tilted, on four poles
-		var tilt := Basis(Vector3.RIGHT, deg_to_rad(8 if (w.x + w.y) % 2 == 0 else -8))
-		awnings.append([Transform3D(tilt, c + Vector3(0, 2.05, 0)), ac])
-		stripes.append([Transform3D(tilt, c + Vector3(0, 2.07, 0)), Color(1, 0.95, 0.85)])
-		for dx in [-0.45, 0.45]:
-			for dz in [-0.45, 0.45]:
-				poles.append([Transform3D(Basis(), c + Vector3(dx, 1.6, dz)), Color(0.3, 0.18, 0.1)])
-		# goods on the counter: little boxes and fruit
-		# goods on the ground: crates and boxes of fruit
-		for k in 4:
-			var sc := rng.randf_range(1.3, 2.2)
-			var gp := c + Vector3(rng.randf_range(-0.3, 0.3), 0.08 * sc, rng.randf_range(-0.3, 0.3))
-			var gb := Basis(Vector3.UP, rng.randf_range(0, PI)).scaled(Vector3(sc, sc, sc))
-			goods.append([Transform3D(gb, gp), goods_cols[rng.randi() % goods_cols.size()]])
+		# flat awning on poles that stand on the ground
+		awnings.append([Transform3D(Basis(), c + Vector3(0, 2.05, 0)), ac])
+		stripes.append([Transform3D(Basis(), c + Vector3(0, 2.07, 0)), Color(1, 0.95, 0.85)])
+		for dx in [0, 1]:
+			for dz in [0, 1]:
+				pole_spots[Vector2i(w.x + dx, w.y + dz)] = true   # shared corners get one pole
+		# goods on the ground: 4 neat crates, sometimes one more on top
+		for dx in [-0.22, 0.22]:
+			for dz in [-0.22, 0.22]:
+				goods.append([Transform3D(Basis().scaled(Vector3(2, 2, 2)), c + Vector3(dx, 0.16, dz)), goods_cols[rng.randi() % goods_cols.size()]])
+		if rng.randf() < 0.5:
+			goods.append([Transform3D(Basis().scaled(Vector3(2, 2, 2)), c + Vector3(-0.22, 0.48, -0.22)), goods_cols[rng.randi() % goods_cols.size()]])
 		if (w.x * 7 + w.y * 3) % 3 == 0:
 			stall_lamps.append(c + Vector3(0.42, 1.72, 0.42))
-	_multi(_box(Vector3(1.25, 0.06, 1.25)), awnings, _vc_mat(0.7))
-	_multi(_box(Vector3(0.18, 0.065, 1.26)), stripes, _vc_mat(0.7))
-	_multi(_cyl(0.035, 1.0), poles, _vc_mat(0.8))
+	for ps in pole_spots:
+		poles.append([Transform3D(Basis(), Vector3(ps.x, 1.03, ps.y)), Color(0.3, 0.18, 0.1)])
+	_multi(_box(Vector3(1.1, 0.06, 1.1)), awnings, _vc_mat(0.7))
+	_multi(_box(Vector3(0.18, 0.065, 1.11)), stripes, _vc_mat(0.7))
+	_multi(_cyl(0.035, 2.06), poles, _vc_mat(0.8))
 	_multi(_box(Vector3(0.18, 0.16, 0.18)), goods, _vc_mat(0.6))
 
 	# ---- tall buildings on the city blocks inside the map ----

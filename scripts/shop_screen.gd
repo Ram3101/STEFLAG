@@ -4,7 +4,7 @@ extends Control
 const Background = preload("res://scripts/background.gd")
 const Abilities = preload("res://scripts/abilities.gd")
 
-const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png"}   # characters that have a 3D model
+const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png"}   # characters that have a 3D model
 var msg: Label
 var row: HBoxContainer
 

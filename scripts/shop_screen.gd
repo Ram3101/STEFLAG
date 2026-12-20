@@ -111,7 +111,7 @@ func _card(id: String, picked: bool) -> PanelContainer:
 		b.pressed.connect(func():
 			Abilities.equip(id)
 			if a.get("keys", false):
-				msg.text = "You play %s now. In a match: E = dash, Q = wind." % a.char
+				msg.text = "You play %s now. In a match: F = dash, Q = wind, X = air lock." % a.char
 			else:
 				msg.text = "You play %s now. Press F in a match for %s." % [a.char, a.name]
 			_refresh())

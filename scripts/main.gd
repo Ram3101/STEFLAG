@@ -644,7 +644,7 @@ func _draw_skill_box() -> void:
 	if a.get("keys", false):
 		# KAI: two boxes, E DASH and Q WIND
 		var tw := skill_box.size.x / 3.0 - 4
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "E", "DASH", u.skill_cd, a.cd, a.color, "dash")
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", "DASH", u.skill_cd, a.cd, a.color, "dash")
 		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "WIND", u.skill2_cd, a.cd2, Color(0.7, 0.95, 1.0), "wind")
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
@@ -1084,7 +1084,7 @@ func _build_hud() -> void:
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
 	if Abilities.LIST.get(Abilities.my_ability(), {}).get("keys", false):
-		help.text = "WASD move   Mouse aim   Click shoot   E dash / take flag   Q wind / score   X air lock (8 kills)   Shift run   Esc menu"
+		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   F dash   Q wind / score   X air lock   Shift run   Esc menu"
 	else:
 		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):

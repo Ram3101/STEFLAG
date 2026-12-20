@@ -219,12 +219,12 @@ func _player_control() -> void:
 		dash_dir = dir
 	var a: Dictionary = Abilities.LIST.get(ability, {})
 	if a.get("keys", false):
-		# KAI: E = dash, Q = wind. Near a flag, E / Q still take / score the flag.
-		var e_now: bool = inp.get("take", false) or inp.get("skill", false)   # phone SKILL = dash too
-		var e_new: bool = e_now and not keys_was.get("e", false)
+		# KAI: F = dash, Q = wind (X = air lock). E only takes the flag.
+		var f_now: bool = inp.get("skill", false)
+		var f_new: bool = f_now and not keys_was.get("f", false)
 		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false)
-		keys_was = {"e": e_now, "q": inp.get("score", false)}
-		if e_new and skill_cd <= 0 and not game.can_take_flag(self):
+		keys_was = {"f": f_now, "q": inp.get("score", false), "x": keys_was.get("x", false)}
+		if f_new and skill_cd <= 0:
 			if dir == Vector2.ZERO:
 				dash_dir = aim_dir
 			_use_ability()

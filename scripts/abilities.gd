@@ -5,7 +5,7 @@ extends RefCounted
 const LIST := {
 	"dash":   {"char": "KAI",   "name": "DASH + WIND", "price": 0,   "cd": 10.0, "time": 0.18, "color": Color(0.35, 0.9, 1.0),
 			"keys": true, "cd2": 20.0,
-			"desc": "E: dash forward (10 s).  Q: gust of wind pushes enemies back, -10 HP (20 s)."},
+			"desc": "F: dash (10 s).  Q: wind pushes enemies back, -10 HP (20 s).  X: air lock (8 kills)."},
 	"shield": {"char": "BRUNO", "name": "SHIELD",     "price": 300, "cd": 15.0, "time": 3.0,  "color": Color(0.4, 0.7, 1.0),
 			"desc": "No damage for 3 seconds."},
 	"heal":   {"char": "MIA",   "name": "HEAL",       "price": 350, "cd": 18.0, "time": 0.0,  "color": Color(0.35, 1.0, 0.45),

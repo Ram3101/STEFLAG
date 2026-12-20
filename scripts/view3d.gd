@@ -4,6 +4,7 @@ extends CanvasLayer
 ## 1 map tile (32 px) = 1 meter.
 const Abilities = preload("res://scripts/abilities.gd")
 const KaiModel = preload("res://scripts/kai_model.gd")
+const Unit = preload("res://scripts/unit.gd")
 
 const TILE := 32.0
 const EYE := 0.85
@@ -209,7 +210,8 @@ func refresh() -> void:
 	if me:
 		var a: float = me.aim_dir.angle()
 		var eye := _to3(me.global_position, EYE)
-		cam.look_at_from_position(eye, eye + Vector3(cos(a), 0, sin(a)), Vector3.UP)
+		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
+		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
 	for u in game.units:
 		var d := _unit_node(u)
 		var vis: bool = u.alive and not u.gone and u != me and u.modulate.a > 0.2

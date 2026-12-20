@@ -768,6 +768,7 @@ func _input(event: InputEvent) -> void:
 			spec_idx -= 1
 	if Unit.fps and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Unit.fps_yaw = wrapf(Unit.fps_yaw + event.relative.x * MOUSE_SPEED * mouse_mult, -PI, PI)
+		Unit.fps_pitch = clampf(Unit.fps_pitch - event.relative.y * MOUSE_SPEED * mouse_mult, deg_to_rad(-75), deg_to_rad(80))
 
 
 func _exit_tree() -> void:

@@ -46,6 +46,7 @@ var running := false
 var avatar: Texture2D   # profile picture (top bar and MVP card)
 static var fps := false       # first-person view is on (this computer)
 static var fps_yaw := 0.0     # where you look in first person (mouse turns it)
+static var fps_pitch := 0.0   # looking up (+) / down (-), only changes the camera
 var ability := ""       # players: "dash", "shield", "heal", "rapid" or "ghost" (press F)
 var skill_cd := 0.0     # seconds until the ability can be used again
 var dash_t := 0.0

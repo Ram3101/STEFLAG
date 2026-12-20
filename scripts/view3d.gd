@@ -203,6 +203,8 @@ var air_mat: StandardMaterial3D = null
 var gren_mat: StandardMaterial3D = null
 var blast_mat: StandardMaterial3D = null
 var blast_pool := []
+var zone_pool := []
+var lob_mats := {}
 
 
 func refresh() -> void:
@@ -286,10 +288,10 @@ func refresh() -> void:
 	var list := []
 	if game.together and not game.is_host:
 		for b in game.net_bullets:
-			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75])
+			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75, b[5] if b.size() > 5 else ""])
 	else:
 		for b in game.get_tree().get_nodes_in_group("bullets"):
-			list.append([b.global_position, b.air, b.grenade, b.h])
+			list.append([b.global_position, b.air, b.grenade, b.h, b.lob])
 	if gren_mat == null:
 		gren_mat = _mat(Color(0.25, 0.35, 0.18))
 		blast_mat = _mat(Color(1.0, 0.65, 0.2, 0.6))
@@ -329,6 +331,52 @@ func refresh() -> void:
 			bullet_pool[i].position.y = list[i][3] + (0.1 if gren else 0.0)
 			bullet_pool[i].scale = Vector3.ONE * (5.0 if big else (1.6 if gren else 1.0))
 			bullet_pool[i].material_override = air_mat if big else (gren_mat if gren else bullet_mat)
+			var lob: String = list[i][4]   # MIA's potion / pollen ball
+			if lob != "":
+				if not lob_mats.has(lob):
+					lob_mats[lob] = _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
+				bullet_pool[i].scale = Vector3.ONE * 1.8
+				bullet_pool[i].material_override = lob_mats[lob]
+	_refresh_zones()
+
+
+## MIA's areas: pink pollen cloud (hard to see through) and green healing circle.
+func _refresh_zones() -> void:
+	var zs: Array = game.zones
+	while zone_pool.size() < zs.size():
+		var root := Node3D.new()
+		var cloud := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 1.0
+		sm.height = 2.0
+		cloud.mesh = sm
+		var cm := StandardMaterial3D.new()
+		cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		cloud.material_override = cm
+		root.add_child(cloud)
+		world.add_child(root)
+		zone_pool.append(root)
+	for i in zone_pool.size():
+		var root: Node3D = zone_pool[i]
+		root.visible = i < zs.size()
+		if i >= zs.size():
+			continue
+		var z: Array = zs[i]
+		var r: float = game.zone_radius(z[1]) / TILE
+		var a := clampf(z[3] / 0.4, 0.0, 1.0)
+		var cloud: MeshInstance3D = root.get_child(0)
+		var cm: StandardMaterial3D = cloud.material_override
+		root.position = _to3(z[0], 0.0)
+		if z[1] == "pollen":
+			cloud.scale = Vector3(r, r * 0.7, r)
+			cloud.position.y = 0.4
+			cm.albedo_color = Color(1.0, 0.74, 0.86, 0.72 * a)
+		else:
+			cloud.scale = Vector3(r, 0.06, r)
+			cloud.position.y = 0.03
+			cm.albedo_color = Color(0.4, 1.0, 0.55, 0.45 * a)
 
 
 ## Healing potions (made when the match has placed them).

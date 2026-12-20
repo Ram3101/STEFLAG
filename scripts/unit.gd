@@ -240,7 +240,10 @@ func _player_control() -> void:
 		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false)
 		keys_was = {"f": f_now, "q": inp.get("score", false), "x": keys_was.get("x", false)}
 		if f_new and skill_cd <= 0:
-			if ability == "shield":
+			if ability == "heal":
+				skill_cd = a.cd
+				_throw_lob("potion")
+			elif ability == "shield":
 				_use_ally_shield()
 			else:
 				if dir == Vector2.ZERO:
@@ -253,10 +256,14 @@ func _player_control() -> void:
 					my_grenade = null
 				elif skill2_cd <= 0:
 					_throw_grenade()
+			elif ability == "heal":
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 10.0)
+					_throw_lob("pollen")
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS:
+		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -348,6 +355,20 @@ func _use_ally_shield() -> void:
 		return
 	best.armor = minf(best.armor + 50.0, ARMOR_MAX)
 	skill_cd = Abilities.LIST[ability].cd
+	game.on_ability_used(self)
+
+
+## MIA: throw a potion (F) or a pollen ball (Q). Where it lands, it makes an area.
+func _throw_lob(kind: String) -> void:
+	var b = BulletScript.new()
+	b.team = team
+	b.shooter = self
+	b.dir = aim_dir
+	b.lob = kind
+	b.pitch = aim_pitch
+	b.h = shot_h()
+	b.position = global_position + aim_dir * (RADIUS + 8)
+	game.add_child(b)
 	game.on_ability_used(self)
 
 

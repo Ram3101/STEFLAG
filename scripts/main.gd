@@ -313,11 +313,16 @@ func spawn_point(team: int) -> Vector2:
 
 
 func nearest_visible_enemy(u, max_dist: float):
+	var pz := pollen_team_at(u.global_position)
+	if pz != -1 and pz != u.team:
+		return null   # inside an enemy pollen cloud: can't see
 	var best = null
 	var best_d := max_dist
 	var space := get_world_2d().direct_space_state
 	for e in units:
 		if e.team == u.team or not e.alive or e.ghost_t > 0:   # bots can't see a ghost
+			continue
+		if pollen_team_at(e.global_position) != -1:   # hidden in a pollen cloud
 			continue
 		var d: float = u.global_position.distance_to(e.global_position)
 		if d < best_d:
@@ -651,18 +656,25 @@ func _draw_skill_box() -> void:
 	if a.get("keys", false):
 		# KAI / BRUNO: three boxes, F, Q and X
 		var bruno: bool = u.ability == "shield"
+		var mia: bool = u.ability == "heal"
 		var tw := skill_box.size.x / 3.0 - 4
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", a.f_name, u.skill_cd, a.cd, a.color, u.ability)
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, Color(0.75, 0.85, 0.5) if bruno else Color(0.7, 0.95, 1.0), "grenade" if bruno else "wind")
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else Color(0.7, 0.95, 1.0))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else "wind"))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else Color(0.6, 1.0, 1.0)
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else Color(0.6, 1.0, 1.0))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
 		if bruno:
 			ShopScreen.draw_ability_icon(skill_box, "shield", xr.position + Vector2(16, xr.size.y / 2), xc if xready else Color(0.6, 0.6, 0.6), 0.45)
+		elif mia:   # recall: arrow coming back
+			var ic := xr.position + Vector2(16, xr.size.y / 2)
+			var cc := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_arc(ic, 8, 0.6, TAU - 0.4, 16, cc, 2.5)
+			skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(8, -2), ic + Vector2(12, 4), ic + Vector2(3, 4)]), cc)
 		else:
 			Bullet.draw_air(skill_box, xr.position + Vector2(16, xr.size.y / 2), Time.get_ticks_msec() / 1000.0 if xready else 0.0)
 		var f := ThemeDB.fallback_font
@@ -695,6 +707,10 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	if icon == "wind":
 		for i in 3:
 			skill_box.draw_arc(ic + Vector2(-8, 0), 6.0 + i * 4, -0.8, 0.8, 8, ic_col, 2)
+	elif icon == "pollen":
+		for i in 5:
+			skill_box.draw_circle(ic + Vector2.from_angle(i * TAU / 5) * 6, 4, ic_col)
+		skill_box.draw_circle(ic, 3, Color(1, 0.9, 0.4) if is_ready else ic_col.darkened(0.3))
 	elif icon == "grenade":
 		skill_box.draw_circle(ic, 7, ic_col.darkened(0.4))
 		skill_box.draw_rect(Rect2(ic + Vector2(-2, -11), Vector2(4, 5)), ic_col)
@@ -745,7 +761,7 @@ func _update_view() -> void:
 	if mouse_check_t <= 0:   # the Mouse slider in the Esc MENU
 		mouse_check_t = 0.5
 		mouse_mult = maxf(Settings.get_value("mouse", 50), 5) / 50.0
-	var lock := not settings.visible and not game_over and DisplayServer.window_is_focused()
+	var lock := not settings.visible and not game_over and DisplayServer.window_is_focused() and not recall_ui_open()
 	var want := Input.MOUSE_MODE_CAPTURED if lock else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
@@ -1207,6 +1223,8 @@ func _process(delta: float) -> void:
 	for b in blasts:
 		b[1] += delta
 	blasts = blasts.filter(func(b): return b[1] < 0.45)
+	_update_zones(delta)
+	_update_recall_ui(delta)
 	fx_layer.queue_redraw()
 	_update_view()
 	top_bar.queue_redraw()
@@ -1287,6 +1305,9 @@ func _sounds() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and _recall_key(event.physical_keycode):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		# R works only when the game is over.
 		if event.physical_keycode == KEY_R and game_over:
@@ -1509,11 +1530,11 @@ func _send_state() -> void:
 		fs.append([f.global_position, f.state, f.return_t])
 	var bs := []
 	for b in get_tree().get_nodes_in_group("bullets"):
-		bs.append([b.global_position, b.team, b.air, b.grenade, b.h])
+		bs.append([b.global_position, b.team, b.air, b.grenade, b.h, b.lob])
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones])
 
 
 ## Friend: draw what the host sent.
@@ -1560,6 +1581,8 @@ func net_state(st: Array) -> void:
 	net_bullets = st[2]
 	if st.size() > 8:
 		blasts = st[8]
+	if st.size() > 9:
+		zones = st[9]
 	for i in mini(potions.size(), st[5].size()):
 		potions[i].wait = st[5][i]
 	queue_redraw()
@@ -1587,6 +1610,7 @@ func add_blast(p: Vector2) -> void:
 
 
 func _draw_blasts() -> void:
+	_draw_zones()
 	for b in blasts:
 		var k: float = clampf(b[1] / 0.45, 0.0, 1.0)
 		var r: float = lerpf(20.0, Bullet.GREN_RADIUS, sqrt(k))
@@ -1596,6 +1620,9 @@ func _draw_blasts() -> void:
 
 func _draw_net_bullets() -> void:
 	for b in net_bullets:
+		if b.size() > 5 and b[5] != "":
+			Bullet.draw_lob(bullet_layer, b[0], b[5])
+			continue
 		if b.size() > 3 and b[3]:
 			Bullet.draw_grenade(bullet_layer, b[0], Time.get_ticks_msec() / 1000.0)
 			continue
@@ -1740,3 +1767,298 @@ func _cell(text: String, color: Color, size: int) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	return l
+
+
+
+# ---------- MIA: potion and pollen areas, X recall ----------
+## Areas on the ground: [position, kind, team, seconds left, next heal tick].
+var zones := []
+const POLLEN_R := 95.0
+const POTION_R := 70.0
+var pollen_fog: ColorRect = null
+
+
+func add_zone(kind: String, p: Vector2, team: int) -> void:
+	zones.append([p, kind, team, 5.0 if kind == "pollen" else 2.0, 0.0])
+
+
+func zone_radius(kind: String) -> float:
+	return POLLEN_R if kind == "pollen" else POTION_R
+
+
+## The team whose pollen cloud covers this spot (-1 if none).
+func pollen_team_at(p: Vector2) -> int:
+	for z in zones:
+		if z[1] == "pollen" and p.distance_to(z[0]) < POLLEN_R:
+			return z[2]
+	return -1
+
+
+func _update_zones(delta: float) -> void:
+	if not (together and not is_host):   # the host (or Single) heals; friends only draw
+		for z in zones:
+			z[3] -= delta
+			z[4] -= delta
+			if z[4] <= 0:
+				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
+				z[4] = 1.0 if z[1] == "pollen" else 0.5
+				for u in units:
+					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < zone_radius(z[1]):
+						u.hp = mini(Unit.MAX_HP, u.hp + 5)
+		zones = zones.filter(func(z): return z[3] > 0)
+	# pink fog on your screen when you stand in a pollen cloud (thick if it is the enemy's)
+	if pollen_fog == null:
+		pollen_fog = ColorRect.new()
+		pollen_fog.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pollen_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fl := CanvasLayer.new()
+		fl.layer = 1   # over the 3D view, under the HUD
+		add_child(fl)
+		fl.add_child(pollen_fog)
+	var me = _local_unit()
+	var pt := pollen_team_at(me.global_position) if me and me.alive else -1
+	pollen_fog.visible = pt != -1
+	if pt != -1:
+		var wob := 0.04 * sin(Time.get_ticks_msec() / 300.0)
+		pollen_fog.color = Color(1.0, 0.72, 0.85, (0.88 if pt != me.team else 0.28) + wob)
+
+
+func _draw_zones() -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for z in zones:
+		var r := zone_radius(z[1])
+		var a := clampf(z[3] / 0.4, 0.0, 1.0)   # fade out at the end
+		if z[1] == "pollen":
+			fx_layer.draw_circle(z[0], r, Color(1.0, 0.75, 0.86, 0.82 * a))
+			for i in 10:
+				var pp: Vector2 = z[0] + Vector2.from_angle(i * 0.63 + t * 0.4) * r * (0.3 + 0.06 * (i % 5))
+				fx_layer.draw_circle(pp, 6, Color(1.0, 0.55, 0.75, 0.9 * a))
+				fx_layer.draw_circle(pp, 2.5, Color(1, 0.9, 0.4, a))
+		else:
+			fx_layer.draw_circle(z[0], r, Color(0.35, 1.0, 0.5, 0.22 * a))
+			fx_layer.draw_arc(z[0], r, 0, TAU, 40, Color(0.5, 1.0, 0.6, 0.9 * a), 3)
+			fx_layer.draw_rect(Rect2(z[0] + Vector2(-4, -14), Vector2(8, 28)), Color(0.6, 1.0, 0.7, 0.8 * a))
+			fx_layer.draw_rect(Rect2(z[0] + Vector2(-14, -4), Vector2(28, 8)), Color(0.6, 1.0, 0.7, 0.8 * a))
+
+
+# X: Mia picks a teammate on a panel; that teammate answers Yes / No.
+var recall_panel: PanelContainer = null
+var recall_list := []          # unit indexes shown on the panel (keys 1..4)
+var ask_panel: PanelContainer = null
+var ask_from := -1             # Mia's unit index
+var ask_t := 0.0
+
+
+func recall_ui_open() -> bool:
+	return (recall_panel != null and recall_panel.visible) or (ask_panel != null and ask_panel.visible)
+
+
+func _recall_key(key: int) -> bool:
+	if ask_panel != null and ask_panel.visible:
+		if key == KEY_Y:
+			_answer_recall(true)
+			return true
+		if key == KEY_N or key == KEY_ESCAPE:
+			_answer_recall(false)
+			return true
+	if recall_panel != null and recall_panel.visible:
+		if key == KEY_ESCAPE or key == KEY_X:
+			recall_panel.visible = false
+			return true
+		var i := key - KEY_1
+		if i >= 0 and i < recall_list.size():
+			_pick_recall(recall_list[i])
+			return true
+		return false
+	if key == KEY_X and not game_over:
+		var me = _local_unit()
+		if me and me.alive and me.ability == "heal":
+			if me.ult_kills < ULT_KILLS:
+				show_msg("RECALL needs %d more kills" % (ULT_KILLS - me.ult_kills), 1.5)
+			else:
+				_open_recall(me)
+			return true
+	return false
+
+
+func _box(title: String) -> Array:
+	var pc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.08, 0.07, 0.94)
+	sb.border_color = Color(0.45, 1.0, 0.75)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(16)
+	pc.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	pc.add_child(v)
+	v.add_child(_cell(title, Color(0.6, 1.0, 0.8), 22))
+	var l := CanvasLayer.new()
+	l.layer = 4
+	add_child(l)
+	l.add_child(pc)
+	return [pc, v]
+
+
+func _open_recall(me) -> void:
+	if recall_panel != null:
+		recall_panel.get_parent().queue_free()
+	var bv := _box("RECALL: who comes back to you?")
+	recall_panel = bv[0]
+	var v: VBoxContainer = bv[1]
+	recall_list.clear()
+	for i in units.size():
+		var u = units[i]
+		if u != me and u.team == me.team and u.alive and not u.gone:
+			recall_list.append(i)
+			var b := Button.new()
+			b.text = "%d   %s   (%s)" % [recall_list.size(), u.board_name, Abilities.LIST.get(Abilities.char_of(u.ability, u.board_name), {}).get("char", "")]
+			b.add_theme_font_size_override("font_size", 20)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			var idx := i
+			b.pressed.connect(func(): _pick_recall(idx))
+			v.add_child(b)
+	if recall_list.is_empty():
+		v.add_child(_cell("No teammate alive right now.", Color(1, 0.6, 0.6), 18))
+	v.add_child(_cell("Click a name or press its number.   X / Esc: close", Color(0.75, 0.75, 0.8), 14))
+	recall_panel.reset_size()
+	recall_panel.position = (Vector2(COLS * TILE, ROWS * TILE) - recall_panel.size) / 2.0
+
+
+func _pick_recall(target: int) -> void:
+	if recall_panel:
+		recall_panel.visible = false
+	var me = _local_unit()
+	if me == null:
+		return
+	show_msg("Asking %s to come back..." % units[target].board_name, 2.0)
+	if together and not is_host:
+		net_recall_pick.rpc_id(1, target)
+	else:
+		recall_request(units.find(me), target)
+
+
+## Host: Mia (unit mi) wants to pull teammate ti back.
+func recall_request(mi: int, ti: int) -> void:
+	if mi < 0 or ti < 0 or mi >= units.size() or ti >= units.size():
+		return
+	var mia = units[mi]
+	var t = units[ti]
+	if not mia.alive or not t.alive or t.team != mia.team or mia.ult_kills < ULT_KILLS:
+		return
+	if not t.is_player:
+		_do_recall(mia, t)   # bots always say yes
+	elif t.is_local():
+		_show_recall_ask(mi)
+	else:
+		net_recall_ask.rpc_id(t.peer_id, mi)
+
+
+@rpc("any_peer", "reliable")
+func net_recall_pick(ti: int) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for i in units.size():
+		if units[i].peer_id == id:
+			recall_request(i, ti)
+
+
+@rpc("authority", "reliable")
+func net_recall_ask(mi: int) -> void:
+	_show_recall_ask(mi)
+
+
+func _show_recall_ask(mi: int) -> void:
+	if ask_panel != null:
+		ask_panel.get_parent().queue_free()
+	ask_from = mi
+	ask_t = 8.0
+	var bv := _box("%s wants to bring you back to her." % units[mi].board_name)
+	ask_panel = bv[0]
+	var v: VBoxContainer = bv[1]
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	for yes in [true, false]:
+		var b := Button.new()
+		b.text = "YES  (Y)" if yes else "NO  (N)"
+		b.custom_minimum_size = Vector2(150, 44)
+		b.add_theme_font_size_override("font_size", 20)
+		b.pressed.connect(func(): _answer_recall(yes))
+		h.add_child(b)
+	v.add_child(h)
+	v.add_child(_cell("Teleport to her now?", Color(0.75, 0.75, 0.8), 14))
+	ask_panel.reset_size()
+	ask_panel.position = (Vector2(COLS * TILE, ROWS * TILE) - ask_panel.size) / 2.0 + Vector2(0, -120)
+
+
+func _answer_recall(yes: bool) -> void:
+	if ask_panel:
+		ask_panel.visible = false
+	var me = _local_unit()
+	if me == null or ask_from < 0:
+		return
+	if together and not is_host:
+		net_recall_answer.rpc_id(1, ask_from, yes)
+	else:
+		recall_answer(units.find(me), ask_from, yes)
+	ask_from = -1
+
+
+@rpc("any_peer", "reliable")
+func net_recall_answer(mi: int, yes: bool) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for i in units.size():
+		if units[i].peer_id == id:
+			recall_answer(i, mi, yes)
+
+
+## Host: teammate ti answered Mia (mi).
+func recall_answer(ti: int, mi: int, yes: bool) -> void:
+	if mi < 0 or mi >= units.size() or ti < 0 or ti >= units.size():
+		return
+	if yes:
+		_do_recall(units[mi], units[ti])
+	else:
+		_tell(units[mi], "%s said NO" % units[ti].board_name)
+
+
+func _do_recall(mia, t) -> void:
+	if not mia.alive or not t.alive or mia.ult_kills < ULT_KILLS:
+		return
+	mia.ult_kills = 0
+	var spot: Vector2 = mia.global_position
+	for i in 12:
+		var p: Vector2 = mia.global_position + Vector2.from_angle(i * TAU / 12) * 34
+		if is_free(p):
+			spot = p
+			break
+	t.global_position = spot
+	t.knock = Vector2.ZERO
+	t.velocity = Vector2.ZERO
+	t.path = PackedVector2Array()
+	_tell(mia, "%s is back with you!" % t.board_name)
+	_tell(t, "%s brought you back!" % mia.board_name)
+
+
+## Message for one player (on the host's screen or a friend's).
+func _tell(u, text: String) -> void:
+	if not u.is_player:
+		return
+	if u.is_local():
+		show_msg(text, 2.5)
+	elif together and is_host:
+		net_msg.rpc_id(u.peer_id, text, 2.5)
+
+
+func _update_recall_ui(delta: float) -> void:
+	if ask_panel != null and ask_panel.visible:
+		ask_t -= delta
+		if ask_t <= 0:
+			_answer_recall(false)
+	var me = _local_unit()
+	if recall_panel != null and recall_panel.visible and (me == null or not me.alive or game_over):
+		recall_panel.visible = false

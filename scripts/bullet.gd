@@ -22,12 +22,18 @@ var h := 0.75
 var vh := 0.0         # metres per second up
 const GRAVITY := 14.0
 const GREN_FUSE := 5.0   # explodes by itself after 5 s (Q blows it up sooner)
+var lob := ""            # MIA: "potion" (F) or "pollen" (Q): thrown, makes an area where it lands
+const LOB_SPEED := 380.0
 
 
 func _ready() -> void:
 	collision_layer = 0
-	collision_mask = 1 if grenade else (1 | 2)   # units (and walls; a grenade bounces off walls itself)
-	if grenade:
+	collision_mask = 0 if lob != "" else (1 if grenade else (1 | 2))   # units (and walls; a grenade bounces off walls itself)
+	if lob != "":
+		life = 3.0
+		gspeed = LOB_SPEED * cos(pitch)
+		vh = LOB_SPEED / 32.0 * sin(pitch) + 3.0
+	elif grenade:
 		life = GREN_FUSE
 		gspeed = GREN_SPEED * cos(pitch)
 		vh = GREN_SPEED / 32.0 * sin(pitch)
@@ -44,7 +50,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if grenade:
+	if grenade or lob != "":
 		var g = shooter.game if is_instance_valid(shooter) else null
 		var step := dir * gspeed * delta
 		if g:
@@ -55,6 +61,11 @@ func _physics_process(delta: float) -> void:
 		position += dir * gspeed * delta
 		vh -= GRAVITY * delta
 		h += vh * delta
+		if lob != "" and (h <= 0.0 or life - delta <= 0.0):   # landed: make the area here
+			if g:
+				g.add_zone(lob, position, team)
+			queue_free()
+			return
 		if h <= 0.0:   # bounce on the ground, then roll and stop
 			h = 0.0
 			vh = -vh * 0.4 if absf(vh) > 1.5 else 0.0
@@ -122,6 +133,9 @@ func _on_body_entered(body: Node) -> void:
 
 
 func _draw() -> void:
+	if lob != "":
+		draw_lob(self, Vector2.ZERO, lob)
+		return
 	if grenade:
 		draw_grenade(self, Vector2.ZERO, life)
 		return
@@ -145,3 +159,14 @@ static func draw_grenade(ci: CanvasItem, c: Vector2, t: float) -> void:
 	ci.draw_circle(c + Vector2(-1.5, -1.5), 2.5, Color(0.45, 0.55, 0.35))
 	if fmod(t * 8.0, 1.0) < 0.5:
 		ci.draw_circle(c + Vector2(0, -6), 2, Color(1, 0.2, 0.1))
+
+
+## Mia's thrown potion (green flask) or pollen ball (pink flower).
+static func draw_lob(ci: CanvasItem, c: Vector2, kind: String) -> void:
+	if kind == "potion":
+		ci.draw_circle(c, 6, Color(0.35, 1.0, 0.5))
+		ci.draw_rect(Rect2(c + Vector2(-2, -10), Vector2(4, 5)), Color(0.85, 0.85, 0.85))
+	else:
+		for i in 5:
+			ci.draw_circle(c + Vector2.from_angle(i * TAU / 5) * 5, 4, Color(1, 0.6, 0.8))
+		ci.draw_circle(c, 3, Color(1, 0.9, 0.4))

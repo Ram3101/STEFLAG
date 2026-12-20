@@ -28,10 +28,21 @@ func _ready() -> void:
 	coins_lbl.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 	add_child(coins_lbl)
 
+	# cards in a row you can scroll sideways (mouse wheel or drag the bar) when there are more characters
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(90, 150)
+	scroll.size = Vector2(1110, 430)
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	scroll.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				scroll.scroll_horizontal += 120
+			elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
+				scroll.scroll_horizontal -= 120)
 	row = HBoxContainer.new()
-	row.position = Vector2(90, 150)
 	row.add_theme_constant_override("separation", 16)
-	add_child(row)
+	scroll.add_child(row)
 
 	msg = _label("", 20)
 	msg.position = Vector2(92, 580)

@@ -1,5 +1,5 @@
 extends Control
-## Ranked party screen: up to 3 friends in a party, you in the middle.
+## Ranked party screen: up to 5 friends in a party, you in the middle.
 ## Friends join your party with your PARTY CODE.
 ## The leader presses START: the game finds another party at most 1 rank
 ## above or below yours (same Wi-Fi or Radmin VPN), and your party plays theirs.
@@ -10,7 +10,7 @@ const Ranks = preload("res://scripts/ranks.gd")
 const Profile = preload("res://scripts/profile.gd")
 const PORT := 7777
 const FIND_PORT := 7778
-const PARTY_SIZE := 3
+const PARTY_SIZE := 5
 const FriendsBox = preload("res://scripts/friends_box.gd")
 const MID := 505.0            # middle of the space left of the friends box
 
@@ -67,7 +67,7 @@ func _ready() -> void:
 	cards.position = Vector2(0, 104)
 	cards.size = Vector2(MID * 2, 440)
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards.add_theme_constant_override("separation", 22)
+	cards.add_theme_constant_override("separation", 12)
 	add_child(cards)
 
 	status = _label("", 18, Color(0.85, 0.85, 0.85))
@@ -451,7 +451,7 @@ func _search_addresses() -> Array:
 	return out
 
 
-# ---------- the 3 cards ----------
+# ---------- the 5 cards ----------
 
 func _rebuild() -> void:
 	for c in cards.get_children():
@@ -463,16 +463,18 @@ func _rebuild() -> void:
 	for id in players:
 		if id != me and players[id].team == my_team:
 			friends.append(id)
-	cards.add_child(_card(friends[0] if friends.size() > 0 else 0, false))
-	cards.add_child(_card(me if players.has(me) else 0, true))
-	cards.add_child(_card(friends[1] if friends.size() > 1 else 0, false))
+	for k in [2, 0, -1, 1, 3]:   # me in the middle, friends left and right
+		if k == -1:
+			cards.add_child(_card(me if players.has(me) else 0, true))
+		else:
+			cards.add_child(_card(friends[k] if friends.size() > k else 0, false))
 	start_btn.visible = multiplayer.is_server() and my_team == 0
 	if not start_btn.visible and code_label.text != "":
 		code_label.text = ""
 
 
 func _card(id: int, middle: bool) -> Control:
-	var size := Vector2(250, 430) if middle else Vector2(210, 380)
+	var size := Vector2(250, 430) if middle else Vector2(175, 360)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = size
 	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -510,7 +512,7 @@ func _card(id: int, middle: bool) -> Control:
 	avatar.text = p.name.left(1).to_upper()
 	avatar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	avatar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	avatar.custom_minimum_size = Vector2(130, 130) if middle else Vector2(100, 100)
+	avatar.custom_minimum_size = Vector2(130, 130) if middle else Vector2(84, 84)
 	avatar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	avatar.add_theme_font_size_override("font_size", 64 if middle else 48)
 	var av := StyleBoxFlat.new()
@@ -525,7 +527,7 @@ func _card(id: int, middle: bool) -> Control:
 	ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(ready)
 
-	var name := _label(p.name, 26 if middle else 22, Color.WHITE)
+	var name := _label(p.name, 26 if middle else 19, Color.WHITE)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ns := StyleBoxFlat.new()
 	ns.bg_color = Color(1, 0.95, 0.5, 0.9) if middle else Color(1, 1, 1, 0.15)
@@ -535,7 +537,7 @@ func _card(id: int, middle: bool) -> Control:
 		name.add_theme_constant_override("outline_size", 0)
 	v.add_child(name)
 
-	var rank := _label(Ranks.NAMES[p.rank], 24 if middle else 20, rc)
+	var rank := _label(Ranks.NAMES[p.rank], 24 if middle else 18, rc)
 	rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(rank)
 

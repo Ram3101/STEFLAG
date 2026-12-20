@@ -26,7 +26,7 @@ var deaths := 0
 var assists := 0
 var caps := 0          # flags brought home
 var damaged_by := {}   # who hurt us recently: {unit: time}         # "Hold E ..." text for this player
-var role := "attack"   # bots: "attack" or "defend"
+var role := "attack"   # "attack", "help" or "defend" (bots play it; players see it as a label)
 
 var hp := MAX_HP
 var alive := true
@@ -363,12 +363,14 @@ func _choose_goal() -> Vector2:
 	# Someone stole our flag: chase them.
 	if my_flag.carrier:
 		var c: Vector2 = my_flag.carrier.global_position
-		if role == "defend" or global_position.distance_to(c) < 400:
+		if role == "defend" or global_position.distance_to(c) < (700.0 if role == "help" else 400.0):
 			return c
 	# Our flag is on the ground: go save it.
 	if my_flag.state == "dropped":
-		if role == "defend" or global_position.distance_to(my_flag.global_position) < 350:
+		if role == "defend" or global_position.distance_to(my_flag.global_position) < (600.0 if role == "help" else 350.0):
 			return my_flag.global_position
+	if role == "help":
+		return _helper_goal(home, enemy_flag)
 	if role == "defend":
 		if patrol == Vector2.ZERO or global_position.distance_to(patrol) < 20:
 			patrol = _random_spot_near(home + Vector2(70 if team == 0 else -70, 0), 110)
@@ -376,6 +378,36 @@ func _choose_goal() -> Vector2:
 	# A teammate has the enemy flag: stay close to protect them.
 	if enemy_flag.carrier:
 		return _random_spot_near(enemy_flag.carrier.global_position, 50)
+	return enemy_flag.global_position
+
+
+## HELPER: protect a teammate with the enemy flag, help defense when enemies come
+## close to home, otherwise follow an attacker to help steal the flag.
+func _helper_goal(home: Vector2, enemy_flag) -> Vector2:
+	if enemy_flag.carrier:
+		return _random_spot_near(enemy_flag.carrier.global_position, 60)
+	var raider = null
+	var best := 330.0
+	for u in game.units:
+		if u.team != team and u.alive and not u.gone and u.ghost_t <= 0:
+			var d: float = u.global_position.distance_to(home)
+			if d < best:
+				best = d
+				raider = u
+	if raider:
+		return raider.global_position
+	var mate = null
+	best = INF
+	for u in game.units:
+		if u.team == team and u != self and u.alive and not u.gone and u.role == "attack":
+			var d: float = u.global_position.distance_to(global_position)
+			if d < best:
+				best = d
+				mate = u
+	if mate:
+		if patrol == Vector2.ZERO or patrol.distance_to(mate.global_position) > 120 or global_position.distance_to(patrol) < 20:
+			patrol = _random_spot_near(mate.global_position - (enemy_flag.home - home).normalized() * 50, 60)
+		return patrol
 	return enemy_flag.global_position
 
 

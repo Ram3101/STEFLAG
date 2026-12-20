@@ -69,7 +69,7 @@ func _ready() -> void:
 	box.add_child(profile)
 
 	var info := Label.new()
-	info.text = "Single: you + 2 bots vs 3 bots\nTogether: play with your friends\nRanking: ranked matches, Bronze I to GOD\nProfile Custom: choose your profile picture"
+	info.text = "Single: you + 4 bots vs 5 bots\nTogether: play with your friends\nRanking: ranked matches, Bronze I to GOD\nProfile Custom: choose your profile picture"
 	info.add_theme_font_size_override("font_size", 18)
 	info.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 	box.add_child(info)
@@ -78,7 +78,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		together.disabled = true
 		ranking.disabled = true
-		info.text = "Single: you + 2 bots vs 3 bots\nTogether and Ranking: download the PC version"
+		info.text = "Single: you + 4 bots vs 5 bots\nTogether and Ranking: download the PC version"
 
 	# A note from the last game, like "The host left the game."
 	var why: String = Engine.get_meta("menu_msg", "")
@@ -132,6 +132,35 @@ func _ready() -> void:
 	shop.add_theme_stylebox_override("focus", sh)
 	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://shop.tscn"))
 	add_child(shop)
+
+	# ROLE next to CHARACTER: click to switch ATTACK -> HELPER -> DEFENDER.
+	var Ab = preload("res://scripts/abilities.gd")
+	var role_btn := Button.new()
+	role_btn.position = Vector2(620, 40)
+	role_btn.custom_minimum_size = Vector2(280, 56)
+	role_btn.add_theme_font_size_override("font_size", 24)
+	var role_tip := Label.new()
+	role_tip.position = Vector2(620, 100)
+	role_tip.add_theme_font_size_override("font_size", 15)
+	var show_role := func():
+		var ri: Dictionary = Ab.role_of(Ab.my_role())
+		role_btn.text = "ROLE:  %s" % ri.name
+		role_tip.text = ri.desc + "  (click to change)"
+		role_tip.add_theme_color_override("font_color", ri.color)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(ri.color, 0.5 if st != "normal" else 0.28)
+			sb.border_color = ri.color
+			sb.set_border_width_all(3)
+			sb.set_corner_radius_all(10)
+			role_btn.add_theme_stylebox_override(st, sb)
+	show_role.call()
+	role_btn.pressed.connect(func():
+		var keys: Array = Ab.ROLES.keys()
+		Ab.set_role(keys[(keys.find(Ab.my_role()) + 1) % keys.size()])
+		show_role.call())
+	add_child(role_btn)
+	add_child(role_tip)
 
 	single.grab_focus()
 

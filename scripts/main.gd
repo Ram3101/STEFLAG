@@ -128,14 +128,15 @@ func _ready() -> void:
 		add_child(f)
 		flags.append(f)
 
-	# Single: you + 2 bots (blue) vs 3 bots (red). Together: only friends, teams from the board.
+	# Single: you + 4 bots (blue) vs 5 bots (red). Together: only friends, teams from the board.
 	var autoplay := "--autoplay" in OS.get_cmdline_user_args()
 	if together:
 		var players: Dictionary = Engine.get_meta("net_players", {})
 		var ids := players.keys()
 		ids.sort()   # same order on every computer
 		for id in ids:
-			var u = _spawn(players[id].team, true, "attack")
+			var rl: String = players[id].get("role", "attack")
+			var u = _spawn(players[id].team, true, rl if Abilities.ROLES.has(rl) else "attack")
 			u.peer_id = id
 			u.pname = players[id].name
 			u.board_name = u.pname
@@ -149,18 +150,22 @@ func _ready() -> void:
 			bullet_layer.draw.connect(_draw_net_bullets)
 			add_child(bullet_layer)
 	else:
-		_spawn(0, not autoplay, "attack")
-		_spawn(0, false, "attack")
-		_spawn(0, false, "defend")
-		_spawn(1, false, "attack")
-		_spawn(1, false, "attack")
-		_spawn(1, false, "defend")
+		# 5 vs 5. You play your role; bots fill the other roles of the team.
+		var mine: String = Abilities.my_role()
+		var rest: Array = Abilities.TEAM_ROLES.duplicate()
+		rest.erase(mine)
+		_spawn(0, not autoplay, mine)
+		for r in rest:
+			_spawn(0, false, r)
+		for r in Abilities.TEAM_ROLES:
+			_spawn(1, false, r)
 
 	_update_score()
 	if together:
 		show_msg("Map: %s\nSteal the other team's flag!" % map_name, 4.0)
 	else:
-		show_msg("Map: %s\nSteal the RED flag and bring it to your base!" % map_name, 4.0)
+		var ri: Dictionary = Abilities.role_of(Abilities.my_role())
+		show_msg("Map: %s\nYour role: %s. %s" % [map_name, ri.name, ri.desc], 4.0)
 
 
 # ---------- map ----------
@@ -879,6 +884,9 @@ func _draw_portrait(u, top: Vector2, f: Font) -> void:
 	top_bar.draw_string(f, Vector2(card.position.x, top.y + 52), name, HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 12, nc)
 	if dead and not game_over:
 		top_bar.draw_string(f, Vector2(card.position.x, top.y + 66), "%ds" % int(ceil(maxf(u.respawn_t, 0.0))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 13, Color(1, 0.45, 0.4))
+	else:
+		var ri: Dictionary = Abilities.role_of(u.role)
+		top_bar.draw_string(f, Vector2(card.position.x, top.y + 65), ri.short, HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 11, ri.color.darkened(0.5) if dead else ri.color)
 
 
 func _return_flag(f) -> void:
@@ -1635,17 +1643,17 @@ func _fill_board() -> void:
 		lead = winner
 
 	var grid := GridContainer.new()
-	grid.columns = 7
+	grid.columns = 8
 	grid.add_theme_constant_override("h_separation", 28)
 	grid.add_theme_constant_override("v_separation", 4)
 	v.add_child(grid)
-	for h in ["", "NAME", "K", "D", "A", "FLAGS", "POINTS"]:
+	for h in ["", "NAME", "ROLE", "K", "D", "A", "FLAGS", "POINTS"]:
 		grid.add_child(_cell(h, Color(0.7, 0.7, 0.75), 16))
 	for t in [lead, 1 - lead]:
 		var list := units.filter(func(u): return u.team == t and not u.gone)
 		list.sort_custom(func(a, b): return board_points(a) > board_points(b))
 		grid.add_child(_cell(TEAM_NAMES[t], TEAM_COLORS[t], 20))
-		for i in 6:
+		for i in 7:
 			grid.add_child(_cell("", Color.WHITE, 8))
 		for u in list:
 			var badge := ""
@@ -1660,6 +1668,8 @@ func _fill_board() -> void:
 			var nc: Color = Color(1, 0.95, 0.5) if me else Color.WHITE
 			grid.add_child(_cell(badge, badge_color, 18))
 			grid.add_child(_cell(u.board_name, nc, 20))
+			var ri: Dictionary = Abilities.role_of(u.role)
+			grid.add_child(_cell(ri.name, ri.color, 16))
 			grid.add_child(_cell(str(u.kills), nc, 20))
 			grid.add_child(_cell(str(u.deaths), nc, 20))
 			grid.add_child(_cell(str(u.assists), nc, 20))

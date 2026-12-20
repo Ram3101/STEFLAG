@@ -16,6 +16,14 @@ const LIST := {
 			"desc": "Enemies can't see you for 4 seconds."},
 }
 const START_COINS := 300
+## Roles (person's design): ATTACK steals the flag, HELPER helps attack or defense, DEFENDER guards the flag.
+const ROLES := {
+	"attack": {"name": "ATTACK",   "short": "ATK", "color": Color(1.0, 0.45, 0.35), "desc": "Steal the enemy flag."},
+	"help":   {"name": "HELPER",   "short": "HLP", "color": Color(1.0, 0.85, 0.3),  "desc": "Help attack take the flag, or help defense."},
+	"defend": {"name": "DEFENDER", "short": "DEF", "color": Color(0.45, 0.8, 1.0),  "desc": "Guard your own flag."},
+}
+## A team of 5: 2 attack, 1 helper, 2 defenders.
+const TEAM_ROLES := ["attack", "attack", "help", "defend", "defend"]
 const SAVE_PATH := "user://accounts.cfg"
 
 
@@ -90,3 +98,22 @@ static func equip(id: String) -> void:
 ## Coins for one match: win 100, draw 60, loss 40, +5 a kill, +20 a flag.
 static func match_coins(result: String, kills: int, flags: int) -> int:
 	return {"win": 100, "draw": 60}.get(result, 40) + kills * 5 + flags * 20
+
+
+static func my_role() -> String:
+	var r: String = _cfg().get_value(_key(), "role", "attack")
+	return r if ROLES.has(r) else "attack"
+
+
+static func set_role(r: String) -> void:
+	if not ROLES.has(r):
+		return
+	var cfg := _cfg()
+	if _key() == "" or not cfg.has_section(_key()):
+		return
+	cfg.set_value(_key(), "role", r)
+	cfg.save(SAVE_PATH)
+
+
+static func role_of(r: String) -> Dictionary:
+	return ROLES.get(r, ROLES["attack"])

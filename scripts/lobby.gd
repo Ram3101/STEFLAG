@@ -159,7 +159,7 @@ func _host() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	room_rank = Ranks.my_rank()
-	players = {1: {"name": _my_name(), "team": BLUE, "rank": room_rank, "avatar": Profile.my_avatar_bytes(), "ability": preload("res://scripts/abilities.gd").my_ability()}}
+	players = {1: {"name": _my_name(), "team": BLUE, "rank": room_rank, "avatar": Profile.my_avatar_bytes(), "ability": preload("res://scripts/abilities.gd").my_ability(), "role": preload("res://scripts/abilities.gd").my_role()}}
 	room_id = randi_range(100000, 999999)
 	finder = PacketPeerUDP.new()
 	finder.bind(FIND_PORT)
@@ -281,6 +281,7 @@ func _on_connected() -> void:
 	if not png.is_empty():
 		set_avatar.rpc_id(1, png)
 	set_ability.rpc_id(1, preload("res://scripts/abilities.gd").my_ability())
+	set_role.rpc_id(1, preload("res://scripts/abilities.gd").my_role())
 
 
 func _on_failed() -> void:
@@ -369,6 +370,17 @@ func set_ability(id: String) -> void:
 	var pid := multiplayer.get_remote_sender_id()
 	if players.has(pid):
 		players[pid]["ability"] = id
+		_sync_all()
+
+
+## Someone tells the host which role they play (ATTACK / HELPER / DEFENDER).
+@rpc("any_peer", "reliable")
+func set_role(r: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var pid := multiplayer.get_remote_sender_id()
+	if players.has(pid):
+		players[pid]["role"] = r
 		_sync_all()
 
 

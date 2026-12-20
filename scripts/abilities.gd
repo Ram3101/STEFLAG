@@ -3,20 +3,21 @@ extends RefCounted
 ## Pick one on the CHARACTERS screen. All are free. Saved with your account.
 
 const LIST := {
-	"dash":   {"char": "KAI",   "name": "DASH + WIND", "price": 0,   "cd": 10.0, "time": 0.18, "color": Color(0.35, 0.9, 1.0),
+	"dash":   {"char": "KAI",   "role": "attack", "name": "DASH + WIND", "price": 0,   "cd": 10.0, "time": 0.18, "color": Color(0.35, 0.9, 1.0),
 			"keys": true, "cd2": 20.0,
 			"desc": "F: dash (10 s).  Q: wind pushes enemies back, -10 HP (20 s).  X: air lock (8 kills)."},
-	"shield": {"char": "BRUNO", "name": "SHIELD",     "price": 300, "cd": 15.0, "time": 3.0,  "color": Color(0.4, 0.7, 1.0),
+	"shield": {"char": "BRUNO", "role": "help", "name": "SHIELD",     "price": 300, "cd": 15.0, "time": 3.0,  "color": Color(0.4, 0.7, 1.0),
 			"desc": "No damage for 3 seconds."},
-	"heal":   {"char": "MIA",   "name": "HEAL",       "price": 350, "cd": 18.0, "time": 0.0,  "color": Color(0.35, 1.0, 0.45),
+	"heal":   {"char": "MIA",   "role": "defend", "name": "HEAL",       "price": 350, "cd": 18.0, "time": 0.0,  "color": Color(0.35, 1.0, 0.45),
 			"desc": "Get 40 HP back at once."},
-	"rapid":  {"char": "REX",   "name": "RAPID FIRE", "price": 450, "cd": 20.0, "time": 4.0,  "color": Color(1.0, 0.6, 0.2),
+	"rapid":  {"char": "REX",   "role": "help", "name": "RAPID FIRE", "price": 450, "cd": 20.0, "time": 4.0,  "color": Color(1.0, 0.6, 0.2),
 			"desc": "Shoot 2.5 times faster for 4 seconds."},
-	"ghost":  {"char": "SHADE", "name": "GHOST",      "price": 600, "cd": 22.0, "time": 4.0,  "color": Color(0.8, 0.6, 1.0),
+	"ghost":  {"char": "SHADE", "role": "attack", "name": "GHOST",      "price": 600, "cd": 22.0, "time": 4.0,  "color": Color(0.8, 0.6, 1.0),
 			"desc": "Enemies can't see you for 4 seconds."},
 }
 const START_COINS := 300
-## Roles (person's design): ATTACK steals the flag, HELPER helps attack or defense, DEFENDER guards the flag.
+## Roles (person's design, like agent classes): each character has one role.
+## ATTACK (Kai, Shade) steals the flag, HELPER (Rex, Bruno) helps attack or defense, DEFENDER (Mia) guards the flag.
 const ROLES := {
 	"attack": {"name": "ATTACK",   "short": "ATK", "color": Color(1.0, 0.45, 0.35), "desc": "Steal the enemy flag."},
 	"help":   {"name": "HELPER",   "short": "HLP", "color": Color(1.0, 0.85, 0.3),  "desc": "Help attack take the flag, or help defense."},
@@ -101,8 +102,18 @@ static func match_coins(result: String, kills: int, flags: int) -> int:
 
 
 static func my_role() -> String:
-	var r: String = _cfg().get_value(_key(), "role", "attack")
-	return r if ROLES.has(r) else "attack"
+	return role_of_char(my_ability())
+
+
+## The role of a character (ability id).
+static func role_of_char(id: String) -> String:
+	return LIST.get(id, LIST["dash"]).role
+
+
+## A bot's character for a role: the n-th character with that role.
+static func char_for_role(r: String, n: int) -> String:
+	var ids: Array = LIST.keys().filter(func(k): return LIST[k].role == r)
+	return ids[posmod(n, ids.size())] if not ids.is_empty() else "dash"
 
 
 static func set_role(r: String) -> void:

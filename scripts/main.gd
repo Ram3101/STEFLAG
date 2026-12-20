@@ -135,8 +135,7 @@ func _ready() -> void:
 		var ids := players.keys()
 		ids.sort()   # same order on every computer
 		for id in ids:
-			var rl: String = players[id].get("role", "attack")
-			var u = _spawn(players[id].team, true, rl if Abilities.ROLES.has(rl) else "attack")
+			var u = _spawn(players[id].team, true, Abilities.role_of_char(players[id].get("ability", "dash")))
 			u.peer_id = id
 			u.pname = players[id].name
 			u.board_name = u.pname
@@ -155,10 +154,13 @@ func _ready() -> void:
 		var rest: Array = Abilities.TEAM_ROLES.duplicate()
 		rest.erase(mine)
 		_spawn(0, not autoplay, mine)
-		for r in rest:
-			_spawn(0, false, r)
-		for r in Abilities.TEAM_ROLES:
-			_spawn(1, false, r)
+		# Bots play a character of their role (2 attackers = Kai + Shade, helpers = Rex or Bruno, defenders = Mia).
+		for t in 2:
+			var seen := {}
+			var start := randi() % 2
+			for r in (rest if t == 0 else Abilities.TEAM_ROLES):
+				_spawn(t, false, r).ability = Abilities.char_for_role(r, start + seen.get(r, 0))
+				seen[r] = seen.get(r, 0) + 1
 
 	_update_score()
 	if together:

@@ -87,6 +87,11 @@ func _card(id: String, picked: bool) -> PanelContainer:
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.add_theme_color_override("font_color", col)
 	v.add_child(n)
+	var ri: Dictionary = Abilities.role_of(a.role)
+	var rl := _label(ri.name, 18)
+	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rl.add_theme_color_override("font_color", ri.color)
+	v.add_child(rl)
 	var ab := _label("Ability: " + a.name, 17)
 	ab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(ab)

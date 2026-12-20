@@ -133,34 +133,15 @@ func _ready() -> void:
 	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://shop.tscn"))
 	add_child(shop)
 
-	# ROLE next to CHARACTER: click to switch ATTACK -> HELPER -> DEFENDER.
+	# The character's role (like agent classes): shown next to CHARACTER.
 	var Ab = preload("res://scripts/abilities.gd")
-	var role_btn := Button.new()
-	role_btn.position = Vector2(620, 40)
-	role_btn.custom_minimum_size = Vector2(280, 56)
-	role_btn.add_theme_font_size_override("font_size", 24)
-	var role_tip := Label.new()
-	role_tip.position = Vector2(620, 100)
-	role_tip.add_theme_font_size_override("font_size", 15)
-	var show_role := func():
-		var ri: Dictionary = Ab.role_of(Ab.my_role())
-		role_btn.text = "ROLE:  %s" % ri.name
-		role_tip.text = ri.desc + "  (click to change)"
-		role_tip.add_theme_color_override("font_color", ri.color)
-		for st in ["normal", "hover", "pressed", "focus"]:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(ri.color, 0.5 if st != "normal" else 0.28)
-			sb.border_color = ri.color
-			sb.set_border_width_all(3)
-			sb.set_corner_radius_all(10)
-			role_btn.add_theme_stylebox_override(st, sb)
-	show_role.call()
-	role_btn.pressed.connect(func():
-		var keys: Array = Ab.ROLES.keys()
-		Ab.set_role(keys[(keys.find(Ab.my_role()) + 1) % keys.size()])
-		show_role.call())
-	add_child(role_btn)
-	add_child(role_tip)
+	var ri: Dictionary = Ab.role_of(Ab.my_role())
+	var role_lbl := Label.new()
+	role_lbl.position = Vector2(620, 46)
+	role_lbl.text = "ROLE:  %s\n%s" % [ri.name, ri.desc]
+	role_lbl.add_theme_font_size_override("font_size", 18)
+	role_lbl.add_theme_color_override("font_color", ri.color)
+	add_child(role_lbl)
 
 	single.grab_focus()
 

@@ -51,6 +51,9 @@ var skill_cd := 0.0     # seconds until the ability can be used again
 var dash_t := 0.0
 var dash_dir := Vector2.RIGHT
 var skill2_cd := 0.0    # KAI's second skill (Q: wind)
+var ult_kills := 0      # KAI's X: kills since the last air blast (ready at 8)
+var lock_t := 0.0       # hit by an air blast: can't shoot
+const ULT_KILLS := 8
 var wind_t := 0.0       # wind gust effect is showing
 var knock := Vector2.ZERO   # pushed back by wind
 var keys_was := {}      # E / Q last frame (to catch a new press)
@@ -110,6 +113,7 @@ func _physics_process(delta: float) -> void:
 	fire_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	skill2_cd = maxf(skill2_cd - delta, 0.0)
+	lock_t = maxf(lock_t - delta, 0.0)
 	wind_t = maxf(wind_t - delta, 0.0)
 	dash_t = maxf(dash_t - delta, 0.0)
 	shield_t = maxf(shield_t - delta, 0.0)
@@ -158,6 +162,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"score": k.call(KEY_Q),
 		"run": k.call(KEY_SHIFT),
 		"skill": k.call(KEY_F),
+		"ult": k.call(KEY_X),
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -170,6 +175,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		inp.score = inp.score or t.score
 		inp.run = inp.run or t.run
 		inp.skill = inp.skill or t.get("skill", false)
+		inp.ult = inp.ult or t.get("ult", false)
 	return inp
 
 
@@ -223,6 +229,10 @@ func _player_control() -> void:
 			_use_ability()
 		if q_new and skill2_cd <= 0 and not game.can_score(self):
 			_use_wind()
+		var x_now: bool = inp.get("ult", false)
+		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS:
+			_use_air_blast()
+		keys_was["x"] = x_now
 	elif inp.get("skill", false) and ability != "" and skill_cd <= 0:
 		_use_ability()
 	if dash_t > 0:
@@ -266,6 +276,19 @@ func _use_wind() -> void:
 		if to.length() < WIND_RANGE and to.normalized().dot(aim_dir) > 0.5:
 			u.knock = to.normalized() * 1100.0
 			u.take_hit(WIND_DAMAGE, self)
+	game.on_ability_used(self)
+
+
+## KAI's X: throw an air blast. An enemy it hits can't shoot for 5 seconds.
+func _use_air_blast() -> void:
+	ult_kills = 0
+	var b = BulletScript.new()
+	b.team = team
+	b.shooter = self
+	b.dir = aim_dir
+	b.air = true
+	b.position = global_position + aim_dir * (RADIUS + 14)
+	game.add_child(b)
 	game.on_ability_used(self)
 
 
@@ -344,6 +367,8 @@ func _random_spot_near(center: Vector2, r: float) -> Vector2:
 # ---------- shared ----------
 
 func _shoot(dir: Vector2) -> void:
+	if lock_t > 0:
+		return   # gun locked by an air blast
 	var b = BulletScript.new()
 	b.team = team
 	b.shooter = self
@@ -368,6 +393,7 @@ func _die(killer = null) -> void:
 	deaths += 1
 	if killer and is_instance_valid(killer):
 		killer.kills += 1
+		killer.ult_kills = mini(killer.ult_kills + 1, ULT_KILLS)
 	var now := Time.get_ticks_msec()
 	for u in damaged_by:
 		if is_instance_valid(u) and u != killer and now - damaged_by[u] < 8000:
@@ -396,6 +422,7 @@ func _respawn() -> void:
 	ghost_t = 0.0
 	rapid_t = 0.0
 	wind_t = 0.0
+	lock_t = 0.0
 	knock = Vector2.ZERO
 	visible = true
 	global_position = game.spawn_point(team)
@@ -436,6 +463,11 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, RADIUS * 0.42, ch.color)   # character mark
 	draw_arc(Vector2.ZERO, RADIUS * 0.42, 0, TAU, 20, Color(0, 0, 0, 0.5), 1.5)
 	draw_line(Vector2.ZERO, aim_dir * (RADIUS + 8), Color(0.12, 0.12, 0.12), 5)
+	if lock_t > 0:
+		# gun locked: icy ring around the gun hand
+		var hand := aim_dir * (RADIUS + 4)
+		draw_circle(hand, 6, Color(0.7, 0.95, 1.0, 0.8))
+		draw_arc(hand, 7, 0, TAU, 12, Color.WHITE, 1.5)
 	if is_player:
 		draw_arc(Vector2.ZERO, RADIUS + 3, 0, TAU, 32, Color.WHITE, 2)
 	if pname != "":

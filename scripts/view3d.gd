@@ -196,6 +196,7 @@ func _unit_node(u) -> Dictionary:
 
 
 var wind_nodes := {}
+var air_mat: StandardMaterial3D = null
 
 
 func refresh() -> void:
@@ -230,7 +231,7 @@ func refresh() -> void:
 		d.root.position = _to3(u.global_position)
 		d.root.rotation.y = -u.aim_dir.angle()
 		d.label.position = _to3(u.global_position, 1.25 if d.kai and d.kai.visible else 1.55)
-		d.label.text = "%s  %d" % [u.board_name, u.hp]
+		d.label.text = "%s  %d" % [u.board_name, u.hp] + ("  GUN LOCKED" if u.lock_t > 0 else "")
 	# KAI's wind gust: a see-through wave flying forward
 	for u in game.units:
 		if u.wind_t <= 0 and not wind_nodes.has(u):
@@ -271,13 +272,16 @@ func refresh() -> void:
 		potion_nodes[i].visible = p.wait <= 0
 		potion_nodes[i].position = _to3(p.pos, 0.45 + sin(t * 3.0) * 0.08)
 	# bullets
+	if air_mat == null:
+		air_mat = _mat(Color(0.75, 0.97, 1.0, 0.45))
+		air_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var list := []
 	if game.together and not game.is_host:
 		for b in game.net_bullets:
-			list.append(b[0])
+			list.append([b[0], b.size() > 2 and b[2]])
 	else:
 		for b in game.get_tree().get_nodes_in_group("bullets"):
-			list.append(b.global_position)
+			list.append([b.global_position, b.air])
 	while bullet_pool.size() < list.size():
 		var m := MeshInstance3D.new()
 		var sm := SphereMesh.new()
@@ -290,7 +294,10 @@ func refresh() -> void:
 	for i in bullet_pool.size():
 		bullet_pool[i].visible = i < list.size()
 		if i < list.size():
-			bullet_pool[i].position = _to3(list[i], 0.75)
+			bullet_pool[i].position = _to3(list[i][0], 0.75)
+			var big: bool = list[i][1]   # KAI's air blast: big see-through ball
+			bullet_pool[i].scale = Vector3.ONE * (5.0 if big else 1.0)
+			bullet_pool[i].material_override = air_mat if big else bullet_mat
 
 
 ## Healing potions (made when the match has placed them).

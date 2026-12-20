@@ -10,6 +10,8 @@ const Sfx = preload("res://scripts/sfx.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Music = preload("res://scripts/music.gd")
 const Abilities = preload("res://scripts/abilities.gd")
+const Bullet = preload("res://scripts/bullet.gd")
+const ULT_KILLS := 8   # KAI's X is ready after this many kills (same as unit.gd)
 const View3D = preload("res://scripts/view3d.gd")
 const ShopScreen = preload("res://scripts/shop_screen.gd")
 const MATCH_TIME := 600.0   # 10 minutes: if no team has 10 points by then, it is a DRAW
@@ -633,12 +635,29 @@ func _draw_skill_box() -> void:
 	var u = _local_unit()
 	if u == null or u.ability == "" or not u.alive or game_over:
 		return
+	if u.lock_t > 0:   # hit by an air blast
+		var lt := "GUN LOCKED  %ds" % ceili(u.lock_t)
+		var lf := ThemeDB.fallback_font
+		skill_box.draw_string_outline(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+		skill_box.draw_string(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.6, 0.95, 1.0))
 	var a: Dictionary = Abilities.LIST[u.ability]
 	if a.get("keys", false):
 		# KAI: two boxes, E DASH and Q WIND
-		var hw := skill_box.size.x / 2.0 - 3
-		_draw_skill_slot(Rect2(0, 0, hw, skill_box.size.y), "E", "DASH", u.skill_cd, a.cd, a.color, "dash")
-		_draw_skill_slot(Rect2(hw + 6, 0, hw, skill_box.size.y), "Q", "WIND", u.skill2_cd, a.cd2, Color(0.7, 0.95, 1.0), "wind")
+		var tw := skill_box.size.x / 3.0 - 4
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "E", "DASH", u.skill_cd, a.cd, a.color, "dash")
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "WIND", u.skill2_cd, a.cd2, Color(0.7, 0.95, 1.0), "wind")
+		# X: air blast, charged by kills
+		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
+		var xready: bool = u.ult_kills >= ULT_KILLS
+		var xc := Color(0.6, 1.0, 1.0)
+		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
+		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
+		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
+		Bullet.draw_air(skill_box, xr.position + Vector2(16, xr.size.y / 2), Time.get_ticks_msec() / 1000.0 if xready else 0.0)
+		var f := ThemeDB.fallback_font
+		var xt: String = "X  AIR LOCK" if xready else "AIR  %d/%d kills" % [u.ult_kills, ULT_KILLS]
+		skill_box.draw_string_outline(f, xr.position + Vector2(32, 23), xt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
+		skill_box.draw_string(f, xr.position + Vector2(32, 23), xt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE if xready else Color(0.75, 0.75, 0.75))
 		return
 	var col: Color = a.color
 	var r := Rect2(Vector2.ZERO, skill_box.size)
@@ -1064,7 +1083,7 @@ func _build_hud() -> void:
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
 	if Abilities.LIST.get(Abilities.my_ability(), {}).get("keys", false):
-		help.text = "WASD move   Mouse aim   Click shoot   E dash / take flag   Q wind / score   Shift run   Esc menu"
+		help.text = "WASD move   Mouse aim   Click shoot   E dash / take flag   Q wind / score   X air lock (8 kills)   Shift run   Esc menu"
 	else:
 		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
@@ -1094,7 +1113,7 @@ func _build_hud() -> void:
 	layer.add_child(minimap)
 	skill_box = Control.new()
 	skill_box.position = Vector2(COLS * TILE / 2.0 + 122, ROWS * TILE - 76)
-	skill_box.size = Vector2(250, 34)
+	skill_box.size = Vector2(390, 34)
 	skill_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	skill_box.draw.connect(_draw_skill_box)
 	layer.add_child(skill_box)
@@ -1446,13 +1465,14 @@ func _send_state() -> void:
 	for u in units:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
-				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t])
+				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
+				u.ult_kills, u.lock_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
 	var bs := []
 	for b in get_tree().get_nodes_in_group("bullets"):
-		bs.append([b.global_position, b.team])
+		bs.append([b.global_position, b.team, b.air])
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)
@@ -1489,6 +1509,8 @@ func net_state(st: Array) -> void:
 		u.rapid_t = d[19]
 		u.skill2_cd = d[20]
 		u.wind_t = d[21]
+		u.ult_kills = d[22]
+		u.lock_t = d[23]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -1515,6 +1537,9 @@ var net_wait := 0.6
 
 func _draw_net_bullets() -> void:
 	for b in net_bullets:
+		if b.size() > 2 and b[2]:
+			Bullet.draw_air(bullet_layer, b[0], Time.get_ticks_msec() / 1000.0)
+			continue
 		bullet_layer.draw_circle(b[0], 3.5, Color(1, 0.95, 0.5) if b[1] == 0 else Color(1, 0.7, 0.3))
 
 

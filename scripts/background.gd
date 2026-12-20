@@ -5,7 +5,7 @@ extends RefCounted
 const PICTURE := preload("res://background.png")
 
 
-static func add_to(screen: Control, darkness := 0.55) -> void:
+static func add_to(screen: Control, darkness := 0.3) -> void:
 	var pic := TextureRect.new()
 	pic.texture = PICTURE
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

@@ -197,7 +197,7 @@ func _build() -> void:
 
 
 ## Call every frame. speed = metres per second on the ground, dashing = the DASH ability is on.
-func animate(dt: float, speed: float, dashing: bool) -> void:
+func animate(dt: float, speed: float, dashing: bool, crouch := false) -> void:
 	var run := speed > 7.5        # running (Shift) is ~10 m/s, walking ~6
 	var moving := speed > 0.8
 	var freq := 0.0
@@ -220,6 +220,14 @@ func animate(dt: float, speed: float, dashing: bool) -> void:
 		phase += dt * 2.0
 		tgt = {"lean": 0.0, "legL": 0.0, "legR": 0.0, "kneeL": 0.0, "kneeR": 0.0,
 				"armL": 4.0, "elbowL": -8.0, "bob": sin(phase) * 0.006}
+	if crouch and not dashing:
+		# bend down: thighs forward, knees bent, hips lower, smaller steps
+		tgt.legL = tgt.legL * 0.4 - 50.0
+		tgt.legR = tgt.legR * 0.4 - 50.0
+		tgt.kneeL = 90.0
+		tgt.kneeR = 90.0
+		tgt.lean = 18.0
+		tgt.bob = -0.24
 	var blend := minf(1.0, dt * (25.0 if dashing else 14.0))
 	for key in tgt:
 		cur[key] = lerpf(cur.get(key, 0.0), tgt[key], blend)

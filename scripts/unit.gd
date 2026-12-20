@@ -54,6 +54,10 @@ var dash_dir := Vector2.RIGHT
 var skill2_cd := 0.0    # KAI's second skill (Q: wind)
 var ult_kills := 0      # KAI's X: kills since the last air blast (ready at 8)
 var lock_t := 0.0       # hit by an air blast: can't shoot
+var crouching := false  # hold Ctrl: bend down and walk slowly
+var jump_t := 0.0       # Space: time left in the air
+const JUMP_TIME := 0.6
+const CROUCH_SPEED := 0.45
 const ULT_KILLS := 8
 var wind_t := 0.0       # wind gust effect is showing
 var knock := Vector2.ZERO   # pushed back by wind
@@ -115,6 +119,7 @@ func _physics_process(delta: float) -> void:
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	skill2_cd = maxf(skill2_cd - delta, 0.0)
 	lock_t = maxf(lock_t - delta, 0.0)
+	jump_t = maxf(jump_t - delta, 0.0)
 	wind_t = maxf(wind_t - delta, 0.0)
 	dash_t = maxf(dash_t - delta, 0.0)
 	shield_t = maxf(shield_t - delta, 0.0)
@@ -158,7 +163,9 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 	var inp := {
 		"dir": dir.normalized(),
 		"aim": to_mouse.normalized() if to_mouse.length() > 2 else Vector2.ZERO,
-		"fire": Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or k.call(KEY_SPACE),
+		"fire": Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),
+		"jump": k.call(KEY_SPACE),
+		"crouch": k.call(KEY_CTRL),
 		"take": k.call(KEY_E),
 		"score": k.call(KEY_Q),
 		"run": k.call(KEY_SHIFT),
@@ -205,7 +212,10 @@ func _player_control() -> void:
 	var inp := _input_now()
 	var dir := Vector2(inp.get("dir", Vector2.ZERO)).limit_length(1.0)
 	var delta := get_physics_process_delta_time()
-	running = inp.get("run", false) and dir != Vector2.ZERO and not tired and energy > 0
+	crouching = inp.get("crouch", false) and jump_t <= 0
+	if inp.get("jump", false) and jump_t <= 0 and not crouching:
+		jump_t = JUMP_TIME
+	running = inp.get("run", false) and dir != Vector2.ZERO and not tired and energy > 0 and not crouching
 	if running:
 		energy = maxf(energy - delta / RUN_TIME, 0.0)
 		if energy <= 0:
@@ -214,7 +224,7 @@ func _player_control() -> void:
 		energy = minf(energy + delta / REFILL_TIME, 1.0)
 		if energy >= 1.0:
 			tired = false
-	velocity = dir * speed * (RUN_BOOST if running else 1.0)
+	velocity = dir * speed * (RUN_BOOST if running else (CROUCH_SPEED if crouching else 1.0))
 	if dir != Vector2.ZERO:
 		dash_dir = dir
 	var a: Dictionary = Abilities.LIST.get(ability, {})
@@ -264,6 +274,18 @@ func _use_ability() -> void:
 		"ghost":
 			ghost_t = a.time
 	game.on_ability_used(self)
+
+
+## How high the soldier is in a jump (metres in 3D, 0 on the ground).
+func jump_h() -> float:
+	if jump_t <= 0:
+		return 0.0
+	return sin(PI * (1.0 - jump_t / JUMP_TIME)) * 0.45
+
+
+## High in a jump, bullets fly under you.
+func in_air() -> bool:
+	return jump_h() > 0.3
 
 
 ## KAI's Q: a gust of wind in front of you. Pushes enemies back and hurts them a little.
@@ -424,6 +446,8 @@ func _respawn() -> void:
 	rapid_t = 0.0
 	wind_t = 0.0
 	lock_t = 0.0
+	jump_t = 0.0
+	crouching = false
 	knock = Vector2.ZERO
 	visible = true
 	global_position = game.spawn_point(team)
@@ -459,6 +483,11 @@ func _draw() -> void:
 		for i in 3:
 			var r := RADIUS + 10 + (WIND_RANGE - 20) * clampf(p - i * 0.15, 0, 1)
 			draw_arc(Vector2.ZERO, r, ang - 0.9, ang + 0.9, 20, Color(0.7, 0.95, 1.0, 0.8 - i * 0.2), 4 - i)
+	if jump_t > 0:   # shadow on the ground while in the air
+		draw_circle(Vector2(0, 6), RADIUS * 0.9, Color(0, 0, 0, 0.3))
+		draw_set_transform(Vector2(0, -jump_h() * 14), 0, Vector2.ONE * (1.0 + jump_h() * 0.4))
+	elif crouching:
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * 0.85)
 	draw_circle(Vector2.ZERO, RADIUS, color)
 	var ch: Dictionary = Abilities.LIST[Abilities.char_of(ability, board_name)]
 	draw_circle(Vector2.ZERO, RADIUS * 0.42, ch.color)   # character mark
@@ -471,6 +500,7 @@ func _draw() -> void:
 		draw_arc(hand, 7, 0, TAU, 12, Color.WHITE, 1.5)
 	if is_player:
 		draw_arc(Vector2.ZERO, RADIUS + 3, 0, TAU, 32, Color.WHITE, 2)
+	draw_set_transform(Vector2.ZERO)
 	if pname != "":
 		var font := ThemeDB.fallback_font
 		var tw := font.get_string_size(pname, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x

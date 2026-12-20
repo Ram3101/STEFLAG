@@ -1084,9 +1084,9 @@ func _build_hud() -> void:
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
 	if Abilities.LIST.get(Abilities.my_ability(), {}).get("keys", false):
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   F dash   Q wind / score   X air lock   Shift run   Esc menu"
+		help.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E flag   F dash   Q wind / score   X air lock   Esc menu"
 	else:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   F ability   Esc menu"
+		help.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
 		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run   SKILL: ability"
 	layer.add_child(help)
@@ -1467,7 +1467,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -1512,6 +1512,8 @@ func net_state(st: Array) -> void:
 		u.wind_t = d[21]
 		u.ult_kills = d[22]
 		u.lock_t = d[23]
+		u.crouching = d[24]
+		u.jump_t = d[25]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]

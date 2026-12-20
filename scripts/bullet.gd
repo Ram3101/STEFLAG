@@ -38,7 +38,7 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node) -> void:
 	if body is StaticBody2D:
 		queue_free()
-	elif body.has_method("take_hit") and body.team != team and body.alive:
+	elif body.has_method("take_hit") and body.team != team and body.alive and not body.in_air():
 		if air:
 			if body.shield_t <= 0:
 				body.lock_t = LOCK_TIME

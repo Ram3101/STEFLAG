@@ -4,6 +4,7 @@ extends CanvasLayer
 ## 1 map tile (32 px) = 1 meter.
 const Abilities = preload("res://scripts/abilities.gd")
 const KaiModel = preload("res://scripts/kai_model.gd")
+const BrunoModel = preload("res://scripts/bruno_model.gd")
 const Unit = preload("res://scripts/unit.gd")
 
 const TILE := 32.0
@@ -191,7 +192,7 @@ func _unit_node(u) -> Dictionary:
 	world.add_child(root)
 	world.add_child(label)
 	var d := {"root": root, "label": label, "helmet": helmet, "char": "", "body": body, "gun": gun,
-			"kai": null, "prev": u.global_position, "speed": 0.0}
+			"kai": null, "ring": null, "prev": u.global_position, "speed": 0.0}
 	unit_nodes[u] = d
 	return d
 
@@ -209,7 +210,7 @@ func refresh() -> void:
 		me = watched
 	if me:
 		var a: float = me.aim_dir.angle()
-		var eye := _to3(me.global_position, EYE)
+		var eye := _to3(me.global_position, EYE - (0.3 if me.crouching else 0.0) + me.jump_h())
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
 	for u in game.units:
@@ -223,14 +224,15 @@ func refresh() -> void:
 		if d.char != ch:   # character color on the helmet
 			d.char = ch
 			d.helmet.material_override = _mat(Abilities.LIST[ch].color)
-			_set_kai(d, u, ch == "dash")
-		if d.kai:   # KAI: real model with walk / run / dash animation
+			_set_kai(d, u, ch)
+		if d.kai:   # real model (KAI, BRUNO) with walk / run / dash animation
 			var dt := maxf(get_process_delta_time(), 0.001)
 			var v: float = u.global_position.distance_to(d.prev) / dt / TILE
 			d.speed = lerpf(d.speed, minf(v, 40.0), minf(1.0, dt * 12.0))
-			d.kai.animate(dt, d.speed, u.dash_t > 0)
+			d.kai.animate(dt, d.speed, u.dash_t > 0, u.crouching)
 		d.prev = u.global_position
-		d.root.position = _to3(u.global_position)
+		d.root.position = _to3(u.global_position, u.jump_h())
+		d.body.scale.y = 0.7 if u.crouching else 1.0
 		d.root.rotation.y = -u.aim_dir.angle()
 		d.label.position = _to3(u.global_position, 1.25 if d.kai and d.kai.visible else 1.55)
 		d.label.text = "%s  %d" % [u.board_name, u.hp] + ("  GUN LOCKED" if u.lock_t > 0 else "")
@@ -334,29 +336,37 @@ func _build_potions() -> void:
 		potion_nodes.append(pot)
 
 
-## Swap the plain capsule for the KAI model (and back).
-func _set_kai(d: Dictionary, u, on: bool) -> void:
+## Characters that have a real 3D model (the others are a plain capsule).
+const MODELS := {"dash": KaiModel, "shield": BrunoModel}
+
+
+## Swap the plain capsule for the character's model (and back).
+func _set_kai(d: Dictionary, u, ch: String) -> void:
+	var on := MODELS.has(ch)
 	d.body.visible = not on
 	d.gun.visible = not on
 	d.helmet.visible = not on
-	if on and d.kai == null:
-		var k := KaiModel.new()
+	if d.kai:
+		d.kai.queue_free()
+		d.kai = null
+	if on:
+		var k: Node3D = MODELS[ch].new()
 		k.scale = Vector3.ONE * 0.55
 		k.rotation_degrees.y = 90   # the model faces +Z, the game faces +X
 		d.root.add_child(k)
 		d.kai = k
-		var ring := MeshInstance3D.new()   # team colour under his feet
-		var rm := CylinderMesh.new()
-		rm.top_radius = 0.34
-		rm.bottom_radius = 0.34
-		rm.height = 0.02
-		ring.mesh = rm
-		ring.position.y = 0.012
-		ring.material_override = team_mats[u.team]
-		d.root.add_child(ring)
-		d.ring = ring
-	if d.kai:
-		d.kai.visible = on
+		if d.ring == null:
+			var ring := MeshInstance3D.new()   # team colour under the feet
+			var rm := CylinderMesh.new()
+			rm.top_radius = 0.34
+			rm.bottom_radius = 0.34
+			rm.height = 0.02
+			ring.mesh = rm
+			ring.position.y = 0.012
+			ring.material_override = team_mats[u.team]
+			d.root.add_child(ring)
+			d.ring = ring
+	if d.ring:
 		d.ring.visible = on
 
 

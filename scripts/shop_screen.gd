@@ -136,10 +136,11 @@ static func draw_ability_icon(ci: CanvasItem, id: String, c: Vector2, col: Color
 		"heal":
 			ci.draw_rect(Rect2(c - Vector2(7, 22) * s, Vector2(14, 44) * s), col)
 			ci.draw_rect(Rect2(c - Vector2(22, 7) * s, Vector2(44, 14) * s), col)
-		"rapid":
-			for i in 3:
-				ci.draw_rect(Rect2(c + Vector2(-22 + i * 2, -14 + i * 12) * s, Vector2(30, 6) * s), col)
-				ci.draw_circle(c + Vector2(12 + i * 2, -11 + i * 12) * s, 5 * s, col)
+		"rapid":   # REX: a sun
+			ci.draw_circle(c, 11 * s, col)
+			for i in 8:
+				var v := Vector2.from_angle(i * TAU / 8)
+				ci.draw_line(c + v * 15 * s, c + v * 23 * s, col, 4 * s)
 		"ghost":
 			ci.draw_circle(c + Vector2(0, -6) * s, 18 * s, col)
 			ci.draw_rect(Rect2(c + Vector2(-18, -6) * s, Vector2(36, 24) * s), col)

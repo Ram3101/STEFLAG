@@ -243,6 +243,7 @@ func refresh() -> void:
 		d.root.rotation.y = -u.aim_dir.angle()
 		d.label.position = _to3(u.global_position, 1.25 if d.kai and d.kai.visible else 1.55)
 		d.label.text = "%s  %d" % [u.board_name, u.hp] + ("  GUN LOCKED" if u.lock_t > 0 else "")
+	_refresh_beams()
 	# KAI's wind gust: a see-through wave flying forward
 	for u in game.units:
 		if u.wind_t <= 0 and not wind_nodes.has(u):
@@ -289,10 +290,10 @@ func refresh() -> void:
 	var list := []
 	if game.together and not game.is_host:
 		for b in game.net_bullets:
-			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75, b[5] if b.size() > 5 else ""])
+			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75, b[5] if b.size() > 5 else "", b.size() > 6 and b[6]])
 	else:
 		for b in game.get_tree().get_nodes_in_group("bullets"):
-			list.append([b.global_position, b.air, b.grenade, b.h, b.lob])
+			list.append([b.global_position, b.air, b.grenade, b.h, b.lob, b.arrow])
 	if gren_mat == null:
 		gren_mat = _mat(Color(0.25, 0.35, 0.18))
 		blast_mat = _mat(Color(1.0, 0.65, 0.2, 0.6))
@@ -332,13 +333,61 @@ func refresh() -> void:
 			bullet_pool[i].position.y = list[i][3] + (0.1 if gren else 0.0)
 			bullet_pool[i].scale = Vector3.ONE * (5.0 if big else (1.6 if gren else 1.0))
 			bullet_pool[i].material_override = air_mat if big else (gren_mat if gren else bullet_mat)
-			var lob: String = list[i][4]   # MIA's potion / pollen ball
+			if list[i][5]:   # REX's fire arrow
+				if not lob_mats.has("arrow"):
+					lob_mats["arrow"] = _glow(Color(1.0, 0.45, 0.1))
+				bullet_pool[i].scale = Vector3.ONE * 1.4
+				bullet_pool[i].material_override = lob_mats["arrow"]
+			var lob: String = list[i][4]   # MIA's potion / pollen ball, REX's flash
 			if lob != "":
 				if not lob_mats.has(lob):
-					lob_mats[lob] = _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
+					lob_mats[lob] = _glow(Color(1.0, 1.0, 0.75)) if lob == "flash" else _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
 				bullet_pool[i].scale = Vector3.ONE * 1.8
 				bullet_pool[i].material_override = lob_mats[lob]
 	_refresh_zones()
+
+
+## REX's sun beam: a long glowing bar from his gun to where it stops.
+var beam_nodes := {}
+func _refresh_beams() -> void:
+	for u in game.units:
+		var on: bool = u.beam_t > 0 and u.alive
+		if not on and not beam_nodes.has(u):
+			continue
+		if not beam_nodes.has(u):
+			var bn := Node3D.new()
+			var core := MeshInstance3D.new()
+			core.mesh = _box(Vector3(0.12, 0.12, 1.0))
+			core.material_override = _glow(Color(1.0, 0.97, 0.75))
+			bn.add_child(core)
+			var halo := MeshInstance3D.new()
+			halo.mesh = _box(Vector3(0.26, 0.26, 1.0))
+			var hm := _mat(Color(1.0, 0.85, 0.3, 0.35))
+			hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			halo.material_override = hm
+			bn.add_child(halo)
+			world.add_child(bn)
+			beam_nodes[u] = bn
+		var node: Node3D = beam_nodes[u]
+		node.visible = on
+		if on:
+			# from the gun hand (a bit right and low, so you can see your own beam) to where it stops
+			var a: Vector2 = u.global_position + u.aim_dir.orthogonal() * -9.0 + u.aim_dir * 24.0
+			var s3 := _to3(a, 0.55 + u.jump_h())
+			var e3 := _to3(u.beam_end(), 0.85)
+			node.position = (s3 + e3) / 2.0
+			if s3.distance_to(e3) > 0.05:
+				node.look_at(e3, Vector3.UP)
+			for c in node.get_children():
+				c.scale.z = maxf(s3.distance_to(e3), 0.1)
+
+
+func _glow(c: Color) -> StandardMaterial3D:
+	var m := _mat(c)
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 2.5
+	return m
 
 
 ## MIA's areas: pink pollen cloud (hard to see through) and green healing circle.
@@ -370,7 +419,13 @@ func _refresh_zones() -> void:
 		var cloud: MeshInstance3D = root.get_child(0)
 		var cm: StandardMaterial3D = cloud.material_override
 		root.position = _to3(z[0], 0.0)
-		if z[1] == "pollen":
+		if z[1] == "flash":
+			var k: float = 1.0 - z[3] / 0.35
+			var fr: float = lerpf(0.4, 3.5, k)
+			cloud.scale = Vector3(fr, fr, fr)
+			cloud.position.y = 0.9
+			cm.albedo_color = Color(1.0, 1.0, 0.85, 0.9 * (1.0 - k))
+		elif z[1] == "pollen":
 			cloud.scale = Vector3(r, r * 0.7, r)
 			cloud.position.y = 0.4
 			cm.albedo_color = Color(1.0, 0.74, 0.86, 0.72 * a)

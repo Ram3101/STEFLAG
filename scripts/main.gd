@@ -316,6 +316,8 @@ func nearest_visible_enemy(u, max_dist: float):
 	var pz := pollen_team_at(u.global_position)
 	if pz != -1 and pz != u.team:
 		return null   # inside an enemy pollen cloud: can't see
+	if u.blind_t > 0:
+		return null   # blinded by REX's flash
 	var best = null
 	var best_d := max_dist
 	var space := get_world_2d().direct_space_state
@@ -657,19 +659,25 @@ func _draw_skill_box() -> void:
 		# KAI / BRUNO: three boxes, F, Q and X
 		var bruno: bool = u.ability == "shield"
 		var mia: bool = u.ability == "heal"
+		var rex: bool = u.ability == "rapid"
 		var tw := skill_box.size.x / 3.0 - 4
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", a.f_name, u.skill_cd, a.cd, a.color, u.ability)
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else Color(0.7, 0.95, 1.0))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else "wind"))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else Color(0.7, 0.95, 1.0)))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else "wind")))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else Color(0.6, 1.0, 1.0))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else Color(0.6, 1.0, 1.0)))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
 		if bruno:
 			ShopScreen.draw_ability_icon(skill_box, "shield", xr.position + Vector2(16, xr.size.y / 2), xc if xready else Color(0.6, 0.6, 0.6), 0.45)
+		elif rex:   # sun beam
+			var bc := xr.position + Vector2(16, xr.size.y / 2)
+			var bcol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), Color(bcol, 0.4), 8)
+			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), bcol, 3)
 		elif mia:   # recall: arrow coming back
 			var ic := xr.position + Vector2(16, xr.size.y / 2)
 			var cc := xc if xready else Color(0.6, 0.6, 0.6)
@@ -711,6 +719,10 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		for i in 5:
 			skill_box.draw_circle(ic + Vector2.from_angle(i * TAU / 5) * 6, 4, ic_col)
 		skill_box.draw_circle(ic, 3, Color(1, 0.9, 0.4) if is_ready else ic_col.darkened(0.3))
+	elif icon == "bow":
+		skill_box.draw_arc(ic + Vector2(4, 0), 11, PI * 0.6, PI * 1.4, 12, ic_col, 2.5)
+		skill_box.draw_line(ic + Vector2(-8, 0), ic + Vector2(10, 0), ic_col, 2)
+		skill_box.draw_circle(ic + Vector2(10, 0), 2.5, Color(1.0, 0.4, 0.1) if is_ready else ic_col)
 	elif icon == "grenade":
 		skill_box.draw_circle(ic, 7, ic_col.darkened(0.4))
 		skill_box.draw_rect(Rect2(ic + Vector2(-2, -11), Vector2(4, 5)), ic_col)
@@ -1524,13 +1536,13 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
 	var bs := []
 	for b in get_tree().get_nodes_in_group("bullets"):
-		bs.append([b.global_position, b.team, b.air, b.grenade, b.h, b.lob])
+		bs.append([b.global_position, b.team, b.air, b.grenade, b.h, b.lob, b.arrow, b.dir])
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)
@@ -1573,6 +1585,10 @@ func net_state(st: Array) -> void:
 		u.jump_t = d[25]
 		if d.size() > 26:
 			u.armor = d[26]
+		if d.size() > 29:
+			u.blind_t = d[27]
+			u.burn_t = d[28]
+			u.beam_t = d[29]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -1628,6 +1644,9 @@ func _draw_net_bullets() -> void:
 			continue
 		if b.size() > 2 and b[2]:
 			Bullet.draw_air(bullet_layer, b[0], Time.get_ticks_msec() / 1000.0)
+			continue
+		if b.size() > 6 and b[6]:
+			Bullet.draw_arrow(bullet_layer, b[0], b[7] if b.size() > 7 else Vector2.RIGHT)
 			continue
 		bullet_layer.draw_circle(b[0], 3.5, Color(1, 0.95, 0.5) if b[1] == 0 else Color(1, 0.7, 0.3))
 
@@ -1783,7 +1802,26 @@ func add_zone(kind: String, p: Vector2, team: int) -> void:
 
 
 func zone_radius(kind: String) -> float:
-	return POLLEN_R if kind == "pollen" else POTION_R
+	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else POTION_R)
+
+
+## REX's F: the ball of sunlight bursts. Enemies who can see it are blinded
+## (2 s if they look at it, a short blink if they look away), like a flashbang.
+const FLASH_R := 60.0
+func flash_at(p: Vector2, team: int) -> void:
+	zones.append([p, "flash", team, 0.35, 99.0])
+	var space := get_world_2d().direct_space_state
+	for u in units:
+		if u.team == team or not u.alive or u.gone:
+			continue
+		var to: Vector2 = p - u.global_position
+		if to.length() > Bullet.FLASH_RANGE:
+			continue
+		var q := PhysicsRayQueryParameters2D.create(u.global_position, p, 2)
+		if not space.intersect_ray(q).is_empty():
+			continue   # behind a wall
+		var looking: bool = to.length() < 40 or u.aim_dir.dot(to.normalized()) > 0.2
+		u.blind_t = maxf(u.blind_t, Unit.BLIND_TIME if looking else 0.5)
 
 
 ## The team whose pollen cloud covers this spot (-1 if none).
@@ -1803,6 +1841,8 @@ func _update_zones(delta: float) -> void:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
 				z[4] = 1.0 if z[1] == "pollen" else 0.5
 				for u in units:
+					if z[1] == "flash":
+						break
 					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < zone_radius(z[1]):
 						u.hp = mini(Unit.MAX_HP, u.hp + 5)
 		zones = zones.filter(func(z): return z[3] > 0)
@@ -1817,8 +1857,11 @@ func _update_zones(delta: float) -> void:
 		fl.add_child(pollen_fog)
 	var me = _local_unit()
 	var pt := pollen_team_at(me.global_position) if me and me.alive else -1
-	pollen_fog.visible = pt != -1
-	if pt != -1:
+	var blind: float = me.blind_t if me and me.alive else 0.0
+	pollen_fog.visible = pt != -1 or blind > 0
+	if blind > 0:   # blinded by REX's flash: white screen that fades
+		pollen_fog.color = Color(1.0, 1.0, 0.95, clampf(blind / 0.8, 0.0, 1.0) * 0.98)
+	elif pt != -1:
 		var wob := 0.04 * sin(Time.get_ticks_msec() / 300.0)
 		pollen_fog.color = Color(1.0, 0.72, 0.85, (0.88 if pt != me.team else 0.28) + wob)
 
@@ -1828,7 +1871,11 @@ func _draw_zones() -> void:
 	for z in zones:
 		var r := zone_radius(z[1])
 		var a := clampf(z[3] / 0.4, 0.0, 1.0)   # fade out at the end
-		if z[1] == "pollen":
+		if z[1] == "flash":
+			var k: float = 1.0 - z[3] / 0.35
+			fx_layer.draw_circle(z[0], lerpf(15.0, Bullet.FLASH_RANGE * 0.5, k), Color(1.0, 1.0, 0.8, 0.6 * (1.0 - k)))
+			fx_layer.draw_circle(z[0], 14, Color(1, 1, 1, 1.0 - k))
+		elif z[1] == "pollen":
 			fx_layer.draw_circle(z[0], r, Color(1.0, 0.75, 0.86, 0.82 * a))
 			for i in 10:
 				var pp: Vector2 = z[0] + Vector2.from_angle(i * 0.63 + t * 0.4) * r * (0.3 + 0.06 * (i % 5))

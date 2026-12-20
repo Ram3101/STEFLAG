@@ -24,12 +24,20 @@ const GRAVITY := 14.0
 const GREN_FUSE := 5.0   # explodes by itself after 5 s (Q blows it up sooner)
 var lob := ""            # MIA: "potion" (F) or "pollen" (Q): thrown, makes an area where it lands
 const LOB_SPEED := 380.0
+var arrow := false       # REX's Q: fire arrow, 25 damage + burning
+const ARROW_SPEED := 900.0
+const BURN_TIME := 2.5
+const FLASH_RANGE := 280.0
 
 
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 0 if lob != "" else (1 if grenade else (1 | 2))   # units (and walls; a grenade bounces off walls itself)
-	if lob != "":
+	if lob == "flash":   # REX's F: a fast ball of sunlight that bursts after 0.5 s
+		life = 0.5
+		gspeed = 620.0 * cos(pitch)
+		vh = 620.0 / 32.0 * sin(pitch) + 1.0
+	elif lob != "":
 		life = 3.0
 		gspeed = LOB_SPEED * cos(pitch)
 		vh = LOB_SPEED / 32.0 * sin(pitch) + 3.0
@@ -38,7 +46,9 @@ func _ready() -> void:
 		gspeed = GREN_SPEED * cos(pitch)
 		vh = GREN_SPEED / 32.0 * sin(pitch)
 	else:
-		vh = (AIR_SPEED if air else SPEED) / 32.0 * sin(pitch)
+		vh = _speed() / 32.0 * sin(pitch)
+		if arrow:
+			life = 1.0
 	var cs := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
 	shape.radius = 12 if air else 3
@@ -53,6 +63,14 @@ func _physics_process(delta: float) -> void:
 	if grenade or lob != "":
 		var g = shooter.game if is_instance_valid(shooter) else null
 		var step := dir * gspeed * delta
+		if g and lob == "flash" and _enemy_near(g, 50.0):   # bursts right in front of an enemy
+			g.flash_at(position, team)
+			queue_free()
+			return
+		if g and lob == "flash" and not g.is_free(position + step):   # flash bursts on a wall
+			g.flash_at(position, team)
+			queue_free()
+			return
 		if g:
 			if not g.is_free(position + Vector2(step.x, 0)):
 				dir.x = -dir.x
@@ -63,7 +81,10 @@ func _physics_process(delta: float) -> void:
 		h += vh * delta
 		if lob != "" and (h <= 0.0 or life - delta <= 0.0):   # landed: make the area here
 			if g:
-				g.add_zone(lob, position, team)
+				if lob == "flash":
+					g.flash_at(position, team)
+				else:
+					g.add_zone(lob, position, team)
 			queue_free()
 			return
 		if h <= 0.0:   # bounce on the ground, then roll and stop
@@ -77,7 +98,7 @@ func _physics_process(delta: float) -> void:
 		if life <= 0:
 			_explode()
 		return
-	position += dir * (AIR_SPEED if air else SPEED) * cos(pitch) * delta
+	position += dir * _speed() * cos(pitch) * delta
 	h += vh * delta
 	if h < 0.0:   # hit the ground
 		queue_free()
@@ -87,6 +108,17 @@ func _physics_process(delta: float) -> void:
 	life -= delta
 	if life <= 0:
 		queue_free()
+
+
+func _enemy_near(g, r: float) -> bool:
+	for u in g.units:
+		if u.team != team and u.alive and u.global_position.distance_to(position) < r:
+			return true
+	return false
+
+
+func _speed() -> float:
+	return AIR_SPEED if air else (ARROW_SPEED if arrow else SPEED)
 
 
 ## Is the bullet at the soldier's height? (feet to head; lower when crouching, higher in a jump)
@@ -127,6 +159,11 @@ func _on_body_entered(body: Node) -> void:
 		if air:
 			if body.shield_t <= 0:
 				body.lock_t = LOCK_TIME
+		elif arrow:
+			body.take_hit(DAMAGE, shooter)
+			if body.shield_t <= 0:
+				body.burn_t = BURN_TIME
+				body.burn_from = shooter
 		else:
 			body.take_hit(DAMAGE, shooter)
 		queue_free()
@@ -141,6 +178,9 @@ func _draw() -> void:
 		return
 	if air:
 		draw_air(self, Vector2.ZERO, life)
+		return
+	if arrow:
+		draw_arrow(self, Vector2.ZERO, dir)
 		return
 	draw_circle(Vector2.ZERO, 3.5, Color(1, 0.95, 0.5) if team == 0 else Color(1, 0.7, 0.3))
 
@@ -161,8 +201,19 @@ static func draw_grenade(ci: CanvasItem, c: Vector2, t: float) -> void:
 		ci.draw_circle(c + Vector2(0, -6), 2, Color(1, 0.2, 0.1))
 
 
+## Rex's fire arrow (also used on friends' screens).
+static func draw_arrow(ci: CanvasItem, c: Vector2, d: Vector2) -> void:
+	ci.draw_line(c - d * 16, c, Color(1.0, 0.45, 0.1, 0.6), 6)
+	ci.draw_line(c - d * 12, c + d * 4, Color(1.0, 0.85, 0.4), 2.5)
+	ci.draw_circle(c + d * 4, 3.5, Color(1.0, 0.6, 0.15))
+
+
 ## Mia's thrown potion (green flask) or pollen ball (pink flower).
 static func draw_lob(ci: CanvasItem, c: Vector2, kind: String) -> void:
+	if kind == "flash":   # Rex's ball of sunlight
+		ci.draw_circle(c, 11, Color(1.0, 0.95, 0.6, 0.35))
+		ci.draw_circle(c, 6, Color(1.0, 1.0, 0.85))
+		return
 	if kind == "potion":
 		ci.draw_circle(c, 6, Color(0.35, 1.0, 0.5))
 		ci.draw_rect(Rect2(c + Vector2(-2, -10), Vector2(4, 5)), Color(0.85, 0.85, 0.85))

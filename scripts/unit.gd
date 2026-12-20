@@ -71,6 +71,19 @@ var armor := 0.0      # BRUNO's shields: extra HP lost before real HP (50 per sh
 const ARMOR_MAX := 200.0
 var ghost_t := 0.0
 var rapid_t := 0.0
+# REX: F flash (blinds), Q fire bow (3 arrows + burning), X sun beam
+var blind_t := 0.0
+var burn_t := 0.0
+var burn_tick := 0.0
+var burn_from = null
+var arrows_left := 0
+var arrow_t := 0.0
+var beam_t := 0.0
+var beam_hit := []
+const BLIND_TIME := 2.0
+const BEAM_TIME := 2.0
+const BEAM_LEN := 760.0
+const BEAM_DAMAGE := 40
 
 # bot brain
 var path := PackedVector2Array()
@@ -129,6 +142,24 @@ func _physics_process(delta: float) -> void:
 	shield_t = maxf(shield_t - delta, 0.0)
 	ghost_t = maxf(ghost_t - delta, 0.0)
 	rapid_t = maxf(rapid_t - delta, 0.0)
+	blind_t = maxf(blind_t - delta, 0.0)
+	if burn_t > 0:   # burning: -3 HP every half second
+		burn_t -= delta
+		burn_tick -= delta
+		if burn_tick <= 0:
+			burn_tick = 0.5
+			take_hit(3, burn_from)
+	if arrows_left > 0:   # REX's fire bow: 3 arrows in a row
+		arrow_t -= delta
+		if arrow_t <= 0:
+			arrow_t = 0.15
+			arrows_left -= 1
+			_shoot_arrow()
+	if beam_t > 0:
+		beam_t = maxf(beam_t - delta, 0.0)
+		_beam_tick()
+	if not alive:
+		return
 	if is_player:
 		_player_control()
 	else:
@@ -243,6 +274,9 @@ func _player_control() -> void:
 			if ability == "heal":
 				skill_cd = a.cd
 				_throw_lob("potion")
+			elif ability == "rapid":
+				skill_cd = a.cd
+				_throw_lob("flash")
 			elif ability == "shield":
 				_use_ally_shield()
 			else:
@@ -260,6 +294,12 @@ func _player_control() -> void:
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)
 					_throw_lob("pollen")
+			elif ability == "rapid":
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 15.0)
+					arrows_left = 3
+					arrow_t = 0.0
+					game.on_ability_used(self)
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
@@ -267,6 +307,11 @@ func _player_control() -> void:
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
+				game.on_ability_used(self)
+			elif ability == "rapid":
+				ult_kills = 0
+				beam_t = BEAM_TIME
+				beam_hit = []
 				game.on_ability_used(self)
 			else:
 				_use_air_blast()
@@ -370,6 +415,43 @@ func _throw_lob(kind: String) -> void:
 	b.position = global_position + aim_dir * (RADIUS + 8)
 	game.add_child(b)
 	game.on_ability_used(self)
+
+
+## REX's Q: one fire arrow (the bow shoots 3 in a row).
+func _shoot_arrow() -> void:
+	var b = BulletScript.new()
+	b.team = team
+	b.shooter = self
+	b.dir = aim_dir
+	b.arrow = true
+	b.pitch = aim_pitch
+	b.h = shot_h()
+	b.position = global_position + aim_dir * (RADIUS + 8)
+	game.add_child(b)
+
+
+## REX's X: where the light beam stops (a wall, or its full length).
+func beam_end() -> Vector2:
+	var to := global_position + aim_dir * BEAM_LEN
+	var q := PhysicsRayQueryParameters2D.create(global_position, to, 2)
+	var hit := get_world_2d().direct_space_state.intersect_ray(q)
+	return hit.position if not hit.is_empty() else to
+
+
+## The beam follows where you aim. Each enemy it touches takes 40 damage (once).
+func _beam_tick() -> void:
+	if not alive:
+		beam_t = 0.0
+		return
+	var a := global_position
+	var b := beam_end()
+	for u in game.units:
+		if u.team == team or not u.alive or beam_hit.has(u):
+			continue
+		var c := Geometry2D.get_closest_point_to_segment(u.global_position, a, b)
+		if c.distance_to(u.global_position) < RADIUS + 10:
+			beam_hit.append(u)
+			u.take_hit(BEAM_DAMAGE, self)
 
 
 ## BRUNO's Q: throw a grenade that bounces off walls and explodes.
@@ -571,6 +653,10 @@ func _respawn() -> void:
 	armor = 0.0
 	ghost_t = 0.0
 	rapid_t = 0.0
+	blind_t = 0.0
+	burn_t = 0.0
+	beam_t = 0.0
+	arrows_left = 0
 	wind_t = 0.0
 	lock_t = 0.0
 	jump_t = 0.0
@@ -605,6 +691,14 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, RADIUS + 9, 0, TAU, 32, Color(0.6, 0.85, 1.0, 0.9), 2)
 	if rapid_t > 0:
 		draw_arc(Vector2.ZERO, RADIUS + 5, 0, TAU, 32, Color(1.0, 0.6, 0.2, 0.9), 2)
+	if beam_t > 0 and alive:   # REX's sun beam
+		var e := beam_end() - global_position
+		draw_line(Vector2.ZERO, e, Color(1.0, 0.85, 0.3, 0.45), 18)
+		draw_line(Vector2.ZERO, e, Color(1.0, 0.97, 0.75), 6)
+	if burn_t > 0:   # burning
+		for i in 3:
+			var fp := Vector2(-6 + i * 6, -RADIUS + 2 - fmod(Time.get_ticks_msec() / 90.0 + i * 3, 8))
+			draw_circle(fp, 3.5, Color(1.0, 0.45 + i * 0.15, 0.1, 0.85))
 	if dash_t > 0:
 		for i in 3:
 			draw_circle(-dash_dir * (10 + i * 9), RADIUS * (0.8 - i * 0.2), Color(color, 0.35 - i * 0.1))

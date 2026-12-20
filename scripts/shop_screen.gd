@@ -110,7 +110,10 @@ func _card(id: String, picked: bool) -> PanelContainer:
 		b.text = "SELECT"
 		b.pressed.connect(func():
 			Abilities.equip(id)
-			msg.text = "You play %s now. Press F in a match for %s." % [a.char, a.name]
+			if a.get("keys", false):
+				msg.text = "You play %s now. In a match: E = dash, Q = wind." % a.char
+			else:
+				msg.text = "You play %s now. Press F in a match for %s." % [a.char, a.name]
 			_refresh())
 	v.add_child(b)
 	return card

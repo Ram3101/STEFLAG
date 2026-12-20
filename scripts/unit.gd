@@ -50,6 +50,12 @@ var ability := ""       # players: "dash", "shield", "heal", "rapid" or "ghost" 
 var skill_cd := 0.0     # seconds until the ability can be used again
 var dash_t := 0.0
 var dash_dir := Vector2.RIGHT
+var skill2_cd := 0.0    # KAI's second skill (Q: wind)
+var wind_t := 0.0       # wind gust effect is showing
+var knock := Vector2.ZERO   # pushed back by wind
+var keys_was := {}      # E / Q last frame (to catch a new press)
+const WIND_RANGE := 140.0   # pixels (about 4 tiles)
+const WIND_DAMAGE := 10
 var shield_t := 0.0
 var ghost_t := 0.0
 var rapid_t := 0.0
@@ -103,6 +109,8 @@ func _physics_process(delta: float) -> void:
 		return
 	fire_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
+	skill2_cd = maxf(skill2_cd - delta, 0.0)
+	wind_t = maxf(wind_t - delta, 0.0)
 	dash_t = maxf(dash_t - delta, 0.0)
 	shield_t = maxf(shield_t - delta, 0.0)
 	ghost_t = maxf(ghost_t - delta, 0.0)
@@ -111,6 +119,11 @@ func _physics_process(delta: float) -> void:
 		_player_control()
 	else:
 		_bot_control(delta)
+	if knock.length() > 5:
+		velocity += knock
+		knock *= exp(-delta * 6.0)
+	else:
+		knock = Vector2.ZERO
 	move_and_slide()
 	queue_redraw()
 
@@ -197,7 +210,20 @@ func _player_control() -> void:
 	velocity = dir * speed * (RUN_BOOST if running else 1.0)
 	if dir != Vector2.ZERO:
 		dash_dir = dir
-	if inp.get("skill", false) and ability != "" and skill_cd <= 0:
+	var a: Dictionary = Abilities.LIST.get(ability, {})
+	if a.get("keys", false):
+		# KAI: E = dash, Q = wind. Near a flag, E / Q still take / score the flag.
+		var e_now: bool = inp.get("take", false) or inp.get("skill", false)   # phone SKILL = dash too
+		var e_new: bool = e_now and not keys_was.get("e", false)
+		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false)
+		keys_was = {"e": e_now, "q": inp.get("score", false)}
+		if e_new and skill_cd <= 0 and not game.can_take_flag(self):
+			if dir == Vector2.ZERO:
+				dash_dir = aim_dir
+			_use_ability()
+		if q_new and skill2_cd <= 0 and not game.can_score(self):
+			_use_wind()
+	elif inp.get("skill", false) and ability != "" and skill_cd <= 0:
 		_use_ability()
 	if dash_t > 0:
 		velocity = dash_dir * speed * 4.5
@@ -226,6 +252,20 @@ func _use_ability() -> void:
 			rapid_t = a.time
 		"ghost":
 			ghost_t = a.time
+	game.on_ability_used(self)
+
+
+## KAI's Q: a gust of wind in front of you. Pushes enemies back and hurts them a little.
+func _use_wind() -> void:
+	skill2_cd = Abilities.LIST[ability].get("cd2", 20.0)
+	wind_t = 0.35
+	for u in game.units:
+		if u.team == team or not u.alive:
+			continue
+		var to: Vector2 = u.global_position - global_position
+		if to.length() < WIND_RANGE and to.normalized().dot(aim_dir) > 0.5:
+			u.knock = to.normalized() * 1100.0
+			u.take_hit(WIND_DAMAGE, self)
 	game.on_ability_used(self)
 
 
@@ -355,6 +395,8 @@ func _respawn() -> void:
 	shield_t = 0.0
 	ghost_t = 0.0
 	rapid_t = 0.0
+	wind_t = 0.0
+	knock = Vector2.ZERO
 	visible = true
 	global_position = game.spawn_point(team)
 	shape_node.set_deferred("disabled", false)
@@ -382,6 +424,13 @@ func _draw() -> void:
 	if dash_t > 0:
 		for i in 3:
 			draw_circle(-dash_dir * (10 + i * 9), RADIUS * (0.8 - i * 0.2), Color(color, 0.35 - i * 0.1))
+	if wind_t > 0:
+		# wind gust: arcs flying forward
+		var p := 1.0 - wind_t / 0.35
+		var ang := aim_dir.angle()
+		for i in 3:
+			var r := RADIUS + 10 + (WIND_RANGE - 20) * clampf(p - i * 0.15, 0, 1)
+			draw_arc(Vector2.ZERO, r, ang - 0.9, ang + 0.9, 20, Color(0.7, 0.95, 1.0, 0.8 - i * 0.2), 4 - i)
 	draw_circle(Vector2.ZERO, RADIUS, color)
 	var ch: Dictionary = Abilities.LIST[Abilities.char_of(ability, board_name)]
 	draw_circle(Vector2.ZERO, RADIUS * 0.42, ch.color)   # character mark

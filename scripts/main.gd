@@ -613,12 +613,33 @@ func on_ability_used(_u) -> void:
 	pass
 
 
+## KAI: E only takes the flag when you are next to the enemy flag (else E = dash).
+func can_take_flag(u) -> bool:
+	if u.carrying:
+		return false
+	for f in flags:
+		if f.team != u.team and f.state != "carried" and u.global_position.distance_to(f.global_position) < 40:
+			return true
+	return false
+
+
+## KAI: Q only scores when you are home with the enemy flag (else Q = wind).
+func can_score(u) -> bool:
+	return u.carrying != null and u.global_position.distance_to(base_pos[u.team]) < 40
+
+
 ## Bottom: "F  SHIELD" with the cooldown filling up.
 func _draw_skill_box() -> void:
 	var u = _local_unit()
 	if u == null or u.ability == "" or not u.alive or game_over:
 		return
 	var a: Dictionary = Abilities.LIST[u.ability]
+	if a.get("keys", false):
+		# KAI: two boxes, E DASH and Q WIND
+		var hw := skill_box.size.x / 2.0 - 3
+		_draw_skill_slot(Rect2(0, 0, hw, skill_box.size.y), "E", "DASH", u.skill_cd, a.cd, a.color, "dash")
+		_draw_skill_slot(Rect2(hw + 6, 0, hw, skill_box.size.y), "Q", "WIND", u.skill2_cd, a.cd2, Color(0.7, 0.95, 1.0), "wind")
+		return
 	var col: Color = a.color
 	var r := Rect2(Vector2.ZERO, skill_box.size)
 	var is_ready: bool = u.skill_cd <= 0
@@ -631,6 +652,25 @@ func _draw_skill_box() -> void:
 	var t: String = ("F  " + a.name) if is_ready else ("%s  %ds" % [a.name, ceili(u.skill_cd)])
 	skill_box.draw_string_outline(f, Vector2(36, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
 	skill_box.draw_string(f, Vector2(36, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if is_ready else Color(0.75, 0.75, 0.75))
+
+
+func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float, col: Color, icon: String) -> void:
+	var is_ready := cd <= 0
+	skill_box.draw_rect(r, Color(0, 0, 0, 0.65))
+	if not is_ready:
+		skill_box.draw_rect(Rect2(r.position, Vector2(r.size.x * (1.0 - cd / full), r.size.y)), Color(col, 0.3))
+	skill_box.draw_rect(r, col if is_ready else Color(1, 1, 1, 0.4), false, 2)
+	var ic := r.position + Vector2(16, r.size.y / 2)
+	var ic_col := col if is_ready else Color(0.6, 0.6, 0.6)
+	if icon == "wind":
+		for i in 3:
+			skill_box.draw_arc(ic + Vector2(-8, 0), 6.0 + i * 4, -0.8, 0.8, 8, ic_col, 2)
+	else:
+		ShopScreen.draw_ability_icon(skill_box, icon, ic, ic_col, 0.45)
+	var f := ThemeDB.fallback_font
+	var t: String = ("%s  %s" % [key, nm]) if is_ready else ("%s  %ds" % [nm, ceili(cd)])
+	skill_box.draw_string_outline(f, r.position + Vector2(32, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
+	skill_box.draw_string(f, r.position + Vector2(32, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if is_ready else Color(0.75, 0.75, 0.75))
 
 
 # ---------- first-person view (V) ----------
@@ -1023,8 +1063,8 @@ func _build_hud() -> void:
 
 	var help := _make_label(16)
 	help.position = Vector2(0, ROWS * TILE - 38)
-	if together:
-		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   F ability   Esc menu"
+	if Abilities.LIST.get(Abilities.my_ability(), {}).get("keys", false):
+		help.text = "WASD move   Mouse aim   Click shoot   E dash / take flag   Q wind / score   Shift run   Esc menu"
 	else:
 		help.text = "WASD move   Mouse aim   Click shoot   Hold E take flag   Hold Q score   Shift run   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
@@ -1054,7 +1094,7 @@ func _build_hud() -> void:
 	layer.add_child(minimap)
 	skill_box = Control.new()
 	skill_box.position = Vector2(COLS * TILE / 2.0 + 122, ROWS * TILE - 76)
-	skill_box.size = Vector2(170, 34)
+	skill_box.size = Vector2(250, 34)
 	skill_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	skill_box.draw.connect(_draw_skill_box)
 	layer.add_child(skill_box)
@@ -1172,10 +1212,11 @@ func _sounds() -> void:
 	if hurt:
 		sfx.play("hit")
 	var me = _local_unit()
-	if me and me.skill_cd > snd_skill_cd + 0.5:
+	if me and (me.skill_cd > snd_skill_cd + 0.5 or me.skill2_cd > snd_skill2_cd + 0.5):
 		sfx.play("potion")   # I used my ability
 	if me:
 		snd_skill_cd = me.skill_cd
+		snd_skill2_cd = me.skill2_cd
 	for i in 2:
 		if flags[i].state == "carried" and snd_flags[i] != "carried":
 			sfx.play("take")
@@ -1231,6 +1272,7 @@ var mouse_mult := 1.0
 var mouse_check_t := 0.0
 var skill_box: Control      # F ability and its cooldown, bottom of the screen
 var snd_skill_cd := 0.0
+var snd_skill2_cd := 0.0
 var minimap_tex: ImageTexture
 var settings_note: Label
 var fps_check: CheckButton
@@ -1404,7 +1446,7 @@ func _send_state() -> void:
 	for u in units:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
-				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t])
+				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -1445,6 +1487,8 @@ func net_state(st: Array) -> void:
 		u.shield_t = d[17]
 		u.ghost_t = d[18]
 		u.rapid_t = d[19]
+		u.skill2_cd = d[20]
+		u.wind_t = d[21]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]

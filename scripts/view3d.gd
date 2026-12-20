@@ -195,6 +195,9 @@ func _unit_node(u) -> Dictionary:
 	return d
 
 
+var wind_nodes := {}
+
+
 func refresh() -> void:
 	t += get_process_delta_time()
 	var me = game._local_unit()
@@ -228,6 +231,33 @@ func refresh() -> void:
 		d.root.rotation.y = -u.aim_dir.angle()
 		d.label.position = _to3(u.global_position, 1.25 if d.kai and d.kai.visible else 1.55)
 		d.label.text = "%s  %d" % [u.board_name, u.hp]
+	# KAI's wind gust: a see-through wave flying forward
+	for u in game.units:
+		if u.wind_t <= 0 and not wind_nodes.has(u):
+			continue
+		if not wind_nodes.has(u):
+			var wn := Node3D.new()
+			var wm := _mat(Color(0.75, 0.95, 1.0, 0.28))
+			wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			for k in 3:
+				var w := MeshInstance3D.new()
+				w.mesh = _box(Vector3(0.06, 0.7, 1.0))
+				w.material_override = wm
+				wn.add_child(w)
+			world.add_child(wn)
+			wind_nodes[u] = wn
+		var node: Node3D = wind_nodes[u]
+		node.visible = u.wind_t > 0 and u.alive
+		if node.visible:
+			var p: float = 1.0 - u.wind_t / 0.35
+			node.position = _to3(u.global_position, 0.0)
+			node.rotation.y = -u.aim_dir.angle()
+			for k in 3:
+				var q := clampf(p - k * 0.15, 0.0, 1.0)
+				var w: MeshInstance3D = node.get_child(k)
+				w.position = Vector3(0.4 + q * 3.6, 0.6 + k * 0.08, 0)
+				w.scale = Vector3(1, 1, 0.6 + q * 3.5)
 	for i in 2:
 		var f = game.flags[i]
 		flag_nodes[i].position = _to3(f.global_position, 0.6 if f.state == "carried" else 0.0)

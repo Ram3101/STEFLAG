@@ -1,5 +1,6 @@
 extends Control
-## CHARACTERS: pick who you play. Each character has its own ability (F in a match). All free.
+## CHARACTER SHOP: buy characters with coins (KAI is free). You pick who you play
+## on the pick screen before each match. Coins come from matches.
 
 const Background = preload("res://scripts/background.gd")
 const Abilities = preload("res://scripts/abilities.gd")
@@ -7,6 +8,7 @@ const Abilities = preload("res://scripts/abilities.gd")
 const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png"}   # characters that have a 3D model
 var msg: Label
 var row: HBoxContainer
+var coins_lbl: Label
 
 
 func _ready() -> void:
@@ -14,13 +16,17 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Background.add_to(self)
 
-	var title := _label("CHARACTERS", 48)
+	var title := _label("CHARACTER SHOP", 48)
 	title.position = Vector2(90, 30)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)
-	var sub := _label("Pick your character. Each one has its own ability: press F in a match (phone: SKILL).", 18)
+	var sub := _label("Buy characters with coins. Pick who you play before each match. Win matches to get coins.", 18)
 	sub.position = Vector2(92, 98)
 	add_child(sub)
+	coins_lbl = _label("", 30)
+	coins_lbl.position = Vector2(900, 40)
+	coins_lbl.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	add_child(coins_lbl)
 
 	row = HBoxContainer.new()
 	row.position = Vector2(90, 150)
@@ -44,9 +50,10 @@ func _ready() -> void:
 func _refresh() -> void:
 	for c in row.get_children():
 		c.queue_free()
-	var mine := Abilities.my_ability()
+	coins_lbl.text = "COINS:  %d" % Abilities.my_coins()
+	var own := Abilities.owned()
 	for id in Abilities.LIST:
-		row.add_child(_card(id, id == mine))
+		row.add_child(_card(id, id in own))
 
 
 func _card(id: String, picked: bool) -> PanelContainer:
@@ -109,16 +116,16 @@ func _card(id: String, picked: bool) -> PanelContainer:
 	b.custom_minimum_size = Vector2(180, 48)
 	b.add_theme_font_size_override("font_size", 20)
 	if picked:
-		b.text = "SELECTED"
+		b.text = "OWNED"
 		b.disabled = true
 	else:
-		b.text = "SELECT"
+		b.text = "BUY  %d coins" % a.price
 		b.pressed.connect(func():
-			Abilities.equip(id)
-			if a.get("keys", false):
-				msg.text = "You play %s now. In a match: F = %s, Q = %s, X = %s." % [a.char, a.f_name.to_lower(), a.q_name.to_lower(), a.x_name.to_lower()]
+			var err := Abilities.buy(id)
+			if err != "":
+				msg.text = err
 			else:
-				msg.text = "You play %s now. Press F in a match for %s." % [a.char, a.name]
+				msg.text = "You bought %s! Pick %s on the pick screen before a match." % [a.char, a.char]
 			_refresh())
 	v.add_child(b)
 	return card

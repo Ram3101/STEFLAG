@@ -14,6 +14,8 @@ const Bullet = preload("res://scripts/bullet.gd")
 const ULT_KILLS := 8   # KAI's X is ready after this many kills (same as unit.gd)
 const View3D = preload("res://scripts/view3d.gd")
 const ShopScreen = preload("res://scripts/shop_screen.gd")
+const PickScreen = preload("res://scripts/pick_screen.gd")
+const PICK_TIME := 30.0
 const MATCH_TIME := 600.0   # 10 minutes: if no team has 10 points by then, it is a DRAW
 
 const TILE := 32
@@ -90,6 +92,16 @@ var health_bar: Control   # your HP, bottom left of the energy bar
 var hp_shown := 100.0     # the white "damage" part that drains after a hit
 var hp_flash := 0.0
 var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
+# Character pick before the match: one [character, locked] per unit (same order on every computer)
+var picking := false
+var picks := []
+var pick_left := PICK_TIME
+var pick_end := -1.0
+var pick_elapsed := 0.0
+var pick_send_t := 0.0
+var bot_pick_t := {}
+var pick_screen = null
+var help_label: Label
 
 
 func _ready() -> void:
@@ -163,6 +175,8 @@ func _ready() -> void:
 				seen[r] = seen.get(r, 0) + 1
 
 	_update_score()
+	if not autoplay and not Engine.get_meta("skip_pick", false):
+		_start_picks()
 	if together:
 		show_msg("Map: %s\nSteal the other team's flag!" % map_name, 4.0)
 	else:
@@ -358,6 +372,9 @@ func _spawn(team: int, is_player: bool, role: String):
 # ---------- flags and score ----------
 
 func _physics_process(delta: float) -> void:
+	if picking:
+		_pick_tick(delta)
+		return
 	if together:
 		net_wait -= delta   # give every computer a moment to load the map
 		if net_wait > 0:
@@ -501,6 +518,10 @@ func _record_stats(word: String) -> void:
 			var pair := _mvp_pair()
 			var result: String = {"VICTORY": "win", "DEFEAT": "loss"}.get(word, "draw")
 			Profile.record_match(result, u.kills, u.deaths, u.assists, u.caps, pair[0] == u, pair[1] == u)
+			var coins := Abilities.match_coins(result, u.kills, u.caps)
+			Abilities.add_coins(coins)
+			msg_label.text = "+%d coins  (buy characters in the CHARACTER SHOP)" % coins
+			msg_timer = 6.0
 			return
 
 
@@ -773,7 +794,7 @@ func _update_view() -> void:
 	if mouse_check_t <= 0:   # the Mouse slider in the Esc MENU
 		mouse_check_t = 0.5
 		mouse_mult = maxf(Settings.get_value("mouse", 50), 5) / 50.0
-	var lock := not settings.visible and not game_over and DisplayServer.window_is_focused() and not recall_ui_open()
+	var lock := not picking and not settings.visible and not game_over and DisplayServer.window_is_focused() and not recall_ui_open()
 	var want := Input.MOUSE_MODE_CAPTURED if lock else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
@@ -1136,14 +1157,9 @@ func _build_hud() -> void:
 	layer.add_child(rp_label)
 
 	var help := _make_label(16)
+	help_label = help
 	help.position = Vector2(0, ROWS * TILE - 38)
-	var my_ab: Dictionary = Abilities.LIST.get(Abilities.my_ability(), {})
-	if my_ab.get("keys", false):
-		help.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
-	else:
-		help.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   F ability   Esc menu"
-	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
-		help.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run   SKILL: ability"
+	_update_help(Abilities.my_ability())
 	layer.add_child(help)
 	feed_view = Control.new()
 	feed_view.position = Vector2(COLS * TILE - 470, 124)
@@ -2109,3 +2125,169 @@ func _update_recall_ui(delta: float) -> void:
 	var me = _local_unit()
 	if recall_panel != null and recall_panel.visible and (me == null or not me.alive or game_over):
 		recall_panel.visible = false
+
+
+## The key help at the bottom, for the character you play.
+func _update_help(ab: String) -> void:
+	var my_ab: Dictionary = Abilities.LIST.get(ab, {})
+	if my_ab.get("keys", false):
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+	else:
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   F ability   Esc menu"
+	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
+		help_label.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run   SKILL: ability"
+
+
+# ---------- character pick (before the match) ----------
+# One character per team, no copies: a character a teammate locked is locked for you.
+# Single and the host run the timer and the bots; friends send their pick to the host.
+
+func _start_picks() -> void:
+	picking = true
+	picks = []
+	for u in units:
+		picks.append(["", false])
+		u.set_physics_process(false)
+		u.set_process(false)
+	var me = _local_unit()
+	var i := units.find(me)
+	var last: String = Abilities.my_ability()
+	if i >= 0 and last in Abilities.owned():
+		picks[i][0] = last   # start on the character you played last time
+	for j in units.size():
+		if not units[j].is_player:
+			bot_pick_t[j] = randf_range(1.0, 3.0) if units[j].team == 0 else randf_range(2.0, 12.0)
+	pick_screen = PickScreen.new()
+	pick_screen.game = self
+	add_child(pick_screen)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Is this character locked by someone else on unit i's team?
+func _pick_taken(i: int, ch: String) -> bool:
+	for j in units.size():
+		if j != i and units[j].team == units[i].team and picks[j][1] and picks[j][0] == ch:
+			return true
+	return false
+
+
+func _free_chars(i: int) -> Array:
+	return Abilities.LIST.keys().filter(func(c): return not _pick_taken(i, c))
+
+
+## You clicked a character (lock = false) or LOCK IN (lock = true).
+func request_pick(ch: String, lock: bool) -> void:
+	if not picking:
+		return
+	if together and not is_host:
+		net_pick.rpc_id(1, ch, lock)
+		var i := units.find(_local_unit())   # show it right away; the host has the last word
+		if i >= 0 and not picks[i][1] and not lock and not _pick_taken(i, ch):
+			picks[i][0] = ch
+		return
+	_apply_pick(units.find(_local_unit()), ch, lock)
+
+
+func _apply_pick(i: int, ch: String, lock: bool) -> void:
+	if i < 0 or i >= picks.size() or picks[i][1] or not Abilities.LIST.has(ch) or _pick_taken(i, ch):
+		return
+	picks[i] = [ch, lock]
+	pick_send_t = 0.0
+
+
+@rpc("any_peer", "reliable")
+func net_pick(ch: String, lock: bool) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for j in units.size():
+		if units[j].peer_id == id:
+			_apply_pick(j, ch, lock)
+
+
+@rpc("authority", "reliable")
+func net_picks(p: Array, left: float, end_t: float) -> void:
+	var i := units.find(_local_unit())
+	var hover: String = picks[i][0] if i >= 0 and i < picks.size() else ""
+	picks = p
+	if i >= 0 and i < picks.size() and not picks[i][1] and picks[i][0] == "" and hover != "":
+		picks[i][0] = hover   # keep what I clicked until the host hears it
+	pick_left = left
+	pick_end = end_t
+
+
+@rpc("authority", "reliable", "call_local")
+func net_pick_done(p: Array) -> void:
+	_finish_picks(p)
+
+
+func _pick_tick(delta: float) -> void:
+	if together and not is_host:
+		pick_left -= delta
+		return
+	pick_left -= delta
+	pick_elapsed += delta
+	# bots pick a character nobody on their team has locked
+	for j in bot_pick_t.keys():
+		if picks[j][1]:
+			continue
+		bot_pick_t[j] -= delta
+		if not together and units[j].team == 0 and pick_left > 6.0:
+			var me = _local_unit()   # your bots wait for you to lock first
+			if me and not picks[units.find(me)][1]:
+				continue
+		if bot_pick_t[j] <= 0:
+			var free := _free_chars(j)
+			var hovered := []   # leave the characters players are looking at
+			for k in units.size():
+				if units[k].is_player and units[k].team == units[j].team and not picks[k][1]:
+					hovered.append(picks[k][0])
+			var nice := free.filter(func(c): return not c in hovered)
+			var pool: Array = nice if not nice.is_empty() else free
+			if not pool.is_empty():
+				picks[j] = [pool.pick_random(), true]
+	# time up: lock what you are on, or a random free one
+	if pick_left <= 0:
+		for j in units.size():
+			if picks[j][1]:
+				continue
+			var ch: String = picks[j][0]
+			if ch == "" or _pick_taken(j, ch):
+				var free := _free_chars(j)
+				ch = free.pick_random() if not free.is_empty() else "dash"
+			picks[j] = [ch, true]
+	var all_locked := picks.all(func(p): return p[1])
+	if all_locked and pick_end < 0 and pick_elapsed > 2.0:
+		pick_end = 1.5
+	if together:
+		pick_send_t -= delta
+		if pick_send_t <= 0:
+			pick_send_t = 0.2
+			net_picks.rpc(picks, pick_left, pick_end)
+	if pick_end >= 0:
+		pick_end -= delta
+		if pick_end <= 0:
+			if together:
+				net_pick_done.rpc(picks)
+			else:
+				_finish_picks(picks)
+
+
+func _finish_picks(p: Array) -> void:
+	if not picking:
+		return
+	picks = p
+	for j in mini(units.size(), picks.size()):
+		var u = units[j]
+		var ch: String = picks[j][0] if Abilities.LIST.has(picks[j][0]) else "dash"
+		u.ability = ch
+		u.role = Abilities.role_of_char(ch)
+		u.set_physics_process(true)
+		u.set_process(true)
+		if u.is_player and u.is_local():
+			Abilities.equip(ch)   # remember it for next time
+			_update_help(ch)
+	picking = false
+	if pick_screen:
+		pick_screen.queue_free()
+		pick_screen = null

@@ -53,8 +53,17 @@ static func add_coins(n: int) -> void:
 	cfg.save(SAVE_PATH)
 
 
+## Characters you own. KAI is free; buy the others in the CHARACTER SHOP.
+## (The character you used before shops came back stays yours.)
 static func owned() -> Array:
-	return LIST.keys()   # every character is free
+	var cfg := _cfg()
+	var o: Array = cfg.get_value(_key(), "owned", ["dash"]).duplicate()
+	if not "dash" in o:
+		o.append("dash")
+	var last: String = cfg.get_value(_key(), "ability", "dash")
+	if LIST.has(last) and not last in o:
+		o.append(last)
+	return o
 
 
 ## The character someone plays (bots get one from their name, so everyone sees the same).
@@ -84,7 +93,6 @@ static func buy(id: String) -> String:
 	o.append(id)
 	cfg.set_value(_key(), "coins", coins - LIST[id].price)
 	cfg.set_value(_key(), "owned", o)
-	cfg.set_value(_key(), "ability", id)   # equip what you just bought
 	cfg.save(SAVE_PATH)
 	return ""
 

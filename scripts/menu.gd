@@ -106,19 +106,12 @@ func _ready() -> void:
 		get_tree().change_scene_to_file("res://account.tscn"))
 	add_child(logout)
 
-	# CHARACTERS at the top: pick your character (each has its own ability).
+	# CHARACTER SHOP at the top: buy characters with coins (you pick one before each match).
 	var shop := Button.new()
-	var ab: Dictionary = preload("res://scripts/abilities.gd").LIST[preload("res://scripts/abilities.gd").my_ability()]
-	shop.text = "CHARACTER:  %s" % ab.char
-	var faces: Dictionary = preload("res://scripts/shop_screen.gd").FACES
-	var my_id: String = preload("res://scripts/abilities.gd").my_ability()
-	if faces.has(my_id) and ResourceLoader.exists(faces[my_id]):   # mini face on the button
-		var img: Image = load(faces[my_id]).get_image()
-		img.resize(44, 44, Image.INTERPOLATE_LANCZOS)
-		shop.icon = ImageTexture.create_from_image(img)
+	shop.text = "CHARACTER SHOP   %d coins" % preload("res://scripts/abilities.gd").my_coins()
 	shop.position = Vector2(300, 40)
-	shop.custom_minimum_size = Vector2(300, 56)
-	shop.add_theme_font_size_override("font_size", 24)
+	shop.custom_minimum_size = Vector2(340, 56)
+	shop.add_theme_font_size_override("font_size", 22)
 	var ss := StyleBoxFlat.new()
 	ss.bg_color = Color(1, 0.8, 0.2, 0.3)
 	ss.border_color = Color(1, 0.85, 0.25)
@@ -132,16 +125,6 @@ func _ready() -> void:
 	shop.add_theme_stylebox_override("focus", sh)
 	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://shop.tscn"))
 	add_child(shop)
-
-	# The character's role (like agent classes): shown next to CHARACTER.
-	var Ab = preload("res://scripts/abilities.gd")
-	var ri: Dictionary = Ab.role_of(Ab.my_role())
-	var role_lbl := Label.new()
-	role_lbl.position = Vector2(620, 46)
-	role_lbl.text = "ROLE:  %s\n%s" % [ri.name, ri.desc]
-	role_lbl.add_theme_font_size_override("font_size", 18)
-	role_lbl.add_theme_color_override("font_color", ri.color)
-	add_child(role_lbl)
 
 	single.grab_focus()
 

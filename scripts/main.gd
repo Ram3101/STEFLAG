@@ -737,7 +737,7 @@ func _draw_skill_box() -> void:
 	if u == null or u.ability == "" or not u.alive or game_over:
 		return
 	if u.lock_t > 0:   # hit by an air blast
-		var lt := "GUN LOCKED  %ds" % ceili(u.lock_t)
+		var lt := ("FROZEN + " if u.stun_t > 0 else "") + "GUN LOCKED  %ds" % ceili(u.lock_t)
 		var lf := ThemeDB.fallback_font
 		skill_box.draw_string_outline(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 		skill_box.draw_string(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.6, 0.95, 1.0))
@@ -1664,7 +1664,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -1719,6 +1719,8 @@ func net_state(st: Array) -> void:
 			u.beam_t = d[29]
 		if d.size() > 30:
 			u.tp_t = d[30]
+		if d.size() > 31:
+			u.stun_t = d[31]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]

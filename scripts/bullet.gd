@@ -11,7 +11,8 @@ var life := 1.2
 var damage := DAMAGE   # set by the gun that fired it
 var spd := 0.0         # bullet speed from the gun (0 = normal)
 var air := false     # KAI's X: air blast that locks the enemy's gun for 5 s
-const AIR_SPEED := 480.0
+const AIR_SPEED := 760.0
+const STOP_TIME := 1.5   # KAI's X also stops the enemy in place
 const LOCK_TIME := 5.0
 var grenade := false  # BRUNO's Q: bounces off walls, then explodes
 const GREN_SPEED := 460.0
@@ -63,7 +64,7 @@ func _ready() -> void:
 			life = 1.4
 	var cs := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
-	shape.radius = 12 if (air or crow) else 3
+	shape.radius = (26 if air else 12) if (air or crow) else 3
 	cs.shape = shape
 	add_child(cs)
 	body_entered.connect(_on_body_entered)
@@ -203,10 +204,11 @@ func _on_body_entered(body: Node) -> void:
 		return   # rolls past soldiers; Bruno blows it up with Q (or after 5 s)
 	if body is StaticBody2D:
 		queue_free()
-	elif body.has_method("take_hit") and body.team != team and body.alive and (crow or _hits_height(body)):
+	elif body.has_method("take_hit") and body.team != team and body.alive and (crow or air or _hits_height(body)):
 		if air:
 			if body.shield_t <= 0:
 				body.lock_t = LOCK_TIME
+				body.stun_t = STOP_TIME
 		elif crow:
 			body.take_hit(CROW_DAMAGE, shooter)
 		elif arrow:

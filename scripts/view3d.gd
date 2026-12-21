@@ -380,7 +380,7 @@ func refresh() -> void:
 			var big: bool = list[i][1]   # KAI's air blast: big see-through ball
 			var gren: bool = list[i][2]  # BRUNO's grenade
 			bullet_pool[i].position.y = list[i][3] + (0.1 if gren else 0.0)
-			bullet_pool[i].scale = Vector3.ONE * (5.0 if big else (1.6 if gren else 1.0))
+			bullet_pool[i].scale = Vector3.ONE * (9.0 if big else (1.6 if gren else 1.0))
 			bullet_pool[i].material_override = air_mat if big else (gren_mat if gren else bullet_mat)
 			if list[i][5]:   # REX's fire arrow
 				if not lob_mats.has("arrow"):

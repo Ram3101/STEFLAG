@@ -57,6 +57,7 @@ var dash_dir := Vector2.RIGHT
 var skill2_cd := 0.0    # KAI's second skill (Q: wind)
 var ult_kills := 0      # KAI's X: kills since the last air blast (ready at 8)
 var lock_t := 0.0       # hit by an air blast: can't shoot
+var stun_t := 0.0       # hit by an air blast: can't move for a moment
 var crouching := false  # hold Ctrl: bend down and walk slowly
 var jump_t := 0.0       # Space: time left in the air
 const JUMP_TIME := 0.6
@@ -142,6 +143,7 @@ func _physics_process(delta: float) -> void:
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	skill2_cd = maxf(skill2_cd - delta, 0.0)
 	lock_t = maxf(lock_t - delta, 0.0)
+	stun_t = maxf(stun_t - delta, 0.0)
 	jump_t = maxf(jump_t - delta, 0.0)
 	wind_t = maxf(wind_t - delta, 0.0)
 	dash_t = maxf(dash_t - delta, 0.0)
@@ -177,6 +179,8 @@ func _physics_process(delta: float) -> void:
 		_player_control()
 	else:
 		_bot_control(delta)
+	if stun_t > 0:   # KAI's air blast: frozen in place
+		velocity = Vector2.ZERO
 	if knock.length() > 5:
 		velocity += knock
 		knock *= exp(-delta * 6.0)
@@ -706,6 +710,7 @@ func _respawn() -> void:
 	arrows_left = 0
 	wind_t = 0.0
 	lock_t = 0.0
+	stun_t = 0.0
 	jump_t = 0.0
 	crouching = false
 	knock = Vector2.ZERO

@@ -35,6 +35,11 @@ const CROW_SPEED := 560.0
 const CROW_DAMAGE := 25
 
 
+const HEAD_FROM := 0.78   # top part of the soldier is the head
+const LEGS_TO := 0.4
+const BODY_MULT := 0.6
+const LEGS_MULT := 0.45
+
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 0 if lob != "" else (1 if grenade else (1 | 2))   # units (and walls; a grenade bounces off walls itself)
@@ -160,6 +165,21 @@ func _hits_height(body) -> bool:
 	return h >= bottom - pad and h <= top + pad
 
 
+## Where the bullet hit: head = full damage, body = 60%, legs = 45%.
+## Flat shots (bots) count as body shots.
+func _part_mult(body) -> float:
+	if absf(pitch) < 0.01:
+		return BODY_MULT
+	var bottom: float = body.jump_h()
+	var tall: float = 0.9 if body.crouching else 1.3
+	var f := (h - bottom) / tall
+	if f >= HEAD_FROM:
+		return 1.0
+	if f >= LEGS_TO:
+		return BODY_MULT
+	return LEGS_MULT
+
+
 ## Grenade blast: 35-40 damage to enemies close by, and a small push back.
 func _explode() -> void:
 	if exploded:
@@ -195,7 +215,7 @@ func _on_body_entered(body: Node) -> void:
 				body.burn_t = BURN_TIME
 				body.burn_from = shooter
 		else:
-			body.take_hit(damage, shooter)
+			body.take_hit(maxi(1, int(round(damage * _part_mult(body)))), shooter)
 		queue_free()
 
 

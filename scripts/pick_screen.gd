@@ -13,8 +13,9 @@ const MODELS := {
 	"rapid": preload("res://scripts/rex_model.gd"),
 	"ghost": preload("res://scripts/shade_model.gd"),
 	"water": preload("res://scripts/kiff_model.gd"),
+	"nature": preload("res://scripts/nayar_model.gd"),
 }
-const CARD := 100.0
+const CARD := 75.0   # 4 per row (8 characters fit)
 const GOLD := Color(1.0, 0.85, 0.45)
 
 var game
@@ -111,7 +112,7 @@ func _process(delta: float) -> void:
 
 
 func _card_rect(i: int) -> Rect2:
-	return Rect2(Vector2(20 + (i % 3) * (CARD + 10), 92 + (i / 3) * (CARD + 10)), Vector2(CARD, CARD))
+	return Rect2(Vector2(20 + (i % 4) * (CARD + 10), 92 + (i / 4) * (CARD + 10)), Vector2(CARD, CARD))
 
 
 const LOCK_RECT := Rect2(520, 600, 240, 58)

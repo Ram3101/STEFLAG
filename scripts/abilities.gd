@@ -21,6 +21,9 @@ const LIST := {
 	"water":  {"char": "KIFF",  "role": "help", "name": "SUBMERGE + BARRIER", "price": 1850, "cd": 12.0, "time": 6.0, "color": Color(0.3, 0.8, 1.0),
 			"keys": true, "cd2": 15.0, "f_name": "SUBMERGE", "q_name": "BARRIER", "x_name": "TSUNAMI", "x_short": "TSUNAMI",
 			"desc": "F: go under the ground for up to 6 s, F again to come up (12 s).  Q: water wall slows enemies for 9 s (15 s).  X: pick a path on the map, a tsunami sweeps it (8 kills)."},
+	"nature": {"char": "NAYAR", "role": "defend", "name": "SKILLS SOON", "price": 1850, "cd": 10.0, "time": 0.0, "color": Color(0.45, 0.95, 0.35),
+			"keys": true, "cd2": 10.0, "f_name": "SOON", "q_name": "SOON", "x_name": "SOON", "x_short": "SOON",
+			"desc": "Nayar's skills are coming soon."},
 }
 const START_COINS := 300
 ## Free for every player (newbies too). New characters added later go to the shop.

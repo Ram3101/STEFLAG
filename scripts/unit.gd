@@ -323,6 +323,8 @@ func _player_control() -> void:
 					game.on_ability_used(self)
 			elif ability == "shield":
 				_use_ally_shield()
+			elif ability == "nature":
+				pass   # NAYAR: skills coming soon
 			else:
 				if dir == Vector2.ZERO:
 					dash_dir = aim_dir
@@ -354,10 +356,12 @@ func _player_control() -> void:
 					skill2_cd = a.get("cd2", 15.0)
 					game.add_tide(global_position + aim_dir * 80.0, aim_dir.orthogonal(), team)
 					game.on_ability_used(self)
+			elif ability == "nature":
+				pass
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water" and ability != "nature":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP

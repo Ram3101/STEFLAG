@@ -389,9 +389,9 @@ func _player_control() -> void:
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
 				game.on_ability_used(self)
-			elif ability == "eyes":   # ASSOX: the ocular domain
-				ult_kills = 0
-				game.assox_domain(self)
+			elif ability == "eyes":   # ASSOX: the ocular arena (only if enemies are close)
+				if game.assox_domain(self):
+					ult_kills = 0
 			elif ability == "nature":   # NAYAR: the ancient grove
 				ult_kills = 0
 				game.nayar_grove(self)
@@ -609,6 +609,17 @@ func _use_air_blast() -> void:
 # ---------- bots ----------
 
 func _bot_control(delta: float) -> void:
+	if game.in_arena_pos(global_position):   # ASSOX's arena: just fight
+		var foe = game.nearest_visible_enemy(self, 900.0)
+		velocity = Vector2.ZERO
+		if foe:
+			var to_f: Vector2 = foe.global_position - global_position
+			aim_dir = to_f.normalized()
+			velocity = (aim_dir * speed if to_f.length() > 170 else aim_dir.orthogonal() * speed * 0.6)
+			if fire_cd <= 0:
+				_shoot(aim_dir.rotated(randf_range(-0.16, 0.16)))
+				fire_cd = randf_range(0.45, 0.75)
+		return
 	think_t -= delta
 	if think_t <= 0:
 		think_t = randf_range(0.3, 0.45)

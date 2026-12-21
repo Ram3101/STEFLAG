@@ -25,8 +25,8 @@ const LIST := {
 			"keys": true, "cd2": 7.0, "f_name": "ROOT SNARE", "q_name": "TOXIC SPORE", "x_name": "ANCIENT GROVE", "x_short": "GROVE",
 			"desc": "F: roots slow enemies, 7 damage/s for 10 s (15 s).  Q: a toxic mushroom sprays enemies who come close (7 s).  X: ancient tree sends a wolf, fox and rabbit every 2 s (8 kills)."},
 	"eyes":   {"char": "ASSOX", "role": "attack", "name": "SIPHON + CAMERA", "price": 1850, "cd": 9.0, "time": 0.0, "color": Color(1.0, 0.75, 0.3),
-			"keys": true, "cd2": 10.0, "f_name": "SIPHON", "q_name": "CAMERA", "x_name": "DOMAIN", "x_short": "DOMAIN",
-			"desc": "F: an eye drains 5 HP/s from enemies it sees, 5 s (9 s).  Q: place a 360 camera eye, Q opens / closes its view (10 s if destroyed).  X: eye domain pulls enemies in, slows and blinds them (8 kills)."},
+			"keys": true, "cd2": 10.0, "f_name": "SIPHON", "q_name": "CAMERA", "x_name": "ARENA", "x_short": "ARENA",
+			"desc": "F: an eye drains 5 HP/s from enemies it sees, 5 s (9 s).  Q: place a 360 camera eye, Q opens / closes its view (10 s if destroyed).  X: takes you and nearby enemies to the eye arena, until you or they all die (8 kills)."},
 }
 const START_COINS := 300
 ## Free for every player (newbies too). New characters added later go to the shop.

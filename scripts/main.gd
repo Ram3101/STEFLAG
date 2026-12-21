@@ -199,6 +199,7 @@ func _ready() -> void:
 	cam2d.make_current()
 
 	_place_potions()
+	_build_arena()
 
 	for t in 2:
 		var f = Flag.new()
@@ -372,6 +373,8 @@ func _draw() -> void:
 
 
 func is_free(pos: Vector2) -> bool:
+	if in_arena_pos(pos):
+		return _arena_free(pos)
 	var c := cell_of(pos)
 	return astar.is_in_boundsv(c) and not astar.is_point_solid(c)
 
@@ -770,21 +773,22 @@ func _draw_skill_box() -> void:
 	if u.lock_t > 0:   # hit by an air blast
 		var lt := ("FROZEN + " if u.stun_t > 0 else "") + "GUN LOCKED  %ds" % ceili(u.lock_t)
 		var lf := ThemeDB.fallback_font
-		skill_box.draw_string_outline(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
-		skill_box.draw_string(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.6, 0.95, 1.0))
+		skill_box.draw_string_outline(lf, Vector2(0, -52), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+		skill_box.draw_string(lf, Vector2(0, -52), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.6, 0.95, 1.0))
 	if cam_view() != null:
 		var cf := ThemeDB.fallback_font
-		skill_box.draw_string_outline(cf, Vector2(0, -10), "CAMERA EYE  -  Q to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
-		skill_box.draw_string(cf, Vector2(0, -10), "CAMERA EYE  -  Q to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.8, 0.35))
-	elif u.lock_t <= 0 and domain_at(u.global_position, u.team) != null:
+		skill_box.draw_string_outline(cf, Vector2(0, -52), "CAMERA EYE  -  Q to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+		skill_box.draw_string(cf, Vector2(0, -52), "CAMERA EYE  -  Q to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.8, 0.35))
+	elif u.lock_t <= 0 and in_arena_pos(u.global_position):
+		var at := "OCULAR ARENA  -  " + ("win to get out" if u.ability == "eyes" else "beat Assox to get out")
 		var df := ThemeDB.fallback_font
-		skill_box.draw_string_outline(df, Vector2(0, -10), "CAUGHT IN THE DOMAIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
-		skill_box.draw_string(df, Vector2(0, -10), "CAUGHT IN THE DOMAIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.75, 0.3))
+		skill_box.draw_string_outline(df, Vector2(0, -52), at, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+		skill_box.draw_string(df, Vector2(0, -52), at, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.75, 0.3))
 	elif u.lock_t <= 0 and (u.stun_t > 0 or u.slow_t > 0 or in_roots(u.global_position, u.team)):   # NAYAR's animals / roots
 		var st := ("SNARED  %.1fs" % u.stun_t) if u.stun_t > 0 else "SLOWED"
 		var sf := ThemeDB.fallback_font
-		skill_box.draw_string_outline(sf, Vector2(0, -10), st, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
-		skill_box.draw_string(sf, Vector2(0, -10), st, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.7, 1.0, 0.4))
+		skill_box.draw_string_outline(sf, Vector2(0, -52), st, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+		skill_box.draw_string(sf, Vector2(0, -52), st, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.7, 1.0, 0.4))
 	var a: Dictionary = Abilities.LIST[u.ability]
 	if a.get("keys", false):
 		# KAI / BRUNO: three boxes, F, Q and X
@@ -1479,6 +1483,7 @@ func _process(delta: float) -> void:
 	blasts = blasts.filter(func(b): return b[1] < 0.45)
 	_update_zones(delta)
 	_update_critters(delta)
+	_update_arena()
 	_update_waves(delta)
 	_update_recall_ui(delta)
 	fx_layer.queue_redraw()
@@ -2416,13 +2421,6 @@ func cam_view() -> Variant:
 	return c[0] if c != null and c[7] else null
 
 
-func assox_domain(u) -> void:
-	if together and not is_host:
-		return
-	zones.append([ahead_spot(u, 160.0), "domain", u.team, DOMAIN_TIME, 0.3, units.find(u)])
-	on_ability_used(u)
-
-
 ## Middle of an enemy domain this spot is inside (null if none).
 func domain_at(p: Vector2, team: int) -> Variant:
 	for z in zones:
@@ -2445,6 +2443,98 @@ func _eye_tick(c: Array) -> void:
 	for u in _enemies_in(c[0], c[2], SIPHON_RANGE):
 		if _can_see(c[0], u.global_position):
 			u.take_hit(SIPHON_DAMAGE, owner)
+
+
+# ---------- ASSOX's X: the ocular arena ----------
+# Assox and every enemy near him are taken to an arena far away from the map.
+# They all come back to where they were when Assox dies, or when all of those enemies die.
+const ARENA_HALF := 9            # the arena is 18 x 18 tiles
+var arena_center := Vector2.ZERO
+var arena := {}                  # {"owner": index, "victims": [indexes], "back": {index: position}}
+
+
+## Far to the right of the map (the same spot on every computer).
+func arena_spot() -> Vector2:
+	return Vector2((mcols + 60) * TILE, mrows * TILE / 2.0).floor()
+
+
+func _build_arena() -> void:
+	arena_center = arena_spot()
+	for ty in range(-ARENA_HALF, ARENA_HALF):
+		for tx in range(-ARENA_HALF, ARENA_HALF):
+			var edge := tx == -ARENA_HALF or ty == -ARENA_HALF or tx == ARENA_HALF - 1 or ty == ARENA_HALF - 1
+			if not edge and not _arena_pillar(tx, ty):
+				continue
+			var body := StaticBody2D.new()
+			body.collision_layer = 2
+			body.collision_mask = 0
+			body.position = arena_center + Vector2(tx * TILE + TILE / 2.0, ty * TILE + TILE / 2.0)
+			var cs := CollisionShape2D.new()
+			var shape := RectangleShape2D.new()
+			shape.size = Vector2(TILE, TILE)
+			cs.shape = shape
+			body.add_child(cs)
+			add_child(body)
+
+
+## Four small pillars to hide behind.
+static func _arena_pillar(tx: int, ty: int) -> bool:
+	return (tx == -4 or tx == 3) and (ty == -4 or ty == 3)
+
+
+func in_arena_pos(p: Vector2) -> bool:
+	var d := p - arena_center
+	return absf(d.x) < ARENA_HALF * TILE and absf(d.y) < ARENA_HALF * TILE
+
+
+## Free floor inside the arena (for grenades, animals and eyes).
+func _arena_free(pos: Vector2) -> bool:
+	var tx := floori((pos.x - arena_center.x) / TILE)
+	var ty := floori((pos.y - arena_center.y) / TILE)
+	return tx > -ARENA_HALF and ty > -ARENA_HALF and tx < ARENA_HALF - 1 and ty < ARENA_HALF - 1 and not _arena_pillar(tx, ty)
+
+
+## X: returns true if it worked (there must be enemies close to Assox).
+func assox_domain(u) -> bool:
+	if together and not is_host:
+		return false
+	if not arena.is_empty():
+		return false   # an arena fight is already going on
+	var near := _enemies_in(u.global_position, u.team, DOMAIN_R)
+	if near.is_empty():
+		return false
+	var me_i := units.find(u)
+	arena = {"owner": me_i, "victims": [], "back": {}}
+	var all: Array = [u] + near
+	for v in all:
+		var i := units.find(v)
+		arena.back[i] = v.global_position
+		if v.carrying:   # the flag stays on the map
+			drop_flag(v.carrying, v.global_position)
+		v.velocity = Vector2.ZERO
+		v.knock = Vector2.ZERO
+		if v != u:
+			arena.victims.append(i)
+	zones.append([u.global_position, "shadow", u.team, 0.8, 99.0])   # a flash where they vanish
+	u.global_position = arena_center + Vector2(-6 * TILE, 0)
+	for k in near.size():
+		near[k].global_position = arena_center + Vector2(6 * TILE, (k - (near.size() - 1) / 2.0) * 2.5 * TILE)
+	on_ability_used(u)
+	return true
+
+
+func _update_arena() -> void:
+	if arena.is_empty() or (together and not is_host):
+		return
+	arena.victims = arena.victims.filter(func(i): return i < units.size() and units[i].alive and not units[i].gone)
+	var o = units[arena.owner] if arena.owner < units.size() else null
+	if o == null or not o.alive or o.gone or arena.victims.is_empty() or game_over:
+		for i in arena.back:   # everyone still standing goes back to where they were
+			var u = units[i]
+			if u.alive and not u.gone and in_arena_pos(u.global_position):
+				u.global_position = arena.back[i]
+				u.velocity = Vector2.ZERO
+		arena = {}
 
 
 # X: SHADE opens the map, clicks a spot and teleports there after 1.2 s (like a shadow step).

@@ -291,10 +291,10 @@ func refresh() -> void:
 	var list := []
 	if game.together and not game.is_host:
 		for b in game.net_bullets:
-			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75, b[5] if b.size() > 5 else "", b.size() > 6 and b[6]])
+			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75, b[5] if b.size() > 5 else "", b.size() > 6 and b[6], b.size() > 8 and b[8], b[7] if b.size() > 7 else Vector2.RIGHT])
 	else:
 		for b in game.get_tree().get_nodes_in_group("bullets"):
-			list.append([b.global_position, b.air, b.grenade, b.h, b.lob, b.arrow])
+			list.append([b.global_position, b.air, b.grenade, b.h, b.lob, b.arrow, b.crow, b.dir])
 	if gren_mat == null:
 		gren_mat = _mat(Color(0.25, 0.35, 0.18))
 		blast_mat = _mat(Color(1.0, 0.65, 0.2, 0.6))
@@ -345,7 +345,76 @@ func refresh() -> void:
 					lob_mats[lob] = _glow(Color(1.0, 1.0, 0.75)) if lob == "flash" else _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
 				bullet_pool[i].scale = Vector3.ONE * 1.8
 				bullet_pool[i].material_override = lob_mats[lob]
+			if list[i][6]:   # SHADE's crows: drawn as a flock below
+				bullet_pool[i].visible = false
+	_refresh_crows(list)
 	_refresh_zones()
+
+
+## SHADE's F: a small flock of black crows with purple eyes, flapping.
+var crow_pool := []
+var crow_mat: StandardMaterial3D = null
+func _refresh_crows(list: Array) -> void:
+	var cs := list.filter(func(b): return b[6])
+	if crow_mat == null:
+		crow_mat = _mat(Color(0.06, 0.03, 0.09))
+	while crow_pool.size() < cs.size():
+		var flock := Node3D.new()
+		for j in 5:
+			var bird := Node3D.new()
+			var body := MeshInstance3D.new()
+			var bm := SphereMesh.new()
+			bm.radius = 0.07
+			bm.height = 0.2
+			body.mesh = bm
+			body.rotation.x = PI / 2
+			body.material_override = crow_mat
+			bird.add_child(body)
+			for side in [-1, 1]:
+				var w := MeshInstance3D.new()
+				var wm := BoxMesh.new()
+				wm.size = Vector3(0.24, 0.02, 0.1)
+				w.mesh = wm
+				w.material_override = crow_mat
+				w.position = Vector3(side * 0.12, 0, 0)
+				bird.add_child(w)
+			var eye := MeshInstance3D.new()
+			var em := SphereMesh.new()
+			em.radius = 0.025
+			em.height = 0.05
+			eye.mesh = em
+			eye.material_override = _glow(Color(0.75, 0.4, 1.0))
+			eye.position = Vector3(0, 0.02, -0.1)
+			bird.add_child(eye)
+			flock.add_child(bird)
+		var haze := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 0.35
+		hm.height = 0.5
+		haze.mesh = hm
+		var hmat := _mat(Color(0.4, 0.1, 0.65, 0.25))
+		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		haze.material_override = hmat
+		flock.add_child(haze)
+		world.add_child(flock)
+		crow_pool.append(flock)
+	var t := Time.get_ticks_msec() / 1000.0
+	for i in crow_pool.size():
+		var flock: Node3D = crow_pool[i]
+		flock.visible = i < cs.size()
+		if i >= cs.size():
+			continue
+		var d: Vector2 = cs[i][7]
+		flock.position = _to3(cs[i][0], cs[i][3])
+		flock.scale = Vector3.ONE * 1.7
+		flock.rotation.y = atan2(-d.x, -d.y) if d != Vector2.ZERO else 0.0
+		for j in 5:
+			var bird: Node3D = flock.get_child(j)
+			bird.position = Vector3((j - 2) * 0.16, sin(t * 7.0 + j * 1.7) * 0.06 + (j % 2) * 0.08, absf(j - 2) * 0.14)
+			var flap := sin(t * 28.0 + j) * 0.7
+			bird.get_child(1).rotation.z = flap
+			bird.get_child(2).rotation.z = -flap
 
 
 ## REX's sun beam: a long glowing bar from his gun to where it stops.
@@ -426,6 +495,10 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(fr, fr, fr)
 			cloud.position.y = 0.9
 			cm.albedo_color = Color(1.0, 1.0, 0.85, 0.9 * (1.0 - k))
+		elif z[1] == "shadow":   # SHADE's shadow step: a dark purple column
+			cloud.scale = Vector3(r, 1.3, r)
+			cloud.position.y = 0.9
+			cm.albedo_color = Color(0.3, 0.06, 0.5, 0.6 * a)
 		elif z[1] == "pollen":
 			cloud.scale = Vector3(r, r * 0.7, r)
 			cloud.position.y = 0.4

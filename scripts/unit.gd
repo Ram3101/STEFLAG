@@ -70,6 +70,8 @@ var shield_t := 0.0
 var armor := 0.0      # BRUNO's shields: extra HP lost before real HP (50 per shield)
 const ARMOR_MAX := 200.0
 var ghost_t := 0.0
+var tp_t := 0.0          # SHADE's X: shadow step, teleports when it reaches 0
+var tp_to := Vector2.ZERO
 var rapid_t := 0.0
 # REX: F flash (blinds), Q fire bow (3 arrows + burning), X sun beam
 var blind_t := 0.0
@@ -142,6 +144,13 @@ func _physics_process(delta: float) -> void:
 	dash_t = maxf(dash_t - delta, 0.0)
 	shield_t = maxf(shield_t - delta, 0.0)
 	ghost_t = maxf(ghost_t - delta, 0.0)
+	if tp_t > 0:
+		tp_t -= delta
+		if tp_t <= 0:
+			tp_t = 0.0
+			if alive and not gone and game.is_free(tp_to):
+				global_position = tp_to
+				velocity = Vector2.ZERO
 	rapid_t = maxf(rapid_t - delta, 0.0)
 	blind_t = maxf(blind_t - delta, 0.0)
 	if burn_t > 0:   # burning: -3 HP every half second
@@ -278,6 +287,9 @@ func _player_control() -> void:
 			elif ability == "rapid":
 				skill_cd = a.cd
 				_throw_lob("flash")
+			elif ability == "ghost":
+				skill_cd = a.cd
+				_throw_crows()
 			elif ability == "shield":
 				_use_ally_shield()
 			else:
@@ -301,10 +313,15 @@ func _player_control() -> void:
 					arrows_left = 3
 					arrow_t = 0.0
 					game.on_ability_used(self)
+			elif ability == "ghost":
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 15.0)
+					ghost_t = a.time
+					game.on_ability_used(self)
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -321,11 +338,13 @@ func _player_control() -> void:
 		_use_ability()
 	if dash_t > 0:
 		velocity = dash_dir * speed * 4.5
+	if tp_t > 0:   # SHADE's X: standing still while the shadow step charges
+		velocity = Vector2.ZERO
 	var aim: Vector2 = inp.get("aim", Vector2.ZERO)
 	if aim != Vector2.ZERO:
 		aim_dir = aim.normalized()
 	aim_pitch = inp.get("pitch", 0.0)
-	if inp.get("fire", false) and fire_cd <= 0:
+	if inp.get("fire", false) and fire_cd <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 		_shoot(aim_dir)
 		fire_cd = 0.22 * (0.4 if rapid_t > 0 else 1.0)
 
@@ -401,6 +420,20 @@ func _use_ally_shield() -> void:
 		return
 	best.armor = minf(best.armor + 50.0, ARMOR_MAX)
 	skill_cd = Abilities.LIST[ability].cd
+	game.on_ability_used(self)
+
+
+## SHADE's F: a swarm of crows that flies at the nearest enemy in front (25 damage).
+func _throw_crows() -> void:
+	var b = BulletScript.new()
+	b.team = team
+	b.shooter = self
+	b.dir = aim_dir
+	b.crow = true
+	b.pitch = 0.0
+	b.h = 1.1
+	b.position = global_position + aim_dir * (RADIUS + 10)
+	game.add_child(b)
 	game.on_ability_used(self)
 
 
@@ -653,6 +686,7 @@ func _respawn() -> void:
 	shield_t = 0.0
 	armor = 0.0
 	ghost_t = 0.0
+	tp_t = 0.0
 	rapid_t = 0.0
 	blind_t = 0.0
 	burn_t = 0.0

@@ -28,6 +28,9 @@ var arrow := false       # REX's Q: fire arrow, 25 damage + burning
 const ARROW_SPEED := 900.0
 const BURN_TIME := 2.5
 const FLASH_RANGE := 280.0
+var crow := false        # SHADE's F: crow swarm, flies at an enemy's face, 25 damage
+const CROW_SPEED := 560.0
+const CROW_DAMAGE := 25
 
 
 func _ready() -> void:
@@ -49,9 +52,11 @@ func _ready() -> void:
 		vh = _speed() / 32.0 * sin(pitch)
 		if arrow:
 			life = 1.0
+		if crow:
+			life = 1.4
 	var cs := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
-	shape.radius = 12 if air else 3
+	shape.radius = 12 if (air or crow) else 3
 	cs.shape = shape
 	add_child(cs)
 	body_entered.connect(_on_body_entered)
@@ -98,6 +103,9 @@ func _physics_process(delta: float) -> void:
 		if life <= 0:
 			_explode()
 		return
+	if crow:
+		_steer_crows(delta)
+		queue_redraw()
 	position += dir * _speed() * cos(pitch) * delta
 	h += vh * delta
 	if h < 0.0:   # hit the ground
@@ -110,6 +118,24 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+## Crows turn toward the closest enemy in front of them.
+func _steer_crows(delta: float) -> void:
+	var g = shooter.game if is_instance_valid(shooter) else null
+	if g == null:
+		return
+	var best = null
+	var best_d := 450.0
+	for u in g.units:
+		if u.team == team or not u.alive or u.gone or u.ghost_t > 0:
+			continue
+		var to: Vector2 = u.global_position - position
+		if to.length() < best_d and to.normalized().dot(dir) > 0.3:
+			best_d = to.length()
+			best = u
+	if best:
+		dir = dir.lerp((best.global_position - position).normalized(), minf(1.0, 7.0 * delta)).normalized()
+
+
 func _enemy_near(g, r: float) -> bool:
 	for u in g.units:
 		if u.team != team and u.alive and u.global_position.distance_to(position) < r:
@@ -118,7 +144,7 @@ func _enemy_near(g, r: float) -> bool:
 
 
 func _speed() -> float:
-	return AIR_SPEED if air else (ARROW_SPEED if arrow else SPEED)
+	return AIR_SPEED if air else (ARROW_SPEED if arrow else (CROW_SPEED if crow else SPEED))
 
 
 ## Is the bullet at the soldier's height? (feet to head; lower when crouching, higher in a jump)
@@ -155,10 +181,12 @@ func _on_body_entered(body: Node) -> void:
 		return   # rolls past soldiers; Bruno blows it up with Q (or after 5 s)
 	if body is StaticBody2D:
 		queue_free()
-	elif body.has_method("take_hit") and body.team != team and body.alive and _hits_height(body):
+	elif body.has_method("take_hit") and body.team != team and body.alive and (crow or _hits_height(body)):
 		if air:
 			if body.shield_t <= 0:
 				body.lock_t = LOCK_TIME
+		elif crow:
+			body.take_hit(CROW_DAMAGE, shooter)
 		elif arrow:
 			body.take_hit(DAMAGE, shooter)
 			if body.shield_t <= 0:
@@ -182,6 +210,9 @@ func _draw() -> void:
 	if arrow:
 		draw_arrow(self, Vector2.ZERO, dir)
 		return
+	if crow:
+		draw_crows(self, Vector2.ZERO, dir, life)
+		return
 	draw_circle(Vector2.ZERO, 3.5, Color(1, 0.95, 0.5) if team == 0 else Color(1, 0.7, 0.3))
 
 
@@ -199,6 +230,17 @@ static func draw_grenade(ci: CanvasItem, c: Vector2, t: float) -> void:
 	ci.draw_circle(c + Vector2(-1.5, -1.5), 2.5, Color(0.45, 0.55, 0.35))
 	if fmod(t * 8.0, 1.0) < 0.5:
 		ci.draw_circle(c + Vector2(0, -6), 2, Color(1, 0.2, 0.1))
+
+
+## Shade's crow swarm (also used on friends' screens).
+static func draw_crows(ci: CanvasItem, c: Vector2, d: Vector2, t: float) -> void:
+	ci.draw_circle(c, 14, Color(0.45, 0.15, 0.7, 0.25))
+	var side := Vector2(-d.y, d.x)
+	for i in 5:
+		var p: Vector2 = c + side * (i - 2) * 6.0 - d * absf(i - 2) * 5.0
+		var flap := sin(t * 30.0 + i) * 3.0
+		ci.draw_polyline(PackedVector2Array([p - d * 3 + side * 5 + d * flap * 0.3, p, p - d * 3 - side * 5 - d * flap * 0.3]), Color(0.08, 0.04, 0.12), 2.5)
+		ci.draw_circle(p, 1.5, Color(0.7, 0.4, 1.0))
 
 
 ## Rex's fire arrow (also used on friends' screens).

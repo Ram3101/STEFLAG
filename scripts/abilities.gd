@@ -15,8 +15,9 @@ const LIST := {
 	"rapid":  {"char": "REX",   "role": "help", "name": "FLASH + FIRE BOW", "price": 0, "cd": 10.0, "time": 0.0,  "color": Color(1.0, 0.6, 0.2),
 			"keys": true, "cd2": 15.0, "f_name": "FLASH", "q_name": "FIRE BOW", "x_name": "SUN BEAM", "x_short": "BEAM",
 			"desc": "F: sunlight flash blinds enemies (10 s).  Q: fire bow, 3 arrows of 25 + burning (15 s).  X: light beam you can steer, 40 damage (8 kills)."},
-	"ghost":  {"char": "SHADE", "role": "attack", "name": "GHOST",      "price": 0, "cd": 22.0, "time": 4.0,  "color": Color(0.8, 0.6, 1.0),
-			"desc": "Enemies can't see you for 4 seconds."},
+	"ghost":  {"char": "SHADE", "role": "attack", "name": "CROWS + VANISH", "price": 0, "cd": 10.0, "time": 5.0,  "color": Color(0.8, 0.6, 1.0),
+			"keys": true, "cd2": 15.0, "f_name": "CROWS", "q_name": "VANISH", "x_name": "SHADOW STEP", "x_short": "STEP",
+			"desc": "F: crow swarm flies at an enemy, 25 damage (10 s).  Q: invisible for 5 s (15 s).  X: pick a spot on the map and teleport there (8 kills)."},
 }
 const START_COINS := 300
 ## Free for every player (newbies too). New characters added later go to the shop.

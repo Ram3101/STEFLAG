@@ -705,14 +705,15 @@ func _draw_skill_box() -> void:
 		var bruno: bool = u.ability == "shield"
 		var mia: bool = u.ability == "heal"
 		var rex: bool = u.ability == "rapid"
+		var shade: bool = u.ability == "ghost"
 		var tw := skill_box.size.x / 3.0 - 4
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", a.f_name, u.skill_cd, a.cd, a.color, u.ability)
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else Color(0.7, 0.95, 1.0)))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else "wind")))
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", a.f_name, u.skill_cd, a.cd, a.color, "crows" if shade else u.ability)
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else Color(0.7, 0.95, 1.0))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else "wind"))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else Color(0.6, 1.0, 1.0)))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else Color(0.6, 1.0, 1.0))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -723,6 +724,12 @@ func _draw_skill_box() -> void:
 			var bcol := xc if xready else Color(0.6, 0.6, 0.6)
 			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), Color(bcol, 0.4), 8)
 			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), bcol, 3)
+		elif shade:   # shadow step: a dark swirl
+			var sc := xr.position + Vector2(16, xr.size.y / 2)
+			var scol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_circle(sc, 9, Color(0.15, 0.05, 0.25))
+			skill_box.draw_arc(sc, 9, 0.3, TAU - 0.9, 16, scol, 2.5)
+			skill_box.draw_arc(sc, 4.5, 2.0, TAU + 0.6, 12, scol, 2)
 		elif mia:   # recall: arrow coming back
 			var ic := xr.position + Vector2(16, xr.size.y / 2)
 			var cc := xc if xready else Color(0.6, 0.6, 0.6)
@@ -768,6 +775,10 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		skill_box.draw_arc(ic + Vector2(4, 0), 11, PI * 0.6, PI * 1.4, 12, ic_col, 2.5)
 		skill_box.draw_line(ic + Vector2(-8, 0), ic + Vector2(10, 0), ic_col, 2)
 		skill_box.draw_circle(ic + Vector2(10, 0), 2.5, Color(1.0, 0.4, 0.1) if is_ready else ic_col)
+	elif icon == "crows":
+		for i in 3:
+			var cp := ic + Vector2(-7 + i * 7, -4 + (i % 2) * 7)
+			skill_box.draw_polyline(PackedVector2Array([cp + Vector2(-5, -3), cp, cp + Vector2(5, -3)]), ic_col, 2.5)
 	elif icon == "grenade":
 		skill_box.draw_circle(ic, 7, ic_col.darkened(0.4))
 		skill_box.draw_rect(Rect2(ic + Vector2(-2, -11), Vector2(4, 5)), ic_col)
@@ -1571,13 +1582,13 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
 	var bs := []
 	for b in get_tree().get_nodes_in_group("bullets"):
-		bs.append([b.global_position, b.team, b.air, b.grenade, b.h, b.lob, b.arrow, b.dir])
+		bs.append([b.global_position, b.team, b.air, b.grenade, b.h, b.lob, b.arrow, b.dir, b.crow])
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)
@@ -1624,6 +1635,8 @@ func net_state(st: Array) -> void:
 			u.blind_t = d[27]
 			u.burn_t = d[28]
 			u.beam_t = d[29]
+		if d.size() > 30:
+			u.tp_t = d[30]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -1679,6 +1692,9 @@ func _draw_net_bullets() -> void:
 			continue
 		if b.size() > 2 and b[2]:
 			Bullet.draw_air(bullet_layer, b[0], Time.get_ticks_msec() / 1000.0)
+			continue
+		if b.size() > 8 and b[8]:
+			Bullet.draw_crows(bullet_layer, b[0], b[7], Time.get_ticks_msec() / 1000.0)
 			continue
 		if b.size() > 6 and b[6]:
 			Bullet.draw_arrow(bullet_layer, b[0], b[7] if b.size() > 7 else Vector2.RIGHT)
@@ -1837,7 +1853,7 @@ func add_zone(kind: String, p: Vector2, team: int) -> void:
 
 
 func zone_radius(kind: String) -> float:
-	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else POTION_R)
+	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
 ## REX's F: the ball of sunlight bursts. Enemies who can see it are blinded
@@ -1876,7 +1892,7 @@ func _update_zones(delta: float) -> void:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
 				z[4] = 1.0 if z[1] == "pollen" else 0.5
 				for u in units:
-					if z[1] == "flash":
+					if z[1] == "flash" or z[1] == "shadow":
 						break
 					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < zone_radius(z[1]):
 						u.hp = mini(Unit.MAX_HP, u.hp + 5)
@@ -1893,8 +1909,11 @@ func _update_zones(delta: float) -> void:
 	var me = _local_unit()
 	var pt := pollen_team_at(me.global_position) if me and me.alive else -1
 	var blind: float = me.blind_t if me and me.alive else 0.0
-	pollen_fog.visible = pt != -1 or blind > 0
-	if blind > 0:   # blinded by REX's flash: white screen that fades
+	var tp: float = me.tp_t if me and me.alive else 0.0
+	pollen_fog.visible = pt != -1 or blind > 0 or tp > 0
+	if tp > 0:   # SHADE's shadow step: the screen goes dark purple, then you are there
+		pollen_fog.color = Color(0.12, 0.02, 0.2, clampf(1.0 - tp / 1.2, 0.3, 0.92))
+	elif blind > 0:   # blinded by REX's flash: white screen that fades
 		pollen_fog.color = Color(1.0, 1.0, 0.95, clampf(blind / 0.8, 0.0, 1.0) * 0.98)
 	elif pt != -1:
 		var wob := 0.04 * sin(Time.get_ticks_msec() / 300.0)
@@ -1910,6 +1929,11 @@ func _draw_zones() -> void:
 			var k: float = 1.0 - z[3] / 0.35
 			fx_layer.draw_circle(z[0], lerpf(15.0, Bullet.FLASH_RANGE * 0.5, k), Color(1.0, 1.0, 0.8, 0.6 * (1.0 - k)))
 			fx_layer.draw_circle(z[0], 14, Color(1, 1, 1, 1.0 - k))
+		elif z[1] == "shadow":   # SHADE's shadow step: dark swirl where she leaves and arrives
+			fx_layer.draw_circle(z[0], r, Color(0.2, 0.05, 0.35, 0.55 * a))
+			for i in 3:
+				var sa := t * 4.0 + i * TAU / 3
+				fx_layer.draw_arc(z[0], r - 6 - i * 8, sa, sa + 2.4, 14, Color(0.7, 0.4, 1.0, 0.9 * a), 3)
 		elif z[1] == "pollen":
 			fx_layer.draw_circle(z[0], r, Color(1.0, 0.75, 0.86, 0.82 * a))
 			for i in 10:
@@ -1923,6 +1947,126 @@ func _draw_zones() -> void:
 			fx_layer.draw_rect(Rect2(z[0] + Vector2(-14, -4), Vector2(28, 8)), Color(0.6, 1.0, 0.7, 0.8 * a))
 
 
+# X: SHADE opens the map, clicks a spot and teleports there after 1.2 s (like a shadow step).
+var tp_map: Control = null
+var tp_hover := Vector2(-1, -1)
+const TP_TIME := 1.2
+
+
+func _tp_rect() -> Rect2:
+	var world := Vector2(mcols, mrows) * TILE
+	var s := minf(1120.0 / world.x, 560.0 / world.y)
+	var sz := world * s
+	return Rect2(Vector2(640, 380) - sz / 2.0, sz)
+
+
+func _open_tp() -> void:
+	if tp_map == null:
+		var l := CanvasLayer.new()
+		l.layer = 4
+		add_child(l)
+		tp_map = Control.new()
+		tp_map.size = Vector2(COLS * TILE, ROWS * TILE)
+		tp_map.mouse_filter = Control.MOUSE_FILTER_STOP
+		tp_map.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		l.add_child(tp_map)
+		tp_map.draw.connect(_draw_tp)
+		tp_map.gui_input.connect(_tp_input)
+	tp_map.visible = true
+	tp_hover = Vector2(-1, -1)
+	tp_map.queue_redraw()
+
+
+func _tp_world(mp: Vector2) -> Vector2:
+	var r := _tp_rect()
+	return (mp - r.position) / r.size * Vector2(mcols, mrows) * TILE
+
+
+func _tp_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion:
+		tp_hover = ev.position
+		tp_map.queue_redraw()
+	elif ev is InputEventMouseButton and ev.pressed:
+		if ev.button_index == MOUSE_BUTTON_RIGHT:
+			tp_map.visible = false
+			return
+		if ev.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if not _tp_rect().has_point(ev.position):
+			return
+		var p := _tp_world(ev.position)
+		if not is_free(p):
+			show_msg("You can't go into a wall", 1.2)
+			return
+		p = (Vector2(cell_of(p)) + Vector2(0.5, 0.5)) * TILE
+		tp_map.visible = false
+		var me = _local_unit()
+		if me == null:
+			return
+		if together and not is_host:
+			net_shade_tp.rpc_id(1, p)
+		else:
+			shade_tp(units.find(me), p)
+
+
+func shade_tp(i: int, p: Vector2) -> void:
+	if i < 0 or i >= units.size():
+		return
+	var u = units[i]
+	if not u.alive or u.gone or u.ability != "ghost" or u.ult_kills < ULT_KILLS or u.tp_t > 0 or not is_free(p):
+		return
+	u.ult_kills = 0
+	u.tp_t = TP_TIME
+	u.tp_to = p
+	zones.append([u.global_position, "shadow", u.team, TP_TIME + 0.4, 99.0])
+	zones.append([p, "shadow", u.team, TP_TIME + 0.4, 99.0])
+	on_ability_used(u)
+
+
+@rpc("any_peer", "reliable")
+func net_shade_tp(p: Vector2) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for i in units.size():
+		if units[i].peer_id == id:
+			shade_tp(i, p)
+
+
+func _draw_tp() -> void:
+	var c := tp_map
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.03, 0.0, 0.06, 0.82))
+	var f := ThemeDB.fallback_font
+	var title := "SHADOW STEP  -  click where to go   (Esc / right click: cancel)"
+	c.draw_string_outline(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, 6, Color.BLACK)
+	c.draw_string(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, Color(0.85, 0.65, 1.0))
+	var r := _tp_rect()
+	if minimap_tex:
+		c.draw_texture_rect(minimap_tex, r, false)
+	c.draw_rect(r, Color(0.75, 0.5, 1.0), false, 2)
+	var k := r.size.x / (mcols * TILE)
+	for i in flags.size():
+		var fp: Vector2 = r.position + flags[i].global_position * k
+		c.draw_rect(Rect2(fp - Vector2(7, 7), Vector2(14, 14)), Color.BLACK)
+		c.draw_rect(Rect2(fp - Vector2(5, 5), Vector2(10, 10)), TEAM_COLORS[i].lightened(0.2))
+	var mine := _my_team()
+	for u in units:
+		if u.team != mine or not u.alive or u.gone:
+			continue
+		var p: Vector2 = r.position + u.global_position * k
+		var me: bool = u.is_player and u.is_local()
+		c.draw_circle(p, 8 if me else 6, Color.WHITE if me else Color.BLACK)
+		c.draw_circle(p, 6 if me else 5, TEAM_COLORS[mine])
+	if r.has_point(tp_hover):
+		var ok := is_free(_tp_world(tp_hover))
+		var col := Color(0.75, 0.45, 1.0) if ok else Color(1, 0.3, 0.3)
+		c.draw_arc(tp_hover, 14, 0, TAU, 24, col, 3)
+		c.draw_circle(tp_hover, 4, col)
+		if not ok:
+			c.draw_line(tp_hover + Vector2(-8, -8), tp_hover + Vector2(8, 8), col, 3)
+			c.draw_line(tp_hover + Vector2(8, -8), tp_hover + Vector2(-8, 8), col, 3)
+
+
 # X: Mia picks a teammate on a panel; that teammate answers Yes / No.
 var recall_panel: PanelContainer = null
 var recall_list := []          # unit indexes shown on the panel (keys 1..4)
@@ -1932,7 +2076,7 @@ var ask_t := 0.0
 
 
 func recall_ui_open() -> bool:
-	return (recall_panel != null and recall_panel.visible) or (ask_panel != null and ask_panel.visible)
+	return (recall_panel != null and recall_panel.visible) or (ask_panel != null and ask_panel.visible) or (tp_map != null and tp_map.visible)
 
 
 func _recall_key(key: int) -> bool:
@@ -1952,8 +2096,19 @@ func _recall_key(key: int) -> bool:
 			_pick_recall(recall_list[i])
 			return true
 		return false
+	if tp_map != null and tp_map.visible:
+		if key == KEY_ESCAPE or key == KEY_X:
+			tp_map.visible = false
+			return true
+		return false
 	if key == KEY_X and not game_over:
 		var me = _local_unit()
+		if me and me.alive and me.ability == "ghost":
+			if me.ult_kills < ULT_KILLS:
+				show_msg("SHADOW STEP needs %d more kills" % (ULT_KILLS - me.ult_kills), 1.5)
+			elif me.tp_t <= 0:
+				_open_tp()
+			return true
 		if me and me.alive and me.ability == "heal":
 			if me.ult_kills < ULT_KILLS:
 				show_msg("RECALL needs %d more kills" % (ULT_KILLS - me.ult_kills), 1.5)

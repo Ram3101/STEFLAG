@@ -18,7 +18,7 @@ const LIST := {
 	"ghost":  {"char": "SHADE", "role": "attack", "name": "CROWS + VANISH", "price": 0, "cd": 10.0, "time": 5.0,  "color": Color(0.8, 0.6, 1.0),
 			"keys": true, "cd2": 15.0, "f_name": "CROWS", "q_name": "VANISH", "x_name": "SHADOW STEP", "x_short": "STEP",
 			"desc": "F: crow swarm flies at an enemy, 25 damage (10 s).  Q: invisible for 5 s (15 s).  X: pick a spot on the map and teleport there (8 kills)."},
-	"water":  {"char": "KIFF",  "role": "defend", "name": "SUBMERGE + BARRIER", "price": 1850, "cd": 12.0, "time": 6.0, "color": Color(0.3, 0.8, 1.0),
+	"water":  {"char": "KIFF",  "role": "help", "name": "SUBMERGE + BARRIER", "price": 1850, "cd": 12.0, "time": 6.0, "color": Color(0.3, 0.8, 1.0),
 			"keys": true, "cd2": 15.0, "f_name": "SUBMERGE", "q_name": "BARRIER", "x_name": "TSUNAMI", "x_short": "TSUNAMI",
 			"desc": "F: go under the ground for up to 6 s, F again to come up (12 s).  Q: water wall slows enemies for 9 s (15 s).  X: pick a path on the map, a tsunami sweeps it (8 kills)."},
 }

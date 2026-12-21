@@ -14,6 +14,7 @@ const MODELS := {
 	"ghost": preload("res://scripts/shade_model.gd"),
 	"water": preload("res://scripts/kiff_model.gd"),
 	"nature": preload("res://scripts/nayar_model.gd"),
+	"eyes": preload("res://scripts/assox_model.gd"),
 }
 const CARD := 75.0   # 4 per row (8 characters fit)
 const GOLD := Color(1.0, 0.85, 0.45)

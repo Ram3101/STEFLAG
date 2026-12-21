@@ -12,6 +12,7 @@ const RexModel = preload("res://scripts/rex_model.gd")
 const ShadeModel = preload("res://scripts/shade_model.gd")
 const KiffModel = preload("res://scripts/kiff_model.gd")
 const NayarModel = preload("res://scripts/nayar_model.gd")
+const AssoxModel = preload("res://scripts/assox_model.gd")
 const Unit = preload("res://scripts/unit.gd")
 
 const TILE := 32.0
@@ -241,6 +242,9 @@ func refresh() -> void:
 	if me:
 		var a: float = me.aim_dir.angle()
 		var eye := _to3(me.global_position, EYE - (0.3 if me.crouching else 0.0) - (0.6 if me.sub_t > 0 else 0.0) + me.jump_h())
+		var cv = game.cam_view() if not watched else null
+		if cv != null:   # ASSOX looks through his camera eye
+			eye = _to3(cv, 1.15)
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
 	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else 80.0, minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
@@ -264,12 +268,12 @@ func refresh() -> void:
 			else:
 				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
 			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
-			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and not game.scoped and game.spectate_target() == null
+			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and not game.scoped and game.spectate_target() == null and game.cam_view() == null
 	for u in game.units:
 		var d := _unit_node(u)
-		var vis: bool = u.alive and not u.gone and u != me and u.modulate.a > 0.2
+		var vis: bool = u.alive and not u.gone and (u != me or game.cam_view() != null) and u.modulate.a > 0.2
 		d.root.visible = vis
-		d.label.visible = vis
+		d.label.visible = vis and u != me
 		if not vis:
 			continue
 		var ch: String = Abilities.char_of(u.ability, u.board_name)
@@ -606,7 +610,7 @@ func _refresh_zones() -> void:
 			root.rotation.y = -z[5]
 			var wob := 0.05 * sin(Time.get_ticks_msec() / 200.0)
 			cm.albedo_color = Color(0.25, 0.65, 1.0, (0.55 + wob) * a)
-		elif z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove":
+		elif z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove" or z[1] == "domain":
 			var dk: String = "shroom" if z[1] == "spores" else z[1]
 			if root.get_meta("deco", "") != dk:
 				if root.get_child_count() > 1:
@@ -615,7 +619,12 @@ func _refresh_zones() -> void:
 				root.add_child(_nature_deco(dk, r))
 				root.set_meta("deco", dk)
 			root.get_child(1).visible = true
-			if z[1] == "spores":   # green-yellow toxic cloud
+			if z[1] == "domain":   # golden dome; the eyes slowly turn around it
+				cloud.scale = Vector3(r, r * 0.55, r)
+				cloud.position.y = 0.0
+				cm.albedo_color = Color(1.0, 0.75, 0.3, 0.16 * a)
+				root.get_child(1).rotation.y = Time.get_ticks_msec() / 4000.0
+			elif z[1] == "spores":   # green-yellow toxic cloud
 				var pulse := 1.0 + 0.08 * sin(Time.get_ticks_msec() / 120.0)
 				cloud.scale = Vector3(r * pulse, r * 0.6, r * pulse)
 				cloud.position.y = 0.5
@@ -721,6 +730,18 @@ func _nature_deco(kind: String, r: float) -> Node3D:
 			var ang := i * TAU / 6.0
 			_ball3(d, 0.045, Vector3(cos(ang) * 0.2, 0.55, sin(ang) * 0.2), dot)
 		_ball3(d, 0.05, Vector3(0, 0.6, 0), dot)
+	elif kind == "domain":   # ASSOX: a ring of many golden eyes
+		for i in 18:
+			var ang := i * TAU / 18.0
+			var ey := _eye_ball(d, 0.22 if i % 2 == 0 else 0.16)
+			ey.position = Vector3(cos(ang) * r * 0.95, 1.0 + 1.2 * float(i % 3) / 2.0, sin(ang) * r * 0.95)
+			ey.rotation.y = -ang - PI / 2   # look into the middle
+		for i in 6:
+			var ang2 := i * TAU / 6.0 + 0.3
+			var ey2 := _eye_ball(d, 0.3)
+			ey2.position = Vector3(cos(ang2) * r * 0.5, 3.0, sin(ang2) * r * 0.5)
+			ey2.rotation.x = 0.9
+			ey2.rotation.y = -ang2 - PI / 2
 	elif kind == "grove":
 		var bark := _mat(Color(0.3, 0.19, 0.1))
 		_cyl3(d, 0.35, 0.6, 4.0, Vector3(0, 2.0, 0), bark)
@@ -741,6 +762,24 @@ func _nature_deco(kind: String, r: float) -> Node3D:
 	return d
 
 
+
+## ASSOX: one floating eye (white ball, gold iris, black pupil, glowing gold ring).
+func _eye_ball(parent: Node3D, r: float) -> Node3D:
+	var e := Node3D.new()
+	parent.add_child(e)
+	_ball3(e, r, Vector3.ZERO, _mat(Color(0.97, 0.95, 0.9)))
+	_ball3(e, r * 0.55, Vector3(0, 0, r * 0.62), _nglow(Color(1.0, 0.72, 0.2), 0.9), Vector3(1, 1, 0.5))
+	_ball3(e, r * 0.26, Vector3(0, 0, r * 0.9), _mat(Color(0.03, 0.02, 0.02)), Vector3(1, 1, 0.4))
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = r * 1.25
+	tm.outer_radius = r * 1.4
+	ring.mesh = tm
+	ring.material_override = _nglow(Color(1.0, 0.8, 0.3), 1.2)
+	ring.rotation.x = PI / 2
+	e.add_child(ring)
+	return e
+
 var critter_pool := []
 
 func _make_critter(kind: String) -> Node3D:
@@ -751,6 +790,20 @@ func _make_critter(kind: String) -> Node3D:
 	var eye := _mat(Color(0.05, 0.05, 0.05))
 	var glow := _nglow(Color(0.45, 1.0, 0.4), 0.6)
 	match kind:
+		"siphon":
+			_eye_ball(body, 0.32).position.y = 1.5
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.75, 0.3)
+			lamp.light_energy = 1.0
+			lamp.omni_range = 4.0
+			lamp.position.y = 1.5
+			body.add_child(lamp)
+		"camera":
+			var op := _eye_ball(body, 0.15)
+			op.name = "Open"
+			op.position.y = 1.15
+			var cl := _ball3(body, 0.15, Vector3(0, 1.15, 0), _mat(Color(0.35, 0.3, 0.25, 0.6)), Vector3(1, 0.35, 1))   # closed eyelid
+			cl.name = "Closed"
 		"wolf":
 			var fur := _mat(Color(0.45, 0.47, 0.5))
 			var light := _mat(Color(0.75, 0.75, 0.75))
@@ -834,6 +887,20 @@ func _refresh_critters() -> void:
 		n.set_meta("last", np)
 		n.position = np
 		var body: Node3D = n.get_node("Body")
+		if c[1] == "siphon" or c[1] == "camera":   # ASSOX's eyes: float and look around
+			n.get_child(1).visible = false   # no ring on the ground
+			body.position.y = 0.06 * sin(t * 2.0 + i)
+			if c[1] == "siphon":
+				body.rotation.y = t * 0.9
+			else:
+				var lu = game._local_unit()
+				var mine: bool = lu != null and lu.team == c[2]
+				body.get_node("Open").visible = c[7]
+				body.get_node("Closed").visible = not c[7] and mine
+				n.visible = (c[7] or mine) and not (c[7] and lu != null and c[4] == game.units.find(lu))   # a closed camera is invisible to enemies; hidden while you look through it
+				if c[7] and c[4] >= 0 and c[4] < game.units.size():
+					body.rotation.y = -game.units[c[4]].aim_dir.angle() + PI / 2
+			continue
 		var hop := absf(sin(t * (14.0 if c[1] == "rabbit" else 10.0) + i)) * (0.18 if c[1] == "rabbit" else 0.05)
 		body.position.y = hop if mv.length() > 0.005 else 0.0
 
@@ -871,7 +938,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

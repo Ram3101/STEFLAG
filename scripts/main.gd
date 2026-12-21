@@ -743,7 +743,15 @@ func _draw_skill_box() -> void:
 		var lf := ThemeDB.fallback_font
 		skill_box.draw_string_outline(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 		skill_box.draw_string(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.6, 0.95, 1.0))
-	if u.lock_t <= 0 and (u.stun_t > 0 or u.slow_t > 0 or in_roots(u.global_position, u.team)):   # NAYAR's animals / roots
+	if cam_view() != null:
+		var cf := ThemeDB.fallback_font
+		skill_box.draw_string_outline(cf, Vector2(0, -10), "CAMERA EYE  -  Q to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+		skill_box.draw_string(cf, Vector2(0, -10), "CAMERA EYE  -  Q to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.8, 0.35))
+	elif u.lock_t <= 0 and domain_at(u.global_position, u.team) != null:
+		var df := ThemeDB.fallback_font
+		skill_box.draw_string_outline(df, Vector2(0, -10), "CAUGHT IN THE DOMAIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+		skill_box.draw_string(df, Vector2(0, -10), "CAUGHT IN THE DOMAIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.75, 0.3))
+	elif u.lock_t <= 0 and (u.stun_t > 0 or u.slow_t > 0 or in_roots(u.global_position, u.team)):   # NAYAR's animals / roots
 		var st := ("SNARED  %.1fs" % u.stun_t) if u.stun_t > 0 else "SLOWED"
 		var sf := ThemeDB.fallback_font
 		skill_box.draw_string_outline(sf, Vector2(0, -10), st, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
@@ -757,14 +765,15 @@ func _draw_skill_box() -> void:
 		var shade: bool = u.ability == "ghost"
 		var kiff: bool = u.ability == "water"
 		var nayar: bool = u.ability == "nature"
+		var assox: bool = u.ability == "eyes"
 		var tw := skill_box.size.x / 3.0 - 4
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else a.f_name, u.skill_cd, a.cd, a.color, "crows" if shade else u.ability)
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else Color(0.7, 0.95, 1.0))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else "wind"))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else Color(0.7, 0.95, 1.0)))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else "wind")))))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else Color(0.6, 1.0, 1.0)))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else Color(0.6, 1.0, 1.0))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -775,6 +784,11 @@ func _draw_skill_box() -> void:
 			var bcol := xc if xready else Color(0.6, 0.6, 0.6)
 			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), Color(bcol, 0.4), 8)
 			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), bcol, 3)
+		elif assox:   # ocular domain: an eye in a ring
+			var dcn := xr.position + Vector2(16, xr.size.y / 2)
+			var dcol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_arc(dcn, 11, 0, TAU, 20, dcol, 2)
+			ShopScreen.draw_ability_icon(skill_box, "eyes", dcn, dcol, 0.3)
 		elif nayar:   # ancient grove: a tree
 			var gc := xr.position + Vector2(16, xr.size.y / 2)
 			var gcol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -863,6 +877,9 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	elif icon == "tide":   # KIFF's water wall
 		for i in 3:
 			skill_box.draw_line(ic + Vector2(-10, -8 + i * 7), ic + Vector2(10, -8 + i * 7), ic_col, 3)
+	elif icon == "camera":   # ASSOX's camera eye
+		skill_box.draw_arc(ic, 10, 0, TAU, 18, ic_col, 2)
+		ShopScreen.draw_ability_icon(skill_box, "eyes", ic, ic_col, 0.3)
 	elif icon == "shroom":   # NAYAR's toxic mushroom
 		skill_box.draw_rect(Rect2(ic + Vector2(-3, -1), Vector2(6, 10)), Color(0.95, 0.95, 0.85) if is_ready else ic_col)
 		skill_box.draw_circle(ic + Vector2(0, -2), 9, Color(0.6, 0.25, 0.7) if is_ready else ic_col.darkened(0.2))
@@ -2019,6 +2036,8 @@ func zone_radius(kind: String) -> float:
 		return SPORE_R
 	if kind == "grove":
 		return 40.0
+	if kind == "domain":
+		return DOMAIN_R
 	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
@@ -2054,7 +2073,7 @@ func _update_zones(delta: float) -> void:
 		for z in zones:
 			z[3] -= delta
 			z[4] -= delta
-			if z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove":
+			if z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove" or z[1] == "domain":
 				_nayar_zone(z)
 				continue
 			if z[4] <= 0:
@@ -2112,7 +2131,7 @@ func _draw_zones() -> void:
 		elif z[1] == "tide":
 			var wd := Vector2.from_angle(z[5]) * TIDE_LEN / 2.0
 			fx_layer.draw_line(z[0] - wd, z[0] + wd, Color(0.3, 0.7, 1.0, 0.7 * a), TIDE_THICK * 2.0)
-		elif z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove":
+		elif z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove" or z[1] == "domain":
 			fx_layer.draw_circle(z[0], r, Color(0.4, 0.7, 0.2, 0.35 * a))
 		elif z[1] == "pollen":
 			fx_layer.draw_circle(z[0], r, Color(1.0, 0.75, 0.86, 0.82 * a))
@@ -2228,6 +2247,11 @@ func _nayar_zone(z: Array) -> void:
 				z[4] = 0.5
 				for u in _enemies_in(z[0], z[2], SPORE_R):
 					u.take_hit(SPORE_DAMAGE, _owner_of(z))
+		"domain":   # ASSOX: the eyes blind everyone inside, again and again
+			if z[4] <= 0:
+				z[4] = DOMAIN_BLIND_EVERY
+				for u in _enemies_in(z[0], z[2], DOMAIN_R):
+					u.blind_t = maxf(u.blind_t, DOMAIN_BLIND)
 		"grove":
 			if z[4] <= 0:
 				z[4] = GROVE_EVERY
@@ -2246,6 +2270,9 @@ func _update_critters(delta: float) -> void:
 	for c in critters:
 		c[5] = maxf(c[5] - delta, 0.0)
 		c[6] -= delta
+		if c[1] == "siphon" or c[1] == "camera":   # ASSOX's eyes stay where they are
+			_eye_tick(c)
+			continue
 		var best = null
 		var bd := CRITTER_SIGHT
 		for u in units:
@@ -2280,6 +2307,9 @@ func _update_critters(delta: float) -> void:
 					best.take_hit(3, owner)
 					best.stun_t = maxf(best.stun_t, 1.2)
 					c[5] = 2.5
+	for c in critters:   # a destroyed camera: Assox waits 10 s for a new one
+		if c[1] == "camera" and c[3] <= 0 and c[4] >= 0 and c[4] < units.size():
+			units[c[4]].skill2_cd = CAM_CD
 	critters = critters.filter(func(c): return c[3] > 0 and c[6] > 0)
 
 
@@ -2287,13 +2317,105 @@ func _update_critters(delta: float) -> void:
 func hit_critter(p: Vector2, h: float, team: int, dmg: int) -> bool:
 	if together and not is_host:
 		return false
-	if h > 1.0:
-		return false
 	for c in critters:
+		if c[1] == "camera" and not c[7]:
+			continue   # a closed camera is hidden
+		var top := 2.2 if (c[1] == "siphon" or c[1] == "camera") else 1.0
+		if h > top:
+			continue
 		if c[2] != team and c[3] > 0 and p.distance_to(c[0]) < 16.0:
 			c[3] -= dmg
 			return true
 	return false
+
+
+# ---------- ASSOX: draining eye (F), camera eye (Q), ocular domain (X) ----------
+const SIPHON_HP := 100
+const SIPHON_TIME := 5.0
+const SIPHON_RANGE := 420.0
+const SIPHON_DAMAGE := 5     # every second, to each enemy the eye can see
+const CAM_HP := 25
+const CAM_CD := 10.0         # wait this long after the camera is destroyed
+const DOMAIN_R := 220.0
+const DOMAIN_TIME := 6.0
+const DOMAIN_PULL := 160.0
+const DOMAIN_BLIND_EVERY := 1.5
+const DOMAIN_BLIND := 2.0
+## Eyes live in the critters list too (so they sync and can be shot):
+## [position, "siphon"/"camera", team, hp, owner index, tick, life left, open]
+
+
+func assox_siphon(u) -> void:
+	if together and not is_host:
+		return
+	critters.append([ahead_spot(u, 70.0), "siphon", u.team, SIPHON_HP, units.find(u), 1.0, SIPHON_TIME, true])
+	on_ability_used(u)
+
+
+func my_camera(u) -> Variant:
+	var i := units.find(u)
+	for c in critters:
+		if c[1] == "camera" and c[4] == i and c[3] > 0:
+			return c
+	return null
+
+
+## Q: no camera yet -> place one (closed). Camera placed -> open / close its view.
+func assox_camera_key(u) -> void:
+	if together and not is_host:
+		return
+	var c = my_camera(u)
+	if c == null:
+		if u.skill2_cd <= 0:
+			critters.append([ahead_spot(u, 40.0), "camera", u.team, CAM_HP, units.find(u), 0.0, 99999.0, false])
+			on_ability_used(u)
+	else:
+		c[7] = not c[7]
+
+
+func cam_open(u) -> bool:
+	var c = my_camera(u)
+	return c != null and c[7]
+
+
+## Where your screen looks from while your camera eye is open (null = your own eyes).
+func cam_view() -> Variant:
+	var me = _local_unit()
+	if me == null or not me.alive:
+		return null
+	var c = my_camera(me)
+	return c[0] if c != null and c[7] else null
+
+
+func assox_domain(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([ahead_spot(u, 160.0), "domain", u.team, DOMAIN_TIME, 0.3, units.find(u)])
+	on_ability_used(u)
+
+
+## Middle of an enemy domain this spot is inside (null if none).
+func domain_at(p: Vector2, team: int) -> Variant:
+	for z in zones:
+		if z[1] == "domain" and z[2] != team and p.distance_to(z[0]) < DOMAIN_R:
+			return z[0]
+	return null
+
+
+func _can_see(a: Vector2, b: Vector2) -> bool:
+	var q := PhysicsRayQueryParameters2D.create(a, b, 2)
+	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Host: the draining eye hurts every enemy it can see, once a second.
+func _eye_tick(c: Array) -> void:
+	if c[1] != "siphon" or c[5] > 0:
+		return
+	c[5] = 1.0
+	var owner = units[c[4]] if c[4] >= 0 and c[4] < units.size() else null
+	for u in _enemies_in(c[0], c[2], SIPHON_RANGE):
+		if _can_see(c[0], u.global_position):
+			u.take_hit(SIPHON_DAMAGE, owner)
 
 
 # X: SHADE opens the map, clicks a spot and teleports there after 1.2 s (like a shadow step).

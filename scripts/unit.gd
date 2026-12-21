@@ -192,12 +192,23 @@ func _physics_process(delta: float) -> void:
 		_player_control()
 	else:
 		_bot_control(delta)
-	if stun_t > 0:   # KAI's air blast: frozen in place
+	if stun_t > 0 or game.cam_open(self):   # KAI's air blast: frozen / ASSOX looking through his camera
 		velocity = Vector2.ZERO
 	elif game.in_tide(global_position, team):   # KIFF's water wall: slow
 		velocity *= TIDE_SLOW
 	elif slow_t > 0 or game.in_roots(global_position, team):   # NAYAR's roots / fox: slow
 		velocity *= game.ROOT_SLOW
+	var dc = game.domain_at(global_position, team)
+	if dc != null:   # ASSOX's domain: slowed, pulled to the middle, can't get out
+		var to_c: Vector2 = dc - global_position
+		velocity *= 0.5
+		if to_c.length() > 24.0:
+			velocity += to_c.normalized() * game.DOMAIN_PULL
+		var nxt: Vector2 = global_position + velocity * delta - dc
+		if nxt.length() > game.DOMAIN_R - 12.0:
+			var outd := nxt.normalized()
+			velocity -= outd * maxf(velocity.dot(outd), 0.0)
+		knock = Vector2.ZERO
 	if knock.length() > 5:
 		velocity += knock
 		knock *= exp(-delta * 6.0)
@@ -327,6 +338,9 @@ func _player_control() -> void:
 					game.on_ability_used(self)
 			elif ability == "shield":
 				_use_ally_shield()
+			elif ability == "eyes":   # ASSOX: the draining eye
+				skill_cd = a.cd
+				game.assox_siphon(self)
 			elif ability == "nature":   # NAYAR: roots come out of the ground in front of her
 				skill_cd = a.cd
 				game.nayar_roots(self)
@@ -361,6 +375,8 @@ func _player_control() -> void:
 					skill2_cd = a.get("cd2", 15.0)
 					game.add_tide(global_position + aim_dir * 80.0, aim_dir.orthogonal(), team)
 					game.on_ability_used(self)
+			elif ability == "eyes":   # ASSOX: place the camera eye, then Q opens / closes its view
+				game.assox_camera_key(self)
 			elif ability == "nature":   # NAYAR: one toxic mushroom at a time
 				if skill2_cd <= 0 and not game.has_shroom(self):
 					skill2_cd = a.get("cd2", 7.0)
@@ -373,6 +389,9 @@ func _player_control() -> void:
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
 				game.on_ability_used(self)
+			elif ability == "eyes":   # ASSOX: the ocular domain
+				ult_kills = 0
+				game.assox_domain(self)
 			elif ability == "nature":   # NAYAR: the ancient grove
 				ult_kills = 0
 				game.nayar_grove(self)
@@ -694,8 +713,8 @@ func _random_spot_near(center: Vector2, r: float) -> Vector2:
 # ---------- shared ----------
 
 func _shoot(dir: Vector2, g := {}) -> void:
-	if lock_t > 0:
-		return   # gun locked by an air blast
+	if lock_t > 0 or game.cam_open(self):
+		return   # gun locked by an air blast (or looking through the camera eye)
 	var b = BulletScript.new()
 	if not g.is_empty():
 		b.damage = g.dmg

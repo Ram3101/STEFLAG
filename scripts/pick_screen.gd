@@ -219,7 +219,7 @@ func _draw_ui() -> void:
 			_text(Vector2(r.position.x, r.get_center().y + 26), who, 13, Color(1, 0.7, 0.6), CARD, HORIZONTAL_ALIGNMENT_CENTER)
 		elif not has:
 			_lock_icon(r.get_center() + Vector2(0, -8), GOLD)
-			_text(Vector2(r.position.x, r.get_center().y + 26), "%d coins" % Abilities.LIST[id].price, 13, GOLD, CARD, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(Vector2(r.position.x, r.get_center().y + 26), "%d SF" % Abilities.LIST[id].price, 13, GOLD, CARD, HORIZONTAL_ALIGNMENT_CENTER)
 	# my team: who picked what
 	_text(Vector2(22, 340), "YOUR TEAM", 16, Color(1, 1, 1, 0.75))
 	var y := 352.0

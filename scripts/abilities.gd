@@ -18,13 +18,15 @@ const LIST := {
 	"ghost":  {"char": "SHADE", "role": "attack", "name": "CROWS + VANISH", "price": 0, "cd": 10.0, "time": 5.0,  "color": Color(0.8, 0.6, 1.0),
 			"keys": true, "cd2": 15.0, "f_name": "CROWS", "q_name": "VANISH", "x_name": "SHADOW STEP", "x_short": "STEP",
 			"desc": "F: crow swarm flies at an enemy, 25 damage (10 s).  Q: invisible for 5 s (15 s).  X: pick a spot on the map and teleport there (8 kills)."},
-	"water":  {"char": "KIFF",  "role": "defend", "name": "SUBMERGE + BARRIER", "price": 0, "cd": 12.0, "time": 6.0, "color": Color(0.3, 0.8, 1.0),
+	"water":  {"char": "KIFF",  "role": "defend", "name": "SUBMERGE + BARRIER", "price": 1850, "cd": 12.0, "time": 6.0, "color": Color(0.3, 0.8, 1.0),
 			"keys": true, "cd2": 15.0, "f_name": "SUBMERGE", "q_name": "BARRIER", "x_name": "TSUNAMI", "x_short": "TSUNAMI",
 			"desc": "F: go under the ground for up to 6 s, F again to come up (12 s).  Q: water wall slows enemies for 9 s (15 s).  X: pick a path on the map, a tsunami sweeps it (8 kills)."},
 }
 const START_COINS := 300
 ## Free for every player (newbies too). New characters added later go to the shop.
-const STARTERS := ["dash", "shield", "heal", "rapid", "ghost", "water"]
+const STARTERS := ["dash", "shield", "heal", "rapid", "ghost"]
+## The game's money is SF. New characters cost SF; the account "Ram" gets every character free.
+const FREE_ALL := ["ram"]
 ## Roles (person's design, like agent classes): each character has one role.
 ## ATTACK (Kai, Shade) steals the flag, HELPER (Rex, Bruno) helps attack or defense, DEFENDER (Mia) guards the flag.
 const ROLES := {
@@ -62,6 +64,8 @@ static func add_coins(n: int) -> void:
 ## Characters you own. KAI is free; buy the others in the CHARACTER SHOP.
 ## (The character you used before shops came back stays yours.)
 static func owned() -> Array:
+	if _key() in FREE_ALL:
+		return LIST.keys()
 	var o: Array = _cfg().get_value(_key(), "owned", []).duplicate()
 	for id in STARTERS:   # the 5 starter characters are free for everyone
 		if not id in o:
@@ -91,7 +95,7 @@ static func buy(id: String) -> String:
 		return "Log in first."
 	var coins := int(cfg.get_value(_key(), "coins", START_COINS))
 	if coins < LIST[id].price:
-		return "Not enough coins."
+		return "Not enough SF."
 	var o := owned()
 	o.append(id)
 	cfg.set_value(_key(), "coins", coins - LIST[id].price)

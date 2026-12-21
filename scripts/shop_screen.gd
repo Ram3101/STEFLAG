@@ -61,7 +61,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	for c in row.get_children():
 		c.queue_free()
-	coins_lbl.text = ""
+	coins_lbl.text = "%d SF" % Abilities.my_coins()
 	var own := Abilities.owned()
 	for id in Abilities.LIST:
 		row.add_child(_card(id, id in own))
@@ -127,10 +127,10 @@ func _card(id: String, picked: bool) -> PanelContainer:
 	b.custom_minimum_size = Vector2(180, 48)
 	b.add_theme_font_size_override("font_size", 20)
 	if picked:
-		b.text = "FREE - OWNED"
+		b.text = "FREE - OWNED" if id in Abilities.STARTERS else "OWNED"
 		b.disabled = true
 	else:
-		b.text = "BUY  %d coins" % a.price
+		b.text = "BUY  %d SF" % a.price
 		b.pressed.connect(func():
 			var err := Abilities.buy(id)
 			if err != "":

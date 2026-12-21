@@ -12,7 +12,7 @@ var damage := DAMAGE   # set by the gun that fired it
 var spd := 0.0         # bullet speed from the gun (0 = normal)
 var air := false     # KAI's X: air blast that locks the enemy's gun for 5 s
 const AIR_SPEED := 760.0
-const STOP_TIME := 1.5   # KAI's X also stops the enemy in place
+const STOP_TIME := 3.0   # KAI's X also stops the enemy in place
 const LOCK_TIME := 5.0
 var grenade := false  # BRUNO's Q: bounces off walls, then explodes
 const GREN_SPEED := 460.0

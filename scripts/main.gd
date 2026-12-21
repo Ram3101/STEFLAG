@@ -691,8 +691,9 @@ func _draw_mvp() -> void:
 		var head := Vector2(cx, card.position.y + 165)
 		banner.draw_circle(head, 44, gold)
 		banner.draw_circle(head, 38, TEAM_COLORS[u.team])
-		if u.avatar:
-			banner.draw_texture_rect(u.avatar, Rect2(head - Vector2(40, 40), Vector2(80, 80)), false)
+		var pic: Texture2D = _pic_of(u)
+		if pic:
+			banner.draw_texture_rect(pic, Rect2(head - Vector2(40, 40), Vector2(80, 80)), false)
 		else:
 			banner.draw_rect(Rect2(head.x + 18, head.y - 7, 34, 14), Color(0.15, 0.15, 0.18))
 		var me: bool = u.is_player and u.is_local()
@@ -1047,6 +1048,19 @@ func _draw_top_bar() -> void:
 			_draw_portrait(u, Vector2(x, 0), f)
 
 
+## The picture on the top board and the MVP card: the player's own avatar,
+## or (if they never chose one) the mini face of the character they play.
+var _faces := {}
+func _pic_of(u) -> Texture2D:
+	if u.avatar:
+		return u.avatar
+	var ch: String = Abilities.char_of(u.ability, u.board_name)
+	if not _faces.has(ch):
+		var path: String = ShopScreen.FACES.get(ch, "")
+		_faces[ch] = load(path) if path != "" and ResourceLoader.exists(path) else null
+	return _faces[ch]
+
+
 func _draw_portrait(u, top: Vector2, f: Font) -> void:
 	var dead: bool = not u.alive
 	var card := Rect2(top.x - 30, top.y + 2, 60, 68)
@@ -1056,9 +1070,10 @@ func _draw_portrait(u, top: Vector2, f: Font) -> void:
 	# picture: the soldier, like on the map
 	var c := Vector2(top.x, top.y + 22)
 	var body: Color = tc.darkened(0.7) if dead else tc
-	if u.avatar:
+	var pic: Texture2D = _pic_of(u)
+	if pic:
 		top_bar.draw_circle(c, 17, body)
-		top_bar.draw_texture_rect(u.avatar, Rect2(c - Vector2(15, 15), Vector2(30, 30)), false, Color(0.3, 0.3, 0.3) if dead else Color.WHITE)
+		top_bar.draw_texture_rect(pic, Rect2(c - Vector2(15, 15), Vector2(30, 30)), false, Color(0.3, 0.3, 0.3) if dead else Color.WHITE)
 	else:
 		top_bar.draw_circle(c, 15, body)
 		top_bar.draw_line(c, c + Vector2(22, 0) if u.team == 0 else c + Vector2(-22, 0), Color(0.12, 0.12, 0.12, 0.6 if dead else 1.0), 5)

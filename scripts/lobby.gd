@@ -89,7 +89,7 @@ func _ready() -> void:
 	map_btn = _button("MAP: Random", Color(1.0, 0.85, 0.3), Vector2(210, 48))
 	map_btn.position = Vector2(780, 66)
 	map_btn.add_theme_font_size_override("font_size", 18)
-	map_btn.tooltip_text = "Host: click to change the map"
+	map_btn.tooltip_text = "Click to choose the map (the host chooses)"
 	map_btn.pressed.connect(_next_map)
 	add_child(map_btn)
 
@@ -405,12 +405,33 @@ func _map_list() -> Array:
 	return ["Random"] + preload("res://scripts/main.gd").MAPS.keys()
 
 
+## MAP button: a list of maps opens. Pick before or after HOST; friends in your room see it.
+var map_menu: PopupMenu = null
 func _next_map() -> void:
-	if multiplayer.multiplayer_peer == null or not multiplayer.is_server() or players.is_empty():
-		status.text = "Only the host can choose the map. HOST a room first."
+	var in_room := multiplayer.multiplayer_peer != null and not players.is_empty()
+	if in_room and not multiplayer.is_server():
+		status.text = "Only the host can choose the map."
 		return
+	if map_menu == null:
+		map_menu = PopupMenu.new()
+		map_menu.add_theme_font_size_override("font_size", 22)
+		map_menu.id_pressed.connect(_pick_map)
+		add_child(map_menu)
+	map_menu.clear()
 	var l := _map_list()
-	set_map.rpc(l[(l.find(map_choice) + 1) % l.size()])
+	for i in l.size():
+		map_menu.add_radio_check_item(l[i], i)
+		map_menu.set_item_checked(i, l[i] == map_choice)
+	map_menu.popup(Rect2i(Vector2i(map_btn.global_position + Vector2(0, map_btn.size.y + 4)), Vector2i(int(map_btn.size.x), 0)))
+
+
+func _pick_map(i: int) -> void:
+	var m: String = _map_list()[i]
+	if multiplayer.multiplayer_peer != null and multiplayer.is_server() and not players.is_empty():
+		set_map.rpc(m)
+	else:
+		map_choice = m
+		_show_map()
 
 
 @rpc("authority", "reliable", "call_local")
@@ -422,8 +443,8 @@ func set_map(m: String) -> void:
 func _show_map() -> void:
 	if map_btn:
 		map_btn.text = "MAP: " + map_choice
-		var host: bool = multiplayer.multiplayer_peer != null and multiplayer.is_server() and not players.is_empty()
-		map_btn.modulate.a = 1.0 if host else 0.75
+		var client: bool = multiplayer.multiplayer_peer != null and not multiplayer.is_server() and not players.is_empty()
+		map_btn.modulate.a = 0.75 if client else 1.0
 
 
 @rpc("authority", "reliable", "call_local")

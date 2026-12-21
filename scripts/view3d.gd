@@ -242,6 +242,7 @@ func refresh() -> void:
 		var eye := _to3(me.global_position, EYE - (0.3 if me.crouching else 0.0) - (0.6 if me.sub_t > 0 else 0.0) + me.jump_h())
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
+	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else 80.0, minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
 	if vm_gun:
 		vm_gun.visible = false   # old placeholder; the real gun model is below
 		var gid: String = Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small()
@@ -262,7 +263,7 @@ func refresh() -> void:
 			else:
 				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
 			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
-			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and game.spectate_target() == null
+			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and not game.scoped and game.spectate_target() == null
 	for u in game.units:
 		var d := _unit_node(u)
 		var vis: bool = u.alive and not u.gone and u != me and u.modulate.a > 0.2

@@ -229,6 +229,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"dir": dir.normalized(),
 		"aim": to_mouse.normalized() if to_mouse.length() > 2 else Vector2.ZERO,
 		"fire": Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),
+		"scope": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
 		"jump": k.call(KEY_SPACE),
 		"crouch": k.call(KEY_CTRL),
 		"take": k.call(KEY_E),
@@ -383,8 +384,11 @@ func _player_control() -> void:
 	aim_pitch = inp.get("pitch", 0.0)
 	if inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 		var g: Dictionary = Guns.get_gun(cur_gun)
+		var spread: float = g.spread
+		if g.get("scope", false) and not inp.get("scope", false):
+			spread = HIP_SPREAD   # sniper without the scope: not accurate
 		for i in int(g.pellets):
-			_shoot(aim_dir.rotated(randf_range(-g.spread, g.spread)), g)
+			_shoot(aim_dir.rotated(randf_range(-spread, spread)), g)
 		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0)
 
 
@@ -416,6 +420,7 @@ func _surface() -> void:
 
 
 const TIDE_SLOW := 0.4
+const HIP_SPREAD := 0.09
 
 
 ## Where shots start: at your eyes (so they fly along the crosshair); bots shoot from the chest.

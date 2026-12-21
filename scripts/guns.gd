@@ -24,7 +24,7 @@ const LIST := {
 			"info": "25 dmg, 10.2 shots/s"},
 	"talon":    {"name": "TALON",    "slot": "big",   "type": "RIFLES",   "dmg": 38, "rate": 8.5,  "pellets": 1, "spread": 0.0,  "spd": 820.0,  "life": 1.4,  "move": 0.95, "len": 0.28,
 			"info": "38 dmg, 8.5 shots/s"},
-	"longshot": {"name": "LONGSHOT", "slot": "big",   "type": "SNIPERS",  "dmg": 90, "rate": 0.8,  "pellets": 1, "spread": 0.0,  "spd": 1500.0, "life": 1.6,  "move": 0.85, "len": 0.34,
+	"longshot": {"name": "LONGSHOT", "slot": "big",   "type": "SNIPERS",  "dmg": 90, "rate": 0.8,  "pellets": 1, "spread": 0.0, "scope": true,  "spd": 1500.0, "life": 1.6,  "move": 0.85, "len": 0.34,
 			"info": "90 dmg, slow, very far"},
 	"rumble":   {"name": "RUMBLE",   "slot": "big",   "type": "HEAVY",    "dmg": 17, "rate": 8.0,  "pellets": 1, "spread": 0.08, "spd": 700.0,  "life": 1.5,  "move": 0.8,  "len": 0.32,
 			"info": "17 dmg, 8/s, walk slower"},

@@ -150,6 +150,7 @@ var cam2d: Camera2D
 var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 # Character pick before the match: one [character, locked] per unit (same order on every computer)
 var picking := false
+var scoped := false   # holding the right mouse button with a sniper: zoomed in
 var picks := []
 var pick_left := PICK_TIME
 var pick_end := -1.0
@@ -912,6 +913,13 @@ func _update_view() -> void:
 	var want := Input.MOUSE_MODE_CAPTURED if lock else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
+	var me_s = _local_unit()
+	var was := scoped
+	scoped = lock and me_s != null and me_s.alive and me_s.sub_t <= 0 and spectate_target() == null \
+			and Guns.get_gun(Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small()).get("scope", false) \
+			and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	if was != scoped:
+		crosshair.queue_redraw()
 	crosshair.visible = lock and spectate_target() == null
 
 
@@ -954,8 +962,9 @@ func _input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			spec_idx -= 1
 	if Unit.fps and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		Unit.fps_yaw = wrapf(Unit.fps_yaw + event.relative.x * MOUSE_SPEED * mouse_mult, -PI, PI)
-		Unit.fps_pitch = clampf(Unit.fps_pitch - event.relative.y * MOUSE_SPEED * mouse_mult, deg_to_rad(-75), deg_to_rad(80))
+		var ms := MOUSE_SPEED * mouse_mult * (0.3 if scoped else 1.0)   # slower turning in the scope
+		Unit.fps_yaw = wrapf(Unit.fps_yaw + event.relative.x * ms, -PI, PI)
+		Unit.fps_pitch = clampf(Unit.fps_pitch - event.relative.y * ms, deg_to_rad(-75), deg_to_rad(80))
 
 
 func _exit_tree() -> void:
@@ -1257,6 +1266,16 @@ func _build_hud() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.draw.connect(func():
 		var c := Vector2(COLS * TILE / 2.0, ROWS * TILE / 2.0)
+		if scoped:   # sniper scope: dark around a round lens, thin lines, red dot
+			var rr := 300.0
+			crosshair.draw_arc(c, rr + 600, 0, TAU, 96, Color.BLACK, 1200)
+			crosshair.draw_arc(c, rr, 0, TAU, 96, Color(0.1, 0.1, 0.1), 6)
+			crosshair.draw_line(c + Vector2(-rr, 0), c + Vector2(rr, 0), Color(0, 0, 0, 0.85), 1.5)
+			crosshair.draw_line(c + Vector2(0, -rr), c + Vector2(0, rr), Color(0, 0, 0, 0.85), 1.5)
+			for k in [-2, -1, 1, 2]:
+				crosshair.draw_line(c + Vector2(k * 40, -6), c + Vector2(k * 40, 6), Color.BLACK, 1.5)
+			crosshair.draw_circle(c, 2.5, Color(1, 0.15, 0.15))
+			return
 		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 			crosshair.draw_line(c + d * 5, c + d * 14, Color.BLACK, 4)
 			crosshair.draw_line(c + d * 5, c + d * 14, Color.WHITE, 2)

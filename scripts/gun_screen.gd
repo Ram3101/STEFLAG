@@ -4,6 +4,7 @@ extends Control
 
 const Background = preload("res://scripts/background.gd")
 const Guns = preload("res://scripts/guns.gd")
+const GunModel = preload("res://scripts/gun_model.gd")
 
 var cards := {}   # gun id -> card
 
@@ -74,7 +75,7 @@ func _card(id: String) -> Control:
 	var c := Panel.new()
 	c.custom_minimum_size = Vector2(180, 130)
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	c.draw.connect(func(): _draw_gun(c, gun.get("look", gun.type), true))
+	c.add_child(_preview(id))
 	var nm := _label(gun.name, 17)
 	nm.position = Vector2(10, 100)
 	c.add_child(nm)
@@ -92,6 +93,51 @@ func _card(id: String) -> Control:
 			Guns.equip(id)
 			_refresh())
 	return c
+
+
+## A small 3D picture of the gun model (drawn once).
+func _preview(id: String) -> Control:
+	var box := SubViewportContainer.new()
+	box.position = Vector2(6, 22)
+	box.size = Vector2(168, 60)
+	box.stretch = true
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	box.add_child(vp)
+	var g := GunModel.make(id)
+	vp.add_child(g)
+	# how big is the gun? fit it in the picture
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for m in g.get_children():
+		var a: AABB = m.transform * m.mesh.get_aabb()
+		lo = lo.min(a.position)
+		hi = hi.max(a.end)
+	var mid := (lo + hi) / 2.0
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = maxf((hi.z - lo.z) * 0.42, (hi.y - lo.y) * 1.25)
+	vp.add_child(cam)
+	cam.look_at_from_position(mid + Vector3(-1.0, 0.12, 0.0), mid, Vector3.UP)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, -70, 0)
+	sun.light_energy = 1.4
+	vp.add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-10, 110, 0)
+	fill.light_energy = 0.5
+	vp.add_child(fill)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.7, 0.75, 0.85)
+	env.environment.ambient_light_energy = 0.8
+	vp.add_child(env)
+	return box
 
 
 func _refresh() -> void:

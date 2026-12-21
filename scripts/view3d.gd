@@ -4,6 +4,7 @@ extends CanvasLayer
 ## 1 map tile (32 px) = 1 meter.
 const Abilities = preload("res://scripts/abilities.gd")
 const Guns = preload("res://scripts/guns.gd")
+const GunModel = preload("res://scripts/gun_model.gd")
 const KaiModel = preload("res://scripts/kai_model.gd")
 const BrunoModel = preload("res://scripts/bruno_model.gd")
 const MiaModel = preload("res://scripts/mia_model.gd")
@@ -87,7 +88,10 @@ func setup(g) -> void:
 	_build_map()
 
 
-var vm_gun: MeshInstance3D   # your gun in the bottom right (longer for big guns)
+var vm_gun: MeshInstance3D   # old placeholder gun (hidden)
+var vm_model: Node3D = null  # the 3D model of the gun in your hands
+var vm_id := ""
+var vm_kick := 0.0
 
 
 func _mat(c: Color) -> StandardMaterial3D:
@@ -238,9 +242,26 @@ func refresh() -> void:
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
 	if vm_gun:
-		var gl: float = Guns.get_gun(Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small()).len
-		(vm_gun.mesh as BoxMesh).size = Vector3(0.03, 0.04, gl)
-		vm_gun.position.z = -0.24 - gl / 2.0
+		vm_gun.visible = false   # old placeholder; the real gun model is below
+		var gid: String = Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small()
+		if gid != vm_id:   # switched gun (1 / 2 / mouse wheel): build the new model
+			vm_id = gid
+			if vm_model:
+				vm_model.queue_free()
+			vm_model = GunModel.make(gid)
+			vm_model.position = Vector3(0.19, -0.19, -0.36)
+			vm_model.scale = Vector3.ONE * 0.8
+			vm_model.rotation = Vector3(0.03, 0.06, 0)
+			cam.add_child(vm_model)
+			vm_kick = 0.0
+		if vm_model:   # small kick back when you shoot
+			var me2 = game._local_unit()
+			if me2 and me2.alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				vm_kick = minf(vm_kick + get_process_delta_time() * 6.0, 0.04)
+			else:
+				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
+			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
+			vm_model.visible = me2 != null and me2.alive and game.spectate_target() == null
 	for u in game.units:
 		var d := _unit_node(u)
 		var vis: bool = u.alive and not u.gone and u != me and u.modulate.a > 0.2

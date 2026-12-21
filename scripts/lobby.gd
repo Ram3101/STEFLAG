@@ -32,6 +32,8 @@ var finder := PacketPeerUDP.new()      # host: answers "is room X here?"; friend
 var looking_for := 0                   # friend: the room ID we are searching for
 var look_t := 0.0                      # friend: time until we ask again
 var look_left := 0.0                   # friend: time before we give up
+var map_choice := "Random"            # Together: the host picks the map (MAP button)
+var map_btn: Button
 var ranked := false                    # Ranking mode: find a room near your rank
 var room_rank := 0                     # ranked host: the rank of this room
 var top: HBoxContainer
@@ -83,6 +85,14 @@ func _ready() -> void:
 	status.text = "HOST to make a room, or type your friend's ROOM ID and JOIN."
 	add_child(status)
 
+	# MAP: the host picks the map (Random, or one map). Friends see the choice.
+	map_btn = _button("MAP: Random", Color(1.0, 0.85, 0.3), Vector2(210, 48))
+	map_btn.position = Vector2(780, 66)
+	map_btn.add_theme_font_size_override("font_size", 18)
+	map_btn.tooltip_text = "Host: click to change the map"
+	map_btn.pressed.connect(_next_map)
+	add_child(map_btn)
+
 	board = HBoxContainer.new()
 	board.position = Vector2(30, 154)
 	board.add_theme_constant_override("separation", 4)
@@ -105,7 +115,9 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_host_left)
 
 	_rebuild()
+	_show_map()
 	if ranked:
+		map_btn.visible = false   # ranked: always a random map
 		top.visible = false   # no Room ID in ranked: the game finds a match
 		_find_ranked()
 
@@ -386,6 +398,32 @@ func set_role(r: String) -> void:
 
 func _sync_all() -> void:
 	sync_players.rpc(players)
+	set_map.rpc(map_choice)
+
+
+func _map_list() -> Array:
+	return ["Random"] + preload("res://scripts/main.gd").MAPS.keys()
+
+
+func _next_map() -> void:
+	if multiplayer.multiplayer_peer == null or not multiplayer.is_server() or players.is_empty():
+		status.text = "Only the host can choose the map. HOST a room first."
+		return
+	var l := _map_list()
+	set_map.rpc(l[(l.find(map_choice) + 1) % l.size()])
+
+
+@rpc("authority", "reliable", "call_local")
+func set_map(m: String) -> void:
+	map_choice = m if _map_list().has(m) else "Random"
+	_show_map()
+
+
+func _show_map() -> void:
+	if map_btn:
+		map_btn.text = "MAP: " + map_choice
+		var host: bool = multiplayer.multiplayer_peer != null and multiplayer.is_server() and not players.is_empty()
+		map_btn.modulate.a = 1.0 if host else 0.75
 
 
 @rpc("authority", "reliable", "call_local")
@@ -396,7 +434,7 @@ func sync_players(p: Dictionary) -> void:
 
 @rpc("authority", "reliable", "call_local")
 func start_game(p: Dictionary, map: String) -> void:
-	Engine.set_meta("map_name", map)   # the host picked a random map
+	Engine.set_meta("map_name", map)   # the map the host picked (or a random one)
 	Engine.set_meta("mode", "together")
 	Engine.set_meta("net_players", p)
 	Engine.set_meta("ranked", ranked)
@@ -405,7 +443,10 @@ func start_game(p: Dictionary, map: String) -> void:
 
 func _start() -> void:
 	if multiplayer.is_server():
-		start_game.rpc(players, preload("res://scripts/main.gd").MAPS.keys().pick_random())
+		var m := map_choice
+		if m == "Random" or ranked:
+			m = preload("res://scripts/main.gd").MAPS.keys().pick_random()
+		start_game.rpc(players, m)
 
 
 func _leave_room() -> void:
@@ -462,6 +503,7 @@ func _count(team: int) -> int:
 
 
 func _rebuild() -> void:
+	_show_map()
 	for c in board.get_children():
 		c.queue_free()
 	board.add_child(_column(RED))

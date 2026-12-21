@@ -8,6 +8,8 @@ var team := 0
 var shooter = null   # who fired it (for the kill board)
 var dir := Vector2.RIGHT
 var life := 1.2
+var damage := DAMAGE   # set by the gun that fired it
+var spd := 0.0         # bullet speed from the gun (0 = normal)
 var air := false     # KAI's X: air blast that locks the enemy's gun for 5 s
 const AIR_SPEED := 480.0
 const LOCK_TIME := 5.0
@@ -144,7 +146,7 @@ func _enemy_near(g, r: float) -> bool:
 
 
 func _speed() -> float:
-	return AIR_SPEED if air else (ARROW_SPEED if arrow else (CROW_SPEED if crow else SPEED))
+	return AIR_SPEED if air else (ARROW_SPEED if arrow else (CROW_SPEED if crow else (spd if spd > 0 else SPEED)))
 
 
 ## Is the bullet at the soldier's height? (feet to head; lower when crouching, higher in a jump)
@@ -193,7 +195,7 @@ func _on_body_entered(body: Node) -> void:
 				body.burn_t = BURN_TIME
 				body.burn_from = shooter
 		else:
-			body.take_hit(DAMAGE, shooter)
+			body.take_hit(damage, shooter)
 		queue_free()
 
 

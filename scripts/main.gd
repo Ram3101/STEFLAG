@@ -2,6 +2,7 @@ extends Node2D
 ## The game manager: builds the map, spawns the teams, handles flags and score.
 
 const Unit = preload("res://scripts/unit.gd")
+const Guns = preload("res://scripts/guns.gd")
 const Flag = preload("res://scripts/flag.gd")
 const Ranks = preload("res://scripts/ranks.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
@@ -160,6 +161,7 @@ var help_label: Label
 
 
 func _ready() -> void:
+	Unit.gun_slot = 0   # start with the big gun
 	randomize()
 	Music.stop(get_tree())   # the lobby song stops when a match starts
 	# The menu picks the mode: "single" (you vs bots) or "together" (friends online).
@@ -796,6 +798,26 @@ func _draw_skill_box() -> void:
 	skill_box.draw_string(f, Vector2(36, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if is_ready else Color(0.75, 0.75, 0.75))
 
 
+var gun_box: Control
+
+
+func _draw_gun_box() -> void:
+	var u = _local_unit()
+	if u == null or not u.alive or game_over:
+		return
+	var f := ThemeDB.fallback_font
+	var ids := [Guns.my_big(), Guns.my_small()]
+	var w := gun_box.size.x / 2.0 - 3
+	for i in 2:
+		var r := Rect2(i * (w + 6), 0, w, gun_box.size.y)
+		var on: bool = Unit.gun_slot == i
+		gun_box.draw_rect(r, Color(0, 0, 0, 0.7 if on else 0.45))
+		gun_box.draw_rect(r, Color(1, 0.85, 0.3) if on else Color(1, 1, 1, 0.3), false, 2 if on else 1)
+		var t := "%d  %s" % [i + 1, Guns.get_gun(ids[i]).name]
+		gun_box.draw_string_outline(f, r.position + Vector2(10, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
+		gun_box.draw_string(f, r.position + Vector2(10, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if on else Color(0.7, 0.7, 0.7))
+
+
 func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float, col: Color, icon: String) -> void:
 	var is_ready := cd <= 0
 	skill_box.draw_rect(r, Color(0, 0, 0, 0.65))
@@ -906,6 +928,16 @@ func _update_spectate() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# guns: 1 = big gun, 2 = small gun, mouse wheel = switch
+	if not recall_ui_open() and not picking and not settings.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.physical_keycode == KEY_1:
+				Unit.gun_slot = 0
+			elif event.physical_keycode == KEY_2:
+				Unit.gun_slot = 1
+		if event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+				and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			Unit.gun_slot = 1 - Unit.gun_slot
 	if event is InputEventMouseButton and event.pressed and spectate_target() != null:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			spec_idx += 1
@@ -1271,6 +1303,13 @@ func _build_hud() -> void:
 	skill_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	skill_box.draw.connect(_draw_skill_box)
 	layer.add_child(skill_box)
+	# your two guns, above the skills: 1 big, 2 small (the one in your hands is lit)
+	gun_box = Control.new()
+	gun_box.position = Vector2(COLS * TILE - 290, ROWS * TILE - 118)
+	gun_box.size = Vector2(278, 34)
+	gun_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gun_box.draw.connect(_draw_gun_box)
+	layer.add_child(gun_box)
 	energy_bar = Control.new()
 	energy_bar.position = Vector2(COLS * TILE / 2.0 - 110, ROWS * TILE - 64)
 	energy_bar.size = Vector2(220, 20)
@@ -1339,6 +1378,8 @@ func _process(delta: float) -> void:
 	_update_view()
 	top_bar.queue_redraw()
 	skill_box.queue_redraw()
+	if gun_box:
+		gun_box.queue_redraw()
 	minimap.queue_redraw()
 	for e in feed:
 		e.t -= delta
@@ -2346,9 +2387,9 @@ func _update_recall_ui(delta: float) -> void:
 func _update_help(ab: String) -> void:
 	var my_ab: Dictionary = Abilities.LIST.get(ab, {})
 	if my_ab.get("keys", false):
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   F ability   Esc menu"
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
 		help_label.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run   SKILL: ability"
 

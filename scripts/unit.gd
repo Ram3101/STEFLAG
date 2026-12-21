@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 const BulletScript = preload("res://scripts/bullet.gd")
 const Abilities = preload("res://scripts/abilities.gd")
+const Guns = preload("res://scripts/guns.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const RADIUS := 12.0
 const MAX_HP := 100
@@ -70,6 +71,8 @@ var shield_t := 0.0
 var armor := 0.0      # BRUNO's shields: extra HP lost before real HP (50 per shield)
 const ARMOR_MAX := 200.0
 var ghost_t := 0.0
+var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GUN board)
+static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2)
 var tp_t := 0.0          # SHADE's X: shadow step, teleports when it reaches 0
 var tp_to := Vector2.ZERO
 var rapid_t := 0.0
@@ -217,6 +220,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"skill": k.call(KEY_F),
 		"ult": k.call(KEY_X),
 		"pitch": fps_pitch if fps else 0.0,
+		"gun": Guns.my_big() if gun_slot == 0 else Guns.my_small(),
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -270,7 +274,9 @@ func _player_control() -> void:
 		energy = minf(energy + delta / REFILL_TIME, 1.0)
 		if energy >= 1.0:
 			tired = false
-	velocity = dir * speed * (RUN_BOOST if running else (CROUCH_SPEED if crouching else 1.0))
+	if is_player and Guns.LIST.has(inp.get("gun", "")):
+		cur_gun = inp.gun
+	velocity = dir * speed * Guns.get_gun(cur_gun).move * (RUN_BOOST if running else (CROUCH_SPEED if crouching else 1.0))
 	if dir != Vector2.ZERO:
 		dash_dir = dir
 	var a: Dictionary = Abilities.LIST.get(ability, {})
@@ -345,8 +351,10 @@ func _player_control() -> void:
 		aim_dir = aim.normalized()
 	aim_pitch = inp.get("pitch", 0.0)
 	if inp.get("fire", false) and fire_cd <= 0 and not (is_player and is_local() and game.recall_ui_open()):
-		_shoot(aim_dir)
-		fire_cd = 0.22 * (0.4 if rapid_t > 0 else 1.0)
+		var g: Dictionary = Guns.get_gun(cur_gun)
+		for i in int(g.pellets):
+			_shoot(aim_dir.rotated(randf_range(-g.spread, g.spread)), g)
+		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0)
 
 
 ## F: use my ability, then wait for the cooldown.
@@ -625,10 +633,14 @@ func _random_spot_near(center: Vector2, r: float) -> Vector2:
 
 # ---------- shared ----------
 
-func _shoot(dir: Vector2) -> void:
+func _shoot(dir: Vector2, g := {}) -> void:
 	if lock_t > 0:
 		return   # gun locked by an air blast
 	var b = BulletScript.new()
+	if not g.is_empty():
+		b.damage = g.dmg
+		b.spd = g.spd
+		b.life = g.life
 	b.team = team
 	b.shooter = self
 	b.dir = dir

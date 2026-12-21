@@ -3,6 +3,7 @@ extends CanvasLayer
 ## The game itself still runs on the 2D map; this only shows it in 3D.
 ## 1 map tile (32 px) = 1 meter.
 const Abilities = preload("res://scripts/abilities.gd")
+const Guns = preload("res://scripts/guns.gd")
 const KaiModel = preload("res://scripts/kai_model.gd")
 const BrunoModel = preload("res://scripts/bruno_model.gd")
 const MiaModel = preload("res://scripts/mia_model.gd")
@@ -76,6 +77,7 @@ func setup(g) -> void:
 	gun.material_override = _mat(Color(0.3, 0.3, 0.34))
 	gun.position = Vector3(0.12, -0.1, -0.34)
 	cam.add_child(gun)
+	vm_gun = gun
 
 	team_mats = [_mat(game.TEAM_COLORS[0]), _mat(game.TEAM_COLORS[1])]
 	bullet_mat = _mat(Color(1, 0.9, 0.4))
@@ -83,6 +85,9 @@ func setup(g) -> void:
 	bullet_mat.emission = Color(1, 0.85, 0.3)
 	bullet_mat.emission_energy_multiplier = 2.0
 	_build_map()
+
+
+var vm_gun: MeshInstance3D   # your gun in the bottom right (longer for big guns)
 
 
 func _mat(c: Color) -> StandardMaterial3D:
@@ -232,6 +237,10 @@ func refresh() -> void:
 		var eye := _to3(me.global_position, EYE - (0.3 if me.crouching else 0.0) + me.jump_h())
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
+	if vm_gun:
+		var gl: float = Guns.get_gun(Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small()).len
+		(vm_gun.mesh as BoxMesh).size = Vector3(0.03, 0.04, gl)
+		vm_gun.position.z = -0.24 - gl / 2.0
 	for u in game.units:
 		var d := _unit_node(u)
 		var vis: bool = u.alive and not u.gone and u != me and u.modulate.a > 0.2

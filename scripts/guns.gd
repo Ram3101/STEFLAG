@@ -1,0 +1,84 @@
+extends RefCounted
+## All guns. Each player carries one SMALL gun (pistol) and one BIG gun.
+## Switch in the match with 1 (big) / 2 (small) or the mouse wheel.
+## dmg = damage per bullet, rate = shots a second, pellets = bullets per shot,
+## spread = how wide the shots go (radians), spd = bullet speed (px/s),
+## life = how long a bullet flies (s), move = walking speed x, len = gun length (3D).
+
+const Abilities = preload("res://scripts/abilities.gd")
+
+const LIST := {
+	"spark":    {"name": "SPARK",    "slot": "small", "type": "PISTOLS",  "dmg": 22, "rate": 3.0,  "pellets": 1, "spread": 0.02, "spd": 760.0,  "life": 1.2,  "move": 1.05, "len": 0.12,
+			"info": "22 dmg, 3 shots/s, accurate"},
+	"snub":     {"name": "SNUB",     "slot": "small", "type": "PISTOLS",  "dmg": 10, "rate": 1.4,  "pellets": 5, "spread": 0.22, "spd": 620.0,  "life": 0.25, "move": 1.05, "len": 0.13, "look": "shorty",
+			"info": "5 x 10 dmg, very close"},
+	"thunder":  {"name": "THUNDER",  "slot": "small", "type": "PISTOLS",  "dmg": 55, "rate": 1.3,  "pellets": 1, "spread": 0.0,  "spd": 900.0,  "life": 1.4,  "move": 1.0,  "len": 0.16, "look": "revolver",
+			"info": "55 dmg, 1.3 shots/s"},
+	"hornet":   {"name": "HORNET",   "slot": "big",   "type": "SMGS",     "dmg": 14, "rate": 10.0, "pellets": 1, "spread": 0.06, "spd": 720.0,  "life": 1.0,  "move": 1.0,  "len": 0.2,
+			"info": "14 dmg, 10 shots/s"},
+	"blitz":    {"name": "BLITZ",    "slot": "big",   "type": "SMGS",     "dmg": 10, "rate": 13.0, "pellets": 1, "spread": 0.09, "spd": 700.0,  "life": 0.9,  "move": 1.0,  "len": 0.18,
+			"info": "10 dmg, 13 shots/s"},
+	"boomer":   {"name": "BOOMER",   "slot": "big",   "type": "SHOTGUNS", "dmg": 13, "rate": 1.1,  "pellets": 6, "spread": 0.2,  "spd": 650.0,  "life": 0.38, "move": 0.95, "len": 0.26,
+			"info": "6 x 13 dmg, short range"},
+	"standard": {"name": "STANDARD", "slot": "big",   "type": "RIFLES",   "dmg": 25, "rate": 4.5,  "pellets": 1, "spread": 0.0,  "spd": 650.0,  "life": 1.2,  "move": 1.0,  "len": 0.24,
+			"info": "25 dmg, 4.5 shots/s"},
+	"talon":    {"name": "TALON",    "slot": "big",   "type": "RIFLES",   "dmg": 38, "rate": 2.4,  "pellets": 1, "spread": 0.0,  "spd": 820.0,  "life": 1.4,  "move": 0.95, "len": 0.28,
+			"info": "38 dmg, 2.4 shots/s"},
+	"longshot": {"name": "LONGSHOT", "slot": "big",   "type": "SNIPERS",  "dmg": 90, "rate": 0.8,  "pellets": 1, "spread": 0.0,  "spd": 1500.0, "life": 1.6,  "move": 0.85, "len": 0.34,
+			"info": "90 dmg, slow, very far"},
+	"rumble":   {"name": "RUMBLE",   "slot": "big",   "type": "HEAVY",    "dmg": 17, "rate": 8.0,  "pellets": 1, "spread": 0.08, "spd": 700.0,  "life": 1.5,  "move": 0.8,  "len": 0.32,
+			"info": "17 dmg, 8/s, walk slower"},
+}
+
+const SMALL_TYPES := ["PISTOLS"]
+const BIG_TYPES := ["SMGS", "SHOTGUNS", "RIFLES", "SNIPERS", "HEAVY"]
+
+static var _small := ""
+static var _big := ""
+static var _for := "x"   # account the saved guns belong to
+
+
+static func get_gun(id: String) -> Dictionary:
+	return LIST.get(id, LIST["standard"])
+
+
+## The guns I carry (saved with my account).
+static func my_small() -> String:
+	if _for != Abilities._key():
+		_load()
+	return _small
+
+
+static func my_big() -> String:
+	if _for != Abilities._key():
+		_load()
+	return _big
+
+
+static func _load() -> void:
+	var cfg: ConfigFile = Abilities._cfg()
+	var k: String = Abilities._key()
+	_for = k
+	_small = cfg.get_value(k, "gun_small", "spark") if k != "" else "spark"
+	_big = cfg.get_value(k, "gun_big", "standard") if k != "" else "standard"
+	if not LIST.has(_small) or LIST[_small].slot != "small":
+		_small = "spark"
+	if not LIST.has(_big) or LIST[_big].slot != "big":
+		_big = "standard"
+
+
+static func equip(id: String) -> void:
+	if not LIST.has(id):
+		return
+	_load()
+	if LIST[id].slot == "small":
+		_small = id
+	else:
+		_big = id
+	var cfg: ConfigFile = Abilities._cfg()
+	var k: String = Abilities._key()
+	if k == "" or not cfg.has_section(k):
+		return
+	cfg.set_value(k, "gun_small", _small)
+	cfg.set_value(k, "gun_big", _big)
+	cfg.save(Abilities.SAVE_PATH)

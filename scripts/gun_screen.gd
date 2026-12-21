@@ -1,18 +1,11 @@
 extends Control
-## GUN board: every gun, grouped by type. Right now everyone has the STANDARD rifle;
-## the other slots are waiting for the guns the player designs.
+## GUN board: every gun, in two parts. SMALL = pistols, BIG = everything else.
+## You carry one of each in a match (1 = big, 2 = small). Click a gun to take it.
 
 const Background = preload("res://scripts/background.gd")
+const Guns = preload("res://scripts/guns.gd")
 
-# type -> list of guns. "ready": false = a free slot for a new gun.
-const GUNS := [
-	["PISTOLS", [{"name": "", "ready": false}, {"name": "", "ready": false}]],
-	["SMGS", [{"name": "", "ready": false}, {"name": "", "ready": false}]],
-	["SHOTGUNS", [{"name": "", "ready": false}]],
-	["RIFLES", [{"name": "STANDARD", "ready": true, "info": "25 damage  -  4 shots a second"}, {"name": "", "ready": false}]],
-	["SNIPERS", [{"name": "", "ready": false}]],
-	["HEAVY", [{"name": "", "ready": false}]],
-]
+var cards := {}   # gun id -> card
 
 
 func _ready() -> void:
@@ -20,64 +13,97 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Background.add_to(self)
 	var title := _label("GUNS", 48)
-	title.position = Vector2(90, 26)
+	title.position = Vector2(90, 20)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)
-	var sub := _label("Everyone plays with the STANDARD rifle for now. New guns will fill the empty slots.", 18)
-	sub.position = Vector2(92, 92)
+	var sub := _label("You carry 1 SMALL gun and 1 BIG gun. Click a gun to take it.  In the match: 1 = big, 2 = small, or the mouse wheel.", 17)
+	sub.position = Vector2(92, 84)
 	add_child(sub)
 
-	var cols := HBoxContainer.new()
-	cols.position = Vector2(60, 140)
-	cols.add_theme_constant_override("separation", 14)
-	add_child(cols)
-	for g in GUNS:
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 10)
-		col.custom_minimum_size = Vector2(180, 0)
-		cols.add_child(col)
-		var head := _label(g[0], 22)
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		head.custom_minimum_size = Vector2(180, 0)
-		head.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
-		col.add_child(head)
-		for gun in g[1]:
-			col.add_child(_card(g[0], gun))
+	_part("SMALL", Guns.SMALL_TYPES, Vector2(40, 122), Vector2(214, 500))
+	_part("BIG", Guns.BIG_TYPES, Vector2(270, 122), Vector2(980, 500))
 
 	var back := Button.new()
 	back.text = "BACK"
-	back.position = Vector2(90, 630)
+	back.position = Vector2(90, 638)
 	back.custom_minimum_size = Vector2(180, 50)
 	back.add_theme_font_size_override("font_size", 24)
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://menu.tscn"))
 	add_child(back)
+	_refresh()
 
 
-func _card(kind: String, gun: Dictionary) -> Control:
+## One framed part (SMALL or BIG) with a column for each gun type.
+func _part(title: String, types: Array, pos: Vector2, size: Vector2) -> void:
+	var frame := Panel.new()
+	frame.position = pos
+	frame.size = size
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color(0.02, 0.04, 0.08, 0.45)
+	fs.border_color = Color(1, 1, 1, 0.75)
+	fs.set_border_width_all(2)
+	fs.set_corner_radius_all(10)
+	frame.add_theme_stylebox_override("panel", fs)
+	add_child(frame)
+	var t := _label(title, 22)
+	t.position = pos + Vector2(14, -14)
+	t.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	add_child(t)
+	var cols := HBoxContainer.new()
+	cols.position = pos + Vector2(14, 22)
+	cols.add_theme_constant_override("separation", 12)
+	add_child(cols)
+	for ty in types:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 10)
+		cols.add_child(col)
+		var head := _label(ty, 20)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.custom_minimum_size = Vector2(180, 0)
+		head.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+		col.add_child(head)
+		for id in Guns.LIST:
+			if Guns.LIST[id].type == ty:
+				var c := _card(id)
+				cards[id] = c
+				col.add_child(c)
+
+
+func _card(id: String) -> Control:
+	var gun: Dictionary = Guns.LIST[id]
 	var c := Panel.new()
 	c.custom_minimum_size = Vector2(180, 130)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.14, 0.22, 0.85) if gun.ready else Color(0.05, 0.07, 0.1, 0.6)
-	sb.border_color = Color(1, 0.85, 0.3) if gun.ready else Color(0.5, 0.6, 0.7, 0.5)
-	sb.set_border_width_all(3 if gun.ready else 2)
-	sb.set_corner_radius_all(8)
-	c.add_theme_stylebox_override("panel", sb)
-	c.draw.connect(func(): _draw_gun(c, kind, gun.ready))
-	var nm := _label(gun.name if gun.ready else "NEW GUN SOON", 16 if gun.ready else 14)
+	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	c.draw.connect(func(): _draw_gun(c, gun.get("look", gun.type), true))
+	var nm := _label(gun.name, 17)
 	nm.position = Vector2(10, 100)
-	nm.add_theme_color_override("font_color", Color.WHITE if gun.ready else Color(0.6, 0.65, 0.7))
 	c.add_child(nm)
-	if gun.ready:
-		c.tooltip_text = gun.get("info", "")
-		var eq := _label("EQUIPPED", 12)
-		eq.position = Vector2(104, 8)
-		eq.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
-		c.add_child(eq)
-		var inf := _label(gun.get("info", ""), 11)
-		inf.position = Vector2(10, 80)
-		inf.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
-		c.add_child(inf)
+	var inf := _label(gun.info, 12)
+	inf.position = Vector2(10, 80)
+	inf.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	c.add_child(inf)
+	var eq := _label("EQUIPPED", 12)
+	eq.name = "Eq"
+	eq.position = Vector2(104, 8)
+	eq.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	c.add_child(eq)
+	c.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			Guns.equip(id)
+			_refresh())
 	return c
+
+
+func _refresh() -> void:
+	for id in cards:
+		var on: bool = id == Guns.my_small() or id == Guns.my_big()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.08, 0.14, 0.22, 0.9) if on else Color(0.05, 0.08, 0.12, 0.7)
+		sb.border_color = Color(1, 0.85, 0.3) if on else Color(0.55, 0.65, 0.75, 0.6)
+		sb.set_border_width_all(3 if on else 2)
+		sb.set_corner_radius_all(8)
+		cards[id].add_theme_stylebox_override("panel", sb)
+		cards[id].get_node("Eq").visible = on
 
 
 ## A simple side view of the gun type, drawn in code (our own shapes).
@@ -88,6 +114,14 @@ func _draw_gun(c: Control, kind: String, ready: bool) -> void:
 		"PISTOLS":
 			c.draw_rect(Rect2(o + Vector2(-26, -12), Vector2(48, 12)), col)
 			c.draw_colored_polygon(PackedVector2Array([o + Vector2(2, 0), o + Vector2(20, 0), o + Vector2(26, 26), o + Vector2(12, 26)]), col)
+		"shorty":   # short double barrel
+			c.draw_rect(Rect2(o + Vector2(-30, -12), Vector2(46, 6)), col)
+			c.draw_rect(Rect2(o + Vector2(-30, -5), Vector2(46, 6)), col)
+			c.draw_colored_polygon(PackedVector2Array([o + Vector2(14, -12), o + Vector2(30, -8), o + Vector2(38, 22), o + Vector2(24, 24), o + Vector2(14, 2)]), col)
+		"revolver":
+			c.draw_rect(Rect2(o + Vector2(-36, -11), Vector2(40, 7)), col)
+			c.draw_circle(o + Vector2(10, -6), 9, col)
+			c.draw_colored_polygon(PackedVector2Array([o + Vector2(14, -10), o + Vector2(26, -8), o + Vector2(34, 22), o + Vector2(20, 24), o + Vector2(16, 2)]), col)
 		"SMGS":
 			c.draw_rect(Rect2(o + Vector2(-38, -12), Vector2(70, 14)), col)
 			c.draw_rect(Rect2(o + Vector2(-6, 2), Vector2(9, 22)), col)
@@ -112,9 +146,6 @@ func _draw_gun(c: Control, kind: String, ready: bool) -> void:
 			c.draw_rect(Rect2(o + Vector2(-66, -8), Vector2(110, 16)), col)
 			c.draw_circle(o + Vector2(-4, 18), 13, col)
 			c.draw_rect(Rect2(o + Vector2(44, -6), Vector2(22, 16)), col)
-	if not ready:
-		var f := ThemeDB.fallback_font
-		c.draw_string(f, Vector2(0, 58), "+", HORIZONTAL_ALIGNMENT_CENTER, 180, 34, Color(1, 1, 1, 0.5))
 
 
 func _label(t: String, size: int) -> Label:

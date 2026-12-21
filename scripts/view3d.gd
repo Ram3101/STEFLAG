@@ -125,6 +125,7 @@ func _build_map() -> void:
 			if game.grid[y][x] == "#":
 				walls.append(Vector2i(x, y))
 	_build_festival(walls)
+	_lighten(world, 45.0)
 	# bases
 	for tm in 2:
 		var b := MeshInstance3D.new()
@@ -209,6 +210,8 @@ var zone_pool := []
 var lob_mats := {}
 
 
+const FAR_LOD := 24.0   # metres: past this, soldiers are drawn simple
+
 func refresh() -> void:
 	t += get_process_delta_time()
 	var me = game._local_unit()
@@ -234,10 +237,17 @@ func refresh() -> void:
 			d.helmet.material_override = _mat(Abilities.LIST[ch].color)
 			_set_kai(d, u, ch)
 		if d.kai:   # real model (KAI, BRUNO) with walk / run / dash animation
+			# far away: a simple soldier instead of the full model (much faster to draw)
+			var far: bool = cam.global_position.distance_to(d.root.position) > FAR_LOD
+			d.kai.visible = not far
+			d.body.visible = far
+			d.gun.visible = far
+			d.helmet.visible = far
 			var dt := maxf(get_process_delta_time(), 0.001)
 			var v: float = u.global_position.distance_to(d.prev) / dt / TILE
 			d.speed = lerpf(d.speed, minf(v, 40.0), minf(1.0, dt * 12.0))
-			d.kai.animate(dt, d.speed, u.dash_t > 0, u.crouching)
+			if not far:
+				d.kai.animate(dt, d.speed, u.dash_t > 0, u.crouching)
 		d.prev = u.global_position
 		d.root.position = _to3(u.global_position, u.jump_h())
 		d.body.scale.y = 0.7 if u.crouching else 1.0
@@ -559,6 +569,8 @@ func _set_kai(d: Dictionary, u, ch: String) -> void:
 		k.scale = Vector3.ONE * 0.55
 		k.rotation_degrees.y = 90   # the model faces +Z, the game faces +X
 		d.root.add_child(k)
+		_lighten(k, 0.0)
+		_merge_parts(k)
 		d.kai = k
 		if d.ring == null:
 			var ring := MeshInstance3D.new()   # team colour under the feet
@@ -578,6 +590,55 @@ func _set_kai(d: Dictionary, u, ch: String) -> void:
 ## Lunar New Year street market (3D only; the game itself still uses the 2D walls).
 ## Inside walls = market stalls or tall buildings, outer walls = high-rise buildings,
 ## around the map, lantern strings over the streets, and fireworks in the sky.
+## Faster drawing: round shapes with fewer sides, and small decorations
+## (lanterns, crates, signs) are not drawn when they are far away.
+func _lighten(n: Node, far: float) -> void:
+	if n is MeshInstance3D and n.mesh:
+		var m: Mesh = n.mesh
+		if m is SphereMesh:
+			m.radial_segments = mini(m.radial_segments, 14)
+			m.rings = mini(m.rings, 7)
+		elif m is CapsuleMesh:
+			m.radial_segments = mini(m.radial_segments, 12)
+			m.rings = mini(m.rings, 3)
+		elif m is CylinderMesh:
+			m.radial_segments = mini(m.radial_segments, 12)
+			m.rings = 0
+		if far > 0.0 and m.get_aabb().get_longest_axis_size() * n.scale.x < 2.5:
+			n.visibility_range_end = far
+	for c in n.get_children():
+		_lighten(c, far)
+
+
+## Faster drawing: parts of a model that sit on the same joint and use the same
+## material become one mesh (a whole head of hair is drawn at once, not strand by strand).
+func _merge_parts(n: Node) -> void:
+	var groups := {}
+	for c in n.get_children():
+		if c is MeshInstance3D and c.get_child_count() == 0 and c.mesh and c.visible and c.material_override:
+			if not groups.has(c.material_override):
+				groups[c.material_override] = []
+			groups[c.material_override].append(c)
+		else:
+			_merge_parts(c)
+	for mat in groups:
+		var parts: Array = groups[mat]
+		if parts.size() < 2:
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for c in parts:
+			for si in c.mesh.get_surface_count():
+				st.append_from(c.mesh, si, c.transform)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		n.add_child(mi)
+		for c in parts:
+			n.remove_child(c)
+			c.free()
+
+
 func _build_festival(walls: Array[Vector2i]) -> void:
 	var cols: int = game.mcols
 	var rows: int = game.mrows

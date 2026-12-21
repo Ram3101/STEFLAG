@@ -810,6 +810,7 @@ func _apply_view() -> void:
 			Unit.fps_yaw = me.aim_dir.angle()
 	Unit.fps = on
 	crosshair.visible = on
+	visible = not on   # the old 2D map is hidden behind the 3D view: don't draw it (much faster)
 	if fps_check:
 		fps_check.set_pressed_no_signal(on)
 

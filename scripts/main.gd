@@ -733,11 +733,40 @@ func can_score(u) -> bool:
 	return u.carrying != null and u.global_position.distance_to(base_pos[u.team]) < 40
 
 
+## Middle of the screen: a timeline that fills while you hold E (steal the flag)
+## or Q (plant it at home). Let go and it starts again.
+func _draw_flag_timeline(u) -> void:
+	var t: float = maxf(u.take_t, u.score_t)
+	if t <= 0.0:
+		return
+	var stealing: bool = u.take_t > 0
+	var k := clampf(t / HOLD_TIME, 0.0, 1.0)
+	var inv := skill_box.get_global_transform_with_canvas().affine_inverse()
+	var vs := get_viewport().get_visible_rect().size
+	var w := 360.0
+	var pos: Vector2 = inv * Vector2(vs.x / 2 - w / 2, vs.y / 2 + 70)
+	var col := Color(1.0, 0.85, 0.2) if stealing else Color(0.35, 1.0, 0.45)
+	var f := ThemeDB.fallback_font
+	var title := "STEALING THE FLAG" if stealing else "PLANTING THE FLAG"
+	skill_box.draw_string_outline(f, pos + Vector2(0, -10), title, HORIZONTAL_ALIGNMENT_CENTER, w, 20, 5, Color.BLACK)
+	skill_box.draw_string(f, pos + Vector2(0, -10), title, HORIZONTAL_ALIGNMENT_CENTER, w, 20, col)
+	skill_box.draw_rect(Rect2(pos, Vector2(w, 18)), Color(0, 0, 0, 0.7))
+	skill_box.draw_rect(Rect2(pos + Vector2(2, 2), Vector2((w - 4) * k, 14)), col)
+	for i in range(1, 4):   # small marks every half second
+		var x: float = pos.x + w * i / 4.0
+		skill_box.draw_line(Vector2(x, pos.y + 2), Vector2(x, pos.y + 16), Color(0, 0, 0, 0.5), 2)
+	skill_box.draw_rect(Rect2(pos, Vector2(w, 18)), Color(1, 1, 1, 0.8), false, 2)
+	var left := "%.1f s" % maxf(HOLD_TIME - t, 0.0)
+	skill_box.draw_string_outline(f, pos + Vector2(0, 40), left, HORIZONTAL_ALIGNMENT_CENTER, w, 16, 4, Color.BLACK)
+	skill_box.draw_string(f, pos + Vector2(0, 40), left, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Color.WHITE)
+
+
 ## Bottom: "F  SHIELD" with the cooldown filling up.
 func _draw_skill_box() -> void:
 	var u = _local_unit()
 	if u == null or u.ability == "" or not u.alive or game_over:
 		return
+	_draw_flag_timeline(u)
 	if u.lock_t > 0:   # hit by an air blast
 		var lt := ("FROZEN + " if u.stun_t > 0 else "") + "GUN LOCKED  %ds" % ceili(u.lock_t)
 		var lf := ThemeDB.fallback_font
@@ -1337,7 +1366,7 @@ func _build_hud() -> void:
 	layer.add_child(msg_label)
 
 	hint_label = _make_label(22)
-	hint_label.position = Vector2(0, ROWS * TILE - 80)
+	hint_label.position = Vector2(0, ROWS * TILE / 2.0 + 120)   # under the flag timeline, not over the energy bar
 	hint_label.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	layer.add_child(hint_label)
 

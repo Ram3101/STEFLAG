@@ -299,6 +299,9 @@ func refresh() -> void:
 		d.root.rotation.y = -u.aim_dir.angle()
 		d.label.position = _to3(u.global_position, 1.25 if d.kai and d.kai.visible else 1.55)
 		d.label.text = "%s  %d" % [u.board_name, u.hp] + ("  GUN LOCKED" if u.lock_t > 0 else "")
+		if u.take_t > 0 or u.score_t > 0:   # others see who is stealing / planting a flag
+			var hk := clampf(maxf(u.take_t, u.score_t) / game.HOLD_TIME, 0.0, 1.0)
+			d.label.text += "\n%s [%s%s]" % ["STEALING" if u.take_t > 0 else "PLANTING", "|".repeat(int(hk * 10)), ".".repeat(10 - int(hk * 10))]
 	_refresh_beams()
 	# KAI's wind gust: a see-through wave flying forward
 	for u in game.units:

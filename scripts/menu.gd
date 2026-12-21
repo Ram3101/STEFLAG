@@ -108,9 +108,10 @@ func _ready() -> void:
 
 	# CHARACTER SHOP at the top: buy characters with coins (you pick one before each match).
 	var shop := Button.new()
-	shop.text = "CHARACTER SHOP"
-	shop.position = Vector2(300, 40)
-	shop.custom_minimum_size = Vector2(340, 56)
+	shop.text = "SHOP"
+	shop.tooltip_text = "Character shop"
+	shop.position = Vector2(330, 34)
+	shop.custom_minimum_size = Vector2(220, 56)
 	shop.add_theme_font_size_override("font_size", 22)
 	var ss := StyleBoxFlat.new()
 	ss.bg_color = Color(1, 0.8, 0.2, 0.3)
@@ -125,6 +126,13 @@ func _ready() -> void:
 	shop.add_theme_stylebox_override("focus", sh)
 	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://shop.tscn"))
 	add_child(shop)
+	# GUN at the top, next to SHOP: the gun board
+	var gun := shop.duplicate()
+	gun.text = "GUN"
+	gun.tooltip_text = "All guns"
+	gun.position = Vector2(580, 34)
+	gun.pressed.connect(func(): get_tree().change_scene_to_file("res://gun.tscn"))
+	add_child(gun)
 
 	single.grab_focus()
 

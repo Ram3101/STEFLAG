@@ -137,7 +137,7 @@ func _on_input(e: InputEvent) -> void:
 		if _card_rect(i).has_point(e.position):
 			var id: String = ids[i]
 			if not id in owned:
-				_say("Buy %s in the CHARACTER SHOP first." % Abilities.LIST[id].char)
+				_say("Buy %s in the SHOP first." % Abilities.LIST[id].char)
 			elif _taken_by(id) != "":
 				_say("%s already locked %s." % [_taken_by(id), Abilities.LIST[id].char])
 			else:

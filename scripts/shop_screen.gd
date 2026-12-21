@@ -16,7 +16,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Background.add_to(self)
 
-	var title := _label("CHARACTER SHOP", 48)
+	var title := _label("SHOP", 48)
 	title.position = Vector2(90, 30)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)

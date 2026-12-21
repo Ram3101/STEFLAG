@@ -33,28 +33,42 @@ const POTION_TIME := 20.0      # seconds before a taken potion comes back
 # The right half is a mirror copy, so the map is fair for both teams.
 const MAPS := {
 	"Lunar New Year": [
-		"####################",
-		"#...................",
-		"#...................",
-		"#...#.....###.......",
-		"#...#.......#....##.",
-		"#...##......#....##.",
-		"#.........#.........",
-		"#..##.....#...###...",
-		"#.........#.........",
-		"#............#......",
-		"#............#......",
-		"#............#......",
-		"#............#......",
-		"#.........#.........",
-		"#..##.....#...###...",
-		"#.........#.........",
-		"#...##......#....##.",
-		"#...#.......#....##.",
-		"#...#.....###.......",
-		"#...................",
-		"#...................",
-		"####################",
+		"################################",
+		"#...............................",
+		"#...............................",
+		"#...............##..............",
+		"#....##...###...##....####......",
+		"#....##...###...##....####......",
+		"#....##.........##.........##...",
+		"#....##....................##...",
+		"#.........#.........##.....##...",
+		"#.........#...####..##..........",
+		"#.........#...####..##..........",
+		"#.........#.........##...###....",
+		"#........................###....",
+		"#................#..............",
+		"#........###.....#..........##..",
+		"#........###.....#.....##...##..",
+		"#...............................",
+		"#...............................",
+		"#...............................",
+		"#...............................",
+		"#........###.....#.....##...##..",
+		"#........###.....#..........##..",
+		"#................#..............",
+		"#........................###....",
+		"#.........#.........##...###....",
+		"#.........#...####..##..........",
+		"#.........#...####..##..........",
+		"#.........#.........##.....##...",
+		"#....##....................##...",
+		"#....##.........##.........##...",
+		"#....##...###...##....####......",
+		"#....##...###...##....####......",
+		"#...............##..............",
+		"#...............................",
+		"#...............................",
+		"################################",
 	],
 }
 
@@ -91,6 +105,9 @@ var energy_bar: Control   # Shift = run: big energy bar at the bottom
 var health_bar: Control   # your HP, bottom left of the energy bar
 var hp_shown := 100.0     # the white "damage" part that drains after a hit
 var hp_flash := 0.0
+var mcols := COLS   # map size in tiles (the map can be bigger than the screen)
+var mrows := ROWS
+var cam2d: Camera2D
 var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 # Character pick before the match: one [character, locked] per unit (same order on every computer)
 var picking := false
@@ -126,8 +143,17 @@ func _ready() -> void:
 	var touch := TouchControls.new()   # phone / iPad buttons
 	touch.exit_pressed.connect(_toggle_settings)
 	add_child(touch)
-	base_pos[0] = Vector2(3.5 * TILE, 11 * TILE)
-	base_pos[1] = Vector2((COLS - 3.5) * TILE, 11 * TILE)
+	base_pos[0] = Vector2(3.5 * TILE, mrows / 2.0 * TILE)
+	base_pos[1] = Vector2((mcols - 3.5) * TILE, mrows / 2.0 * TILE)
+	# top-down view: the camera follows you (the map is bigger than the screen)
+	cam2d = Camera2D.new()
+	cam2d.limit_left = 0
+	cam2d.limit_top = 0
+	cam2d.limit_right = mcols * TILE
+	cam2d.limit_bottom = mrows * TILE
+	cam2d.position = base_pos[0]
+	add_child(cam2d)
+	cam2d.make_current()
 
 	_place_potions()
 
@@ -190,14 +216,16 @@ func _build_map() -> void:
 	for row in MAPS[map_name]:
 		grid.append(row + row.reverse())
 
-	astar.region = Rect2i(0, 0, COLS, ROWS)
+	mcols = grid[0].length()
+	mrows = grid.size()
+	astar.region = Rect2i(0, 0, mcols, mrows)
 	astar.cell_size = Vector2(TILE, TILE)
 	astar.offset = Vector2(TILE / 2.0, TILE / 2.0)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()
 
-	for y in ROWS:
-		for x in COLS:
+	for y in mrows:
+		for x in mcols:
 			if grid[y][x] == "#":
 				astar.set_point_solid(Vector2i(x, y))
 				var body := StaticBody2D.new()
@@ -218,9 +246,9 @@ func _build_map() -> void:
 
 func _place_potions() -> void:
 	# On the middle line: one near the top wall, one near the bottom wall.
-	var x := COLS * TILE / 2.0
+	var x := mcols * TILE / 2.0
 	potions = [{"pos": Vector2(x, 2.5 * TILE), "wait": 0.0},
-			{"pos": Vector2(x, (ROWS - 2.5) * TILE), "wait": 0.0}]
+			{"pos": Vector2(x, (mrows - 2.5) * TILE), "wait": 0.0}]
 
 
 func _update_potions(delta: float) -> void:
@@ -264,31 +292,31 @@ func potion_near(pos: Vector2, max_dist: float):
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, COLS * TILE, ROWS * TILE), Color(0.24, 0.1, 0.08))
-	for x in range(0, COLS + 1, 2):
-		draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, ROWS * TILE), Color(1, 0.8, 0.3, 0.07))
-	for y in range(0, ROWS + 1, 2):
-		draw_line(Vector2(0, y * TILE), Vector2(COLS * TILE, y * TILE), Color(1, 0.8, 0.3, 0.07))
-	draw_line(Vector2(COLS * TILE / 2.0, 0), Vector2(COLS * TILE / 2.0, ROWS * TILE), Color(1, 1, 1, 0.08), 2)
+	draw_rect(Rect2(0, 0, mcols * TILE, mrows * TILE), Color(0.24, 0.1, 0.08))
+	for x in range(0, mcols + 1, 2):
+		draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, mrows * TILE), Color(1, 0.8, 0.3, 0.07))
+	for y in range(0, mrows + 1, 2):
+		draw_line(Vector2(0, y * TILE), Vector2(mcols * TILE, y * TILE), Color(1, 0.8, 0.3, 0.07))
+	draw_line(Vector2(mcols * TILE / 2.0, 0), Vector2(mcols * TILE / 2.0, mrows * TILE), Color(1, 1, 1, 0.08), 2)
 	for t in 2:
 		var c: Color = TEAM_COLORS[t]
 		draw_circle(base_pos[t], 40, Color(c, 0.18))
 		draw_arc(base_pos[t], 40, 0, TAU, 48, Color(c, 0.8), 3)
 	var gold := Color(0.95, 0.75, 0.25)
-	for y in ROWS:
-		for x in COLS:
+	for y in mrows:
+		for x in mcols:
 			if grid[y][x] == "#":
 				var r := Rect2(x * TILE, y * TILE, TILE, TILE)
 				draw_rect(r, Color(0.45, 0.06, 0.05))
 				draw_rect(r.grow(-2), Color(0.72, 0.12, 0.1))
 				draw_rect(r.grow(-5), Color(gold, 0.85), false, 1.5)
-				if x > 0 and x < COLS - 1 and y > 0 and y < ROWS - 1:
+				if x > 0 and x < mcols - 1 and y > 0 and y < mrows - 1:
 					# gold diamond on the inside walls
 					var c := r.get_center()
 					draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(6, 0), c + Vector2(0, 6), c + Vector2(-6, 0)]), gold)
 	# red lanterns along the top and bottom walls
-	for x in range(2, COLS - 1, 4):
-		for yy in [TILE * 0.9, ROWS * TILE - TILE * 0.9]:
+	for x in range(2, mcols - 1, 4):
+		for yy in [TILE * 0.9, mrows * TILE - TILE * 0.9]:
 			var lc := Vector2(x * TILE + TILE / 2.0, yy)
 			draw_line(lc + Vector2(0, -12 if yy < 100 else 12), lc, gold, 1.5)
 			draw_set_transform(lc, 0, Vector2(1, 1.25))
@@ -754,7 +782,7 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 # ---------- first-person view (V) ----------
 
 func _fps_wanted() -> bool:
-	return Settings.get_value("fps_view", true) and not TouchControls.active
+	return true   # person: no more 2D top-down view, always first person
 
 
 func _apply_view() -> void:
@@ -777,6 +805,12 @@ func _apply_view() -> void:
 
 ## Every frame: move the 3D camera, and keep the mouse locked while you play.
 func _update_view() -> void:
+	if cam2d:   # top-down: follow you (or the teammate you watch)
+		var fu = spectate_target()
+		if fu == null:
+			fu = _local_unit()
+		if fu:
+			cam2d.position = fu.global_position
 	if Unit.fps and not _fps_wanted():   # a touch screen was used: back to top-down
 		_apply_view()
 	if not Unit.fps:
@@ -1062,11 +1096,11 @@ func _draw_feed() -> void:
 func _draw_minimap() -> void:
 	if grid.is_empty():
 		return
-	var sc := minimap.size.x / COLS
+	var sc := minimap.size.x / mcols
 	if minimap_tex == null:
-		var img := Image.create(COLS, ROWS, false, Image.FORMAT_RGBA8)
-		for y in ROWS:
-			for x in COLS:
+		var img := Image.create(mcols, mrows, false, Image.FORMAT_RGBA8)
+		for y in mrows:
+			for x in mcols:
 				img.set_pixel(x, y, Color(0.55, 0.55, 0.6, 0.9) if grid[y][x] == "#" else Color(0.05, 0.06, 0.1, 0.7))
 		minimap_tex = ImageTexture.create_from_image(img)
 	minimap.draw_texture_rect(minimap_tex, Rect2(Vector2.ZERO, minimap.size), false)
@@ -1175,7 +1209,7 @@ func _build_hud() -> void:
 	layer.add_child(streak_bar)
 	minimap = Control.new()
 	minimap.position = Vector2(8, 78)
-	minimap.size = Vector2(COLS * 4, ROWS * 4)
+	minimap.size = Vector2(mcols, mrows) * 3.0
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap.draw.connect(_draw_minimap)
 	layer.add_child(minimap)
@@ -1350,9 +1384,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_tree().change_scene_to_file("res://lobby.tscn")
 		elif event.physical_keycode == KEY_ESCAPE:
 			_toggle_settings()
-		elif event.physical_keycode == KEY_V:
-			Settings.set_value("fps_view", not Unit.fps)
-			_apply_view()
 
 
 # ---------- settings menu (Esc) ----------
@@ -1411,14 +1442,6 @@ func _build_settings(layer: CanvasLayer) -> void:
 	v.add_child(settings_note)
 	v.add_child(_slider_row("Sound", "sound", 80))
 	v.add_child(_slider_row("Music", "music", 60))
-	fps_check = CheckButton.new()
-	fps_check.text = "First person view (V)"
-	fps_check.add_theme_font_size_override("font_size", 22)
-	fps_check.button_pressed = Settings.get_value("fps_view", true)
-	fps_check.toggled.connect(func(on):
-		Settings.set_value("fps_view", on)
-		_apply_view())
-	v.add_child(fps_check)
 	v.add_child(_slider_row("Mouse", "mouse", 50))
 	if not OS.has_feature("web"):
 		var fs := CheckButton.new()

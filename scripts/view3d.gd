@@ -97,8 +97,8 @@ func _to3(p: Vector2, y := 0.0) -> Vector3:
 
 
 func _build_map() -> void:
-	var cols: int = game.COLS
-	var rows: int = game.ROWS
+	var cols: int = game.mcols
+	var rows: int = game.mrows
 	# floor with a soft grid
 	var img := Image.create(cols * 8, rows * 8, false, Image.FORMAT_RGB8)
 	img.fill(Color(0.36, 0.14, 0.1))
@@ -506,8 +506,8 @@ func _set_kai(d: Dictionary, u, ch: String) -> void:
 ## Inside walls = market stalls or tall buildings, outer walls = high-rise buildings,
 ## around the map, lantern strings over the streets, and fireworks in the sky.
 func _build_festival(walls: Array[Vector2i]) -> void:
-	var cols: int = game.COLS
-	var rows: int = game.ROWS
+	var cols: int = game.mcols
+	var rows: int = game.mrows
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2027
 	var gold := _mat(Color(0.95, 0.72, 0.2))

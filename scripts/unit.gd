@@ -116,8 +116,9 @@ func _ready() -> void:
 func pick_lane() -> void:
 	if is_player or role != "attack":
 		return
-	var ys := [64.0, 352.0, 640.0]
-	waypoint = Vector2(640, ys.pick_random())
+	var h: float = game.mrows * game.TILE
+	var ys := [64.0, h / 2.0, h - 64.0]
+	waypoint = Vector2(game.mcols * game.TILE / 2.0, ys.pick_random())
 
 
 func _physics_process(delta: float) -> void:

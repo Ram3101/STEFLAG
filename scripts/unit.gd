@@ -58,6 +58,7 @@ var skill2_cd := 0.0    # KAI's second skill (Q: wind)
 var ult_kills := 0      # KAI's X: kills since the last air blast (ready at 8)
 var lock_t := 0.0       # hit by an air blast: can't shoot
 var stun_t := 0.0       # hit by an air blast: can't move for a moment
+var slow_t := 0.0       # bitten by NAYAR's fox: slower for a moment
 var crouching := false  # hold Ctrl: bend down and walk slowly
 var jump_t := 0.0       # Space: time left in the air
 const JUMP_TIME := 0.6
@@ -147,6 +148,7 @@ func _physics_process(delta: float) -> void:
 	skill2_cd = maxf(skill2_cd - delta, 0.0)
 	lock_t = maxf(lock_t - delta, 0.0)
 	stun_t = maxf(stun_t - delta, 0.0)
+	slow_t = maxf(slow_t - delta, 0.0)
 	jump_t = maxf(jump_t - delta, 0.0)
 	wind_t = maxf(wind_t - delta, 0.0)
 	dash_t = maxf(dash_t - delta, 0.0)
@@ -194,6 +196,8 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 	elif game.in_tide(global_position, team):   # KIFF's water wall: slow
 		velocity *= TIDE_SLOW
+	elif slow_t > 0 or game.in_roots(global_position, team):   # NAYAR's roots / fox: slow
+		velocity *= game.ROOT_SLOW
 	if knock.length() > 5:
 		velocity += knock
 		knock *= exp(-delta * 6.0)
@@ -323,8 +327,9 @@ func _player_control() -> void:
 					game.on_ability_used(self)
 			elif ability == "shield":
 				_use_ally_shield()
-			elif ability == "nature":
-				pass   # NAYAR: skills coming soon
+			elif ability == "nature":   # NAYAR: roots come out of the ground in front of her
+				skill_cd = a.cd
+				game.nayar_roots(self)
 			else:
 				if dir == Vector2.ZERO:
 					dash_dir = aim_dir
@@ -356,16 +361,21 @@ func _player_control() -> void:
 					skill2_cd = a.get("cd2", 15.0)
 					game.add_tide(global_position + aim_dir * 80.0, aim_dir.orthogonal(), team)
 					game.on_ability_used(self)
-			elif ability == "nature":
-				pass
+			elif ability == "nature":   # NAYAR: one toxic mushroom at a time
+				if skill2_cd <= 0 and not game.has_shroom(self):
+					skill2_cd = a.get("cd2", 7.0)
+					game.nayar_shroom(self)
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water" and ability != "nature":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
 				game.on_ability_used(self)
+			elif ability == "nature":   # NAYAR: the ancient grove
+				ult_kills = 0
+				game.nayar_grove(self)
 			elif ability == "rapid":
 				ult_kills = 0
 				beam_t = BEAM_TIME

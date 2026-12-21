@@ -116,6 +116,9 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 	position += dir * _speed() * cos(pitch) * delta
 	h += vh * delta
+	if not air and not crow and is_instance_valid(shooter) and shooter.game.hit_critter(position, h, team, DAMAGE if arrow else damage):
+		queue_free()   # shot one of NAYAR's animals
+		return
 	if h < 0.0:   # hit the ground
 		queue_free()
 		return

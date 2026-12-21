@@ -400,6 +400,7 @@ func refresh() -> void:
 				bullet_pool[i].visible = false
 	_refresh_crows(list)
 	_refresh_zones()
+	_refresh_critters()
 	_refresh_waves()
 
 
@@ -582,6 +583,8 @@ func _refresh_zones() -> void:
 		var cm: StandardMaterial3D = cloud.material_override
 		root.position = _to3(z[0], 0.0)
 		root.rotation.y = 0.0
+		if root.get_child_count() > 1:
+			root.get_child(1).visible = false
 		if z[1] == "flash":
 			var k: float = 1.0 - z[3] / 0.35
 			var fr: float = lerpf(0.4, 3.5, k)
@@ -603,6 +606,33 @@ func _refresh_zones() -> void:
 			root.rotation.y = -z[5]
 			var wob := 0.05 * sin(Time.get_ticks_msec() / 200.0)
 			cm.albedo_color = Color(0.25, 0.65, 1.0, (0.55 + wob) * a)
+		elif z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove":
+			var dk: String = "shroom" if z[1] == "spores" else z[1]
+			if root.get_meta("deco", "") != dk:
+				if root.get_child_count() > 1:
+					root.get_child(1).queue_free()
+					root.remove_child(root.get_child(1))
+				root.add_child(_nature_deco(dk, r))
+				root.set_meta("deco", dk)
+			root.get_child(1).visible = true
+			if z[1] == "spores":   # green-yellow toxic cloud
+				var pulse := 1.0 + 0.08 * sin(Time.get_ticks_msec() / 120.0)
+				cloud.scale = Vector3(r * pulse, r * 0.6, r * pulse)
+				cloud.position.y = 0.5
+				cm.albedo_color = Color(0.65, 0.95, 0.2, 0.32)
+			elif z[1] == "roots":
+				cloud.scale = Vector3(r, 0.03, r)
+				cloud.position.y = 0.02
+				cm.albedo_color = Color(0.25, 0.4, 0.1, 0.55 * a)
+			elif z[1] == "grove":
+				cloud.scale = Vector3(1.8, 0.03, 1.8)
+				cloud.position.y = 0.02
+				cm.albedo_color = Color(0.4, 1.0, 0.4, 0.35 * a)
+			else:   # the mushroom waits: faint ring (only Nayar's team sees how close is too close)
+				var lu = game._local_unit()
+				cloud.scale = Vector3(r, 0.02, r)
+				cloud.position.y = 0.02
+				cm.albedo_color = Color(0.6, 0.3, 0.7, 0.18 if lu and lu.team == z[2] else 0.0)
 		elif z[1] == "pollen":
 			cloud.scale = Vector3(r, r * 0.7, r)
 			cloud.position.y = 0.4
@@ -611,6 +641,201 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(r, 0.06, r)
 			cloud.position.y = 0.03
 			cm.albedo_color = Color(0.4, 1.0, 0.55, 0.45 * a)
+
+
+
+# ---------- NAYAR in 3D: roots, mushroom, ancient tree, animals ----------
+func _box3(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+func _ball3(parent: Node3D, r: float, pos: Vector3, m: Material, sc := Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0
+	sm.radial_segments = 12
+	sm.rings = 6
+	mi.mesh = sm
+	mi.material_override = m
+	mi.position = pos
+	mi.scale = sc
+	parent.add_child(mi)
+	return mi
+
+
+func _cyl3(parent: Node3D, r_top: float, r_bot: float, hgt: float, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r_top
+	cm.bottom_radius = r_bot
+	cm.height = hgt
+	cm.radial_segments = 8
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+func _nglow(c: Color, e := 0.8) -> StandardMaterial3D:
+	var m := _mat(c)
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = e
+	return m
+
+
+## Extra shapes for Nayar's areas (made once per kind).
+func _nature_deco(kind: String, r: float) -> Node3D:
+	var d := Node3D.new()
+	var wood := _mat(Color(0.36, 0.22, 0.12))
+	var leaf := _nglow(Color(0.35, 0.85, 0.25), 0.5)
+	if kind == "roots":
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for i in 14:
+			var ang := rng.randf() * TAU
+			var dist := sqrt(rng.randf()) * r * 0.9
+			var hgt := rng.randf_range(0.4, 1.0)
+			var lean := Vector3(rng.randf_range(-0.5, 0.5), ang, rng.randf_range(-0.5, 0.5))
+			_cyl3(d, 0.02, 0.09, hgt, Vector3(cos(ang) * dist, hgt / 2.0, sin(ang) * dist), wood, lean)
+			if i % 3 == 0:
+				_ball3(d, 0.07, Vector3(cos(ang) * dist, hgt, sin(ang) * dist), leaf)
+	elif kind == "shroom" or kind == "spores":
+		var cap := _nglow(Color(0.55, 0.2, 0.65), 0.35)
+		_cyl3(d, 0.09, 0.13, 0.42, Vector3(0, 0.21, 0), _mat(Color(0.93, 0.9, 0.8)))
+		_ball3(d, 0.32, Vector3(0, 0.44, 0), cap, Vector3(1.0, 0.5, 1.0))
+		var dot := _nglow(Color(0.8, 1.0, 0.3), 1.2)
+		for i in 6:
+			var ang := i * TAU / 6.0
+			_ball3(d, 0.045, Vector3(cos(ang) * 0.2, 0.55, sin(ang) * 0.2), dot)
+		_ball3(d, 0.05, Vector3(0, 0.6, 0), dot)
+	elif kind == "grove":
+		var bark := _mat(Color(0.3, 0.19, 0.1))
+		_cyl3(d, 0.35, 0.6, 4.0, Vector3(0, 2.0, 0), bark)
+		for i in 5:   # big roots at the foot
+			var ang := i * TAU / 5.0
+			_cyl3(d, 0.08, 0.2, 1.4, Vector3(cos(ang) * 0.6, 0.2, sin(ang) * 0.6), bark, Vector3(0, -ang, 1.2))
+		var crown := _nglow(Color(0.25, 0.75, 0.3), 0.35)
+		_ball3(d, 1.7, Vector3(0, 4.6, 0), crown, Vector3(1.2, 0.8, 1.2))
+		_ball3(d, 1.2, Vector3(1.1, 4.0, 0.4), crown)
+		_ball3(d, 1.2, Vector3(-1.0, 4.1, -0.5), crown)
+		_ball3(d, 1.0, Vector3(0.2, 5.4, -0.8), crown)
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color(0.5, 1.0, 0.5)
+		lamp.light_energy = 1.4
+		lamp.omni_range = 6.0
+		lamp.position = Vector3(0, 2.5, 0)
+		d.add_child(lamp)
+	return d
+
+
+var critter_pool := []
+
+func _make_critter(kind: String) -> Node3D:
+	var c := Node3D.new()
+	var body := Node3D.new()
+	body.name = "Body"
+	c.add_child(body)
+	var eye := _mat(Color(0.05, 0.05, 0.05))
+	var glow := _nglow(Color(0.45, 1.0, 0.4), 0.6)
+	match kind:
+		"wolf":
+			var fur := _mat(Color(0.45, 0.47, 0.5))
+			var light := _mat(Color(0.75, 0.75, 0.75))
+			_ball3(body, 0.3, Vector3(0, 0.55, 0), fur, Vector3(0.9, 0.85, 1.7))
+			_ball3(body, 0.22, Vector3(0, 0.78, 0.55), fur)
+			_box3(body, Vector3(0.14, 0.12, 0.26), Vector3(0, 0.72, 0.78), light)
+			_cyl3(body, 0.0, 0.07, 0.2, Vector3(-0.11, 1.0, 0.52), fur)
+			_cyl3(body, 0.0, 0.07, 0.2, Vector3(0.11, 1.0, 0.52), fur)
+			_ball3(body, 0.03, Vector3(-0.09, 0.83, 0.74), glow)
+			_ball3(body, 0.03, Vector3(0.09, 0.83, 0.74), glow)
+			for lx in [-0.15, 0.15]:
+				for lz in [-0.3, 0.3]:
+					_cyl3(body, 0.05, 0.05, 0.45, Vector3(lx, 0.22, lz), fur)
+			_cyl3(body, 0.03, 0.08, 0.5, Vector3(0, 0.65, -0.6), fur, Vector3(-0.9, 0, 0))
+		"fox":
+			var fur := _mat(Color(0.95, 0.5, 0.15))
+			var white := _mat(Color(0.97, 0.95, 0.9))
+			_ball3(body, 0.22, Vector3(0, 0.38, 0), fur, Vector3(0.85, 0.85, 1.6))
+			_ball3(body, 0.16, Vector3(0, 0.55, 0.38), fur)
+			_cyl3(body, 0.0, 0.07, 0.2, Vector3(0, 0.52, 0.56), white, Vector3(PI / 2, 0, 0))
+			_cyl3(body, 0.0, 0.06, 0.18, Vector3(-0.09, 0.74, 0.36), fur)
+			_cyl3(body, 0.0, 0.06, 0.18, Vector3(0.09, 0.74, 0.36), fur)
+			_ball3(body, 0.025, Vector3(-0.07, 0.6, 0.52), eye)
+			_ball3(body, 0.025, Vector3(0.07, 0.6, 0.52), eye)
+			for lx in [-0.1, 0.1]:
+				for lz in [-0.2, 0.2]:
+					_cyl3(body, 0.035, 0.035, 0.3, Vector3(lx, 0.15, lz), _mat(Color(0.15, 0.1, 0.08)))
+			_ball3(body, 0.14, Vector3(0, 0.42, -0.45), fur, Vector3(0.9, 0.9, 2.0))
+			_ball3(body, 0.08, Vector3(0, 0.42, -0.72), white)
+		"rabbit":
+			var fur := _mat(Color(0.96, 0.95, 0.92))
+			var pink := _mat(Color(1.0, 0.7, 0.75))
+			_ball3(body, 0.18, Vector3(0, 0.22, 0), fur, Vector3(1.0, 0.9, 1.2))
+			_ball3(body, 0.13, Vector3(0, 0.38, 0.17), fur)
+			_box3(body, Vector3(0.05, 0.3, 0.03), Vector3(-0.05, 0.62, 0.14), fur, Vector3(0, 0, 0.15))
+			_box3(body, Vector3(0.05, 0.3, 0.03), Vector3(0.05, 0.62, 0.14), fur, Vector3(0, 0, -0.15))
+			_box3(body, Vector3(0.025, 0.22, 0.02), Vector3(-0.05, 0.62, 0.16), pink, Vector3(0, 0, 0.15))
+			_box3(body, Vector3(0.025, 0.22, 0.02), Vector3(0.05, 0.62, 0.16), pink, Vector3(0, 0, -0.15))
+			_ball3(body, 0.022, Vector3(-0.06, 0.42, 0.28), eye)
+			_ball3(body, 0.022, Vector3(0.06, 0.42, 0.28), eye)
+			_ball3(body, 0.07, Vector3(0, 0.24, -0.2), fur)
+	# a soft green glow ring: Nayar's guardians
+	var ring := MeshInstance3D.new()
+	var rm := CylinderMesh.new()
+	rm.top_radius = 0.45
+	rm.bottom_radius = 0.45
+	rm.height = 0.02
+	ring.mesh = rm
+	var rmat := _nglow(Color(0.4, 1.0, 0.4, 0.35), 0.6)
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = rmat
+	ring.position.y = 0.02
+	c.add_child(ring)
+	c.set_meta("kind", kind)
+	return c
+
+
+func _refresh_critters() -> void:
+	var cs: Array = game.critters
+	var t := Time.get_ticks_msec() / 1000.0
+	for i in maxi(cs.size(), critter_pool.size()):
+		if i >= cs.size():
+			critter_pool[i].visible = false
+			continue
+		var c: Array = cs[i]
+		if i >= critter_pool.size() or critter_pool[i].get_meta("kind") != c[1]:
+			var nc := _make_critter(c[1])
+			world.add_child(nc)
+			if i < critter_pool.size():
+				critter_pool[i].queue_free()
+				critter_pool[i] = nc
+			else:
+				critter_pool.append(nc)
+		var n: Node3D = critter_pool[i]
+		n.visible = true
+		var np := _to3(c[0])
+		var last: Vector3 = n.get_meta("last", np)
+		var mv := np - last
+		if mv.length() > 0.005:
+			n.rotation.y = atan2(mv.x, mv.z)
+		n.set_meta("last", np)
+		n.position = np
+		var body: Node3D = n.get_node("Body")
+		var hop := absf(sin(t * (14.0 if c[1] == "rabbit" else 10.0) + i)) * (0.18 if c[1] == "rabbit" else 0.05)
+		body.position.y = hop if mv.length() > 0.005 else 0.0
 
 
 ## Healing potions (made when the match has placed them).

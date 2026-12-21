@@ -743,6 +743,11 @@ func _draw_skill_box() -> void:
 		var lf := ThemeDB.fallback_font
 		skill_box.draw_string_outline(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 		skill_box.draw_string(lf, Vector2(0, -10), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.6, 0.95, 1.0))
+	if u.lock_t <= 0 and (u.stun_t > 0 or u.slow_t > 0 or in_roots(u.global_position, u.team)):   # NAYAR's animals / roots
+		var st := ("SNARED  %.1fs" % u.stun_t) if u.stun_t > 0 else "SLOWED"
+		var sf := ThemeDB.fallback_font
+		skill_box.draw_string_outline(sf, Vector2(0, -10), st, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+		skill_box.draw_string(sf, Vector2(0, -10), st, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.7, 1.0, 0.4))
 	var a: Dictionary = Abilities.LIST[u.ability]
 	if a.get("keys", false):
 		# KAI / BRUNO: three boxes, F, Q and X
@@ -751,14 +756,15 @@ func _draw_skill_box() -> void:
 		var rex: bool = u.ability == "rapid"
 		var shade: bool = u.ability == "ghost"
 		var kiff: bool = u.ability == "water"
+		var nayar: bool = u.ability == "nature"
 		var tw := skill_box.size.x / 3.0 - 4
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else a.f_name, u.skill_cd, a.cd, a.color, "crows" if shade else u.ability)
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else Color(0.7, 0.95, 1.0)))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else "wind")))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else Color(0.7, 0.95, 1.0))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else "wind"))))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else Color(0.6, 1.0, 1.0))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else Color(0.6, 1.0, 1.0)))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -769,6 +775,11 @@ func _draw_skill_box() -> void:
 			var bcol := xc if xready else Color(0.6, 0.6, 0.6)
 			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), Color(bcol, 0.4), 8)
 			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), bcol, 3)
+		elif nayar:   # ancient grove: a tree
+			var gc := xr.position + Vector2(16, xr.size.y / 2)
+			var gcol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_rect(Rect2(gc + Vector2(-2, 0), Vector2(4, 11)), gcol.darkened(0.4))
+			skill_box.draw_circle(gc + Vector2(0, -4), 8, gcol)
 		elif kiff:   # tsunami: a curling wave
 			var wc := xr.position + Vector2(16, xr.size.y / 2)
 			var wcol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -852,6 +863,11 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	elif icon == "tide":   # KIFF's water wall
 		for i in 3:
 			skill_box.draw_line(ic + Vector2(-10, -8 + i * 7), ic + Vector2(10, -8 + i * 7), ic_col, 3)
+	elif icon == "shroom":   # NAYAR's toxic mushroom
+		skill_box.draw_rect(Rect2(ic + Vector2(-3, -1), Vector2(6, 10)), Color(0.95, 0.95, 0.85) if is_ready else ic_col)
+		skill_box.draw_circle(ic + Vector2(0, -2), 9, Color(0.6, 0.25, 0.7) if is_ready else ic_col.darkened(0.2))
+		skill_box.draw_circle(ic + Vector2(-3, -5), 2, Color(0.8, 1.0, 0.3))
+		skill_box.draw_circle(ic + Vector2(4, -3), 2, Color(0.8, 1.0, 0.3))
 	elif icon == "grenade":
 		skill_box.draw_circle(ic, 7, ic_col.darkened(0.4))
 		skill_box.draw_rect(Rect2(ic + Vector2(-2, -11), Vector2(4, 5)), ic_col)
@@ -1416,6 +1432,7 @@ func _process(delta: float) -> void:
 		b[1] += delta
 	blasts = blasts.filter(func(b): return b[1] < 0.45)
 	_update_zones(delta)
+	_update_critters(delta)
 	_update_waves(delta)
 	_update_recall_ui(delta)
 	fx_layer.queue_redraw()
@@ -1721,7 +1738,7 @@ func _send_state() -> void:
 	var wv := []
 	for w in waves:
 		wv.append([w[0], w[1], w[2], w[3]])
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters])
 
 
 ## Friend: draw what the host sent.
@@ -1782,6 +1799,8 @@ func net_state(st: Array) -> void:
 		zones = st[9]
 	if st.size() > 10:
 		waves = st[10]
+	if st.size() > 11:
+		critters = st[11]
 	for i in mini(potions.size(), st[5].size()):
 		potions[i].wait = st[5][i]
 	queue_redraw()
@@ -1992,6 +2011,14 @@ func zone_radius(kind: String) -> float:
 		return 14.0
 	if kind == "tide":
 		return TIDE_LEN / 2.0
+	if kind == "roots":
+		return ROOT_R
+	if kind == "shroom":
+		return SHROOM_R
+	if kind == "spores":
+		return SPORE_R
+	if kind == "grove":
+		return 40.0
 	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
@@ -2027,6 +2054,9 @@ func _update_zones(delta: float) -> void:
 		for z in zones:
 			z[3] -= delta
 			z[4] -= delta
+			if z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove":
+				_nayar_zone(z)
+				continue
 			if z[4] <= 0:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
 				z[4] = 1.0 if z[1] == "pollen" else 0.5
@@ -2082,6 +2112,8 @@ func _draw_zones() -> void:
 		elif z[1] == "tide":
 			var wd := Vector2.from_angle(z[5]) * TIDE_LEN / 2.0
 			fx_layer.draw_line(z[0] - wd, z[0] + wd, Color(0.3, 0.7, 1.0, 0.7 * a), TIDE_THICK * 2.0)
+		elif z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove":
+			fx_layer.draw_circle(z[0], r, Color(0.4, 0.7, 0.2, 0.35 * a))
 		elif z[1] == "pollen":
 			fx_layer.draw_circle(z[0], r, Color(1.0, 0.75, 0.86, 0.82 * a))
 			for i in 10:
@@ -2093,6 +2125,175 @@ func _draw_zones() -> void:
 			fx_layer.draw_arc(z[0], r, 0, TAU, 40, Color(0.5, 1.0, 0.6, 0.9 * a), 3)
 			fx_layer.draw_rect(Rect2(z[0] + Vector2(-4, -14), Vector2(8, 28)), Color(0.6, 1.0, 0.7, 0.8 * a))
 			fx_layer.draw_rect(Rect2(z[0] + Vector2(-14, -4), Vector2(28, 8)), Color(0.6, 1.0, 0.7, 0.8 * a))
+
+
+# ---------- NAYAR: roots (F), toxic mushroom (Q), ancient grove (X) ----------
+const ROOT_R := 70.0
+const ROOT_TIME := 10.0
+const ROOT_DAMAGE := 7      # every second
+const ROOT_SLOW := 0.5
+const SHROOM_R := 55.0      # an enemy this close sets the mushroom off
+const SPORE_R := 90.0
+const SPORE_TIME := 2.0
+const SPORE_DAMAGE := 5     # every 0.5 s while the spores spray
+const SHROOM_LIFE := 90.0
+const GROVE_TIME := 12.0
+const GROVE_EVERY := 2.0
+const CRITTER_HP := 50
+const CRITTER_LIFE := 10.0
+const CRITTER_SPEED := 170.0
+const CRITTER_SIGHT := 520.0
+## Animals from Nayar's tree: [position, kind, team, hp, owner index, attack wait, life left]
+var critters := []
+
+
+## A spot in front of Nayar that is not inside a wall.
+func ahead_spot(u, dist: float) -> Vector2:
+	var p: Vector2 = u.global_position
+	var d: float = dist
+	while d > 0:
+		var q: Vector2 = u.global_position + u.aim_dir * d
+		if is_free(q):
+			return q
+		d -= 16.0
+	return p
+
+
+func nayar_roots(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([ahead_spot(u, 150.0), "roots", u.team, ROOT_TIME, 1.0, units.find(u)])
+	on_ability_used(u)
+
+
+## Nayar can only have one mushroom at a time.
+func has_shroom(u) -> bool:
+	var i := units.find(u)
+	for z in zones:
+		if (z[1] == "shroom" or z[1] == "spores") and z[5] == i:
+			return true
+	return false
+
+
+func nayar_shroom(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([ahead_spot(u, 60.0), "shroom", u.team, SHROOM_LIFE, 0.0, units.find(u)])
+	on_ability_used(u)
+
+
+func nayar_grove(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([ahead_spot(u, 110.0), "grove", u.team, GROVE_TIME, 0.3, units.find(u), 0])
+	on_ability_used(u)
+
+
+## Is this spot inside enemy roots?
+func in_roots(p: Vector2, team: int) -> bool:
+	for z in zones:
+		if z[1] == "roots" and z[2] != team and p.distance_to(z[0]) < ROOT_R:
+			return true
+	return false
+
+
+func _owner_of(z: Array):
+	var i: int = z[5]
+	return units[i] if i >= 0 and i < units.size() else null
+
+
+func _enemies_in(p: Vector2, team: int, r: float) -> Array:
+	var out := []
+	for u in units:
+		if u.team != team and u.alive and not u.gone and u.sub_t <= 0 and u.global_position.distance_to(p) < r:
+			out.append(u)
+	return out
+
+
+## Host: what Nayar's areas do each frame.
+func _nayar_zone(z: Array) -> void:
+	match z[1]:
+		"roots":
+			if z[4] <= 0:
+				z[4] = 1.0
+				for u in _enemies_in(z[0], z[2], ROOT_R):
+					u.take_hit(ROOT_DAMAGE, _owner_of(z))
+		"shroom":
+			if not _enemies_in(z[0], z[2], SHROOM_R).is_empty():
+				z[1] = "spores"   # an enemy stepped close: spray!
+				z[3] = SPORE_TIME
+				z[4] = 0.0
+		"spores":
+			if z[4] <= 0:
+				z[4] = 0.5
+				for u in _enemies_in(z[0], z[2], SPORE_R):
+					u.take_hit(SPORE_DAMAGE, _owner_of(z))
+		"grove":
+			if z[4] <= 0:
+				z[4] = GROVE_EVERY
+				var kinds := ["wolf", "fox", "rabbit"]
+				var off := Vector2.from_angle(z[6] * 2.1) * 40.0
+				var sp: Vector2 = z[0] + off if is_free(z[0] + off) else z[0]
+				critters.append([sp, kinds[z[6] % 3], z[2], CRITTER_HP, z[5], 0.5, CRITTER_LIFE])
+				z[6] += 1
+
+
+## Host: the animals run at the nearest enemy and attack.
+## Wolf bites (12), fox slows (2 s), rabbit snares (can't move 1.2 s).
+func _update_critters(delta: float) -> void:
+	if together and not is_host:
+		return
+	for c in critters:
+		c[5] = maxf(c[5] - delta, 0.0)
+		c[6] -= delta
+		var best = null
+		var bd := CRITTER_SIGHT
+		for u in units:
+			if u.team == c[2] or not u.alive or u.gone or u.sub_t > 0 or u.ghost_t > 0:
+				continue
+			var dd: float = u.global_position.distance_to(c[0])
+			if dd < bd:
+				bd = dd
+				best = u
+		if best == null:
+			continue
+		var to: Vector2 = best.global_position - c[0]
+		if to.length() > 24.0:
+			var step: Vector2 = to.normalized() * CRITTER_SPEED * (1.25 if c[1] == "wolf" else 1.0) * delta
+			var np: Vector2 = c[0]
+			if is_free(np + Vector2(step.x, 0)):
+				np.x += step.x
+			if is_free(np + Vector2(0, step.y)):
+				np.y += step.y
+			c[0] = np
+		elif c[5] <= 0:
+			var owner = units[c[4]] if c[4] >= 0 and c[4] < units.size() else null
+			match c[1]:
+				"wolf":
+					best.take_hit(12, owner)
+					c[5] = 0.8
+				"fox":
+					best.take_hit(5, owner)
+					best.slow_t = maxf(best.slow_t, 2.0)
+					c[5] = 1.2
+				"rabbit":
+					best.take_hit(3, owner)
+					best.stun_t = maxf(best.stun_t, 1.2)
+					c[5] = 2.5
+	critters = critters.filter(func(c): return c[3] > 0 and c[6] > 0)
+
+
+## Host: did this bullet hit one of the animals? (They can be shot, 50 HP.)
+func hit_critter(p: Vector2, h: float, team: int, dmg: int) -> bool:
+	if together and not is_host:
+		return false
+	if h > 1.0:
+		return false
+	for c in critters:
+		if c[2] != team and c[3] > 0 and p.distance_to(c[0]) < 16.0:
+			c[3] -= dmg
+			return true
+	return false
 
 
 # X: SHADE opens the map, clicks a spot and teleports there after 1.2 s (like a shadow step).

@@ -44,22 +44,23 @@ func setup(g) -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	# Lunar New Year night: dark sky, warm lantern light
-	env.background_color = Color(0.06, 0.04, 0.14)
+	var jungle: bool = game.map_name == "Jungle"
+	# Lunar New Year night: dark sky, warm lantern light. Jungle: green daylight and mist.
+	env.background_color = Color(0.55, 0.75, 0.7) if jungle else Color(0.06, 0.04, 0.14)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(1.0, 0.75, 0.6)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = Color(0.75, 0.9, 0.7) if jungle else Color(1.0, 0.75, 0.6)
+	env.ambient_light_energy = 0.55 if jungle else 0.6
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.3, 0.1, 0.12)
-	env.fog_density = 0.015
+	env.fog_light_color = Color(0.45, 0.62, 0.5) if jungle else Color(0.3, 0.1, 0.12)
+	env.fog_density = 0.022 if jungle else 0.015
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, 35, 0)
-	sun.light_energy = 0.8
-	sun.light_color = Color(1.0, 0.85, 0.7)
+	sun.light_energy = 1.0 if jungle else 0.8
+	sun.light_color = Color(1.0, 0.95, 0.8) if jungle else Color(1.0, 0.85, 0.7)
 	world.add_child(sun)
 
 	cam = Camera3D.new()
@@ -101,13 +102,17 @@ func _build_map() -> void:
 	var rows: int = game.mrows
 	# floor with a soft grid
 	var img := Image.create(cols * 8, rows * 8, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.36, 0.14, 0.1))
-	for y in rows * 8:
-		for x in cols * 8:
-			if x % 16 == 0 or y % 16 == 0:
-				img.set_pixel(x, y, Color(0.6, 0.42, 0.18))
-			elif (x / 8 + y / 8) % 2 == 0:
-				img.set_pixel(x, y, Color(0.4, 0.16, 0.11))
+	var jungle: bool = game.map_name == "Jungle"
+	if jungle:
+		_jungle_floor(img, cols, rows)
+	else:
+		img.fill(Color(0.36, 0.14, 0.1))
+		for y in rows * 8:
+			for x in cols * 8:
+				if x % 16 == 0 or y % 16 == 0:
+					img.set_pixel(x, y, Color(0.6, 0.42, 0.18))
+				elif (x / 8 + y / 8) % 2 == 0:
+					img.set_pixel(x, y, Color(0.4, 0.16, 0.11))
 	var floor_m := _mat(Color.WHITE)
 	floor_m.albedo_texture = ImageTexture.create_from_image(img)
 	floor_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -124,7 +129,10 @@ func _build_map() -> void:
 		for x in cols:
 			if game.grid[y][x] == "#":
 				walls.append(Vector2i(x, y))
-	_build_festival(walls)
+	if jungle:
+		_build_jungle(walls)
+	else:
+		_build_festival(walls)
 	_lighten(world, 45.0)
 	# bases
 	for tm in 2:
@@ -888,6 +896,159 @@ func _build_festival(walls: Array[Vector2i]) -> void:
 		fw.scale_amount_curve = ramp
 		fw.position = places[i]
 		world.add_child(fw)
+
+
+# ---------- JUNGLE map ----------
+# A cave at each end (rock walls, a roof, 3 ways in) holds the team flag.
+# Trees, bushes and mossy rocks everywhere else; thick jungle all around the edge.
+
+func _in_cave(c: Vector2i) -> bool:
+	var cols: int = game.mcols
+	return c.y >= 10 and c.y <= 25 and (c.x <= 10 or c.x >= cols - 11)
+
+
+func _jungle_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for y in rows * 8:
+		for x in cols * 8:
+			var c := Vector2i(x / 8, y / 8)
+			var col: Color
+			if _in_cave(c):
+				col = Color(0.3, 0.27, 0.24).darkened(rng.randf() * 0.15)   # cave stone
+			elif c.y == 17 or c.y == 18 or c.y == 1 or c.y == 2 or c.y == rows - 2 or c.y == rows - 3:
+				col = Color(0.48, 0.36, 0.22).darkened(rng.randf() * 0.12)   # dirt paths
+			else:
+				col = Color(0.24, 0.45, 0.18).darkened(rng.randf() * 0.2)   # grass
+				if rng.randf() < 0.04:
+					col = Color(0.35, 0.58, 0.22)
+			img.set_pixel(x, y, col)
+
+
+func _build_jungle(walls: Array[Vector2i]) -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var set := {}
+	for w in walls:
+		set[w] = true
+	var rock_items := []     # cave walls
+	var hedge_items := []    # jungle wall around the edge
+	var bush_items := []
+	var trunk_items := []
+	var leaf_items := []
+	var stone_items := []    # mossy rocks in the field
+	var moss_items := []
+	var seen := {}
+	for w in walls:
+		var p := Vector3(w.x + 0.5, 0, w.y + 0.5)
+		if w.x == 0 or w.y == 0 or w.x == cols - 1 or w.y == rows - 1:
+			hedge_items.append([Transform3D(Basis().scaled(Vector3(1.05, 3.2, 1.05)), p + Vector3(0, 1.6, 0)), Color(0.12, 0.3, 0.1).lightened(rng.randf() * 0.15)])
+			bush_items.append([Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.9, 1.3)), p + Vector3(0, 3.2, 0)), Color(0.15, 0.38, 0.12).lightened(rng.randf() * 0.2)])
+			continue
+		if _in_cave(w):
+			rock_items.append([Transform3D(Basis().scaled(Vector3(1.02, 3.0, 1.02)), p + Vector3(0, 1.5, 0)), Color(0.36, 0.33, 0.3).darkened(rng.randf() * 0.25)])
+			continue
+		if seen.has(w):
+			continue
+		# a group of touching blocks = one tree (1 tile), a rock (2-3 tiles) or a big tree (4+)
+		var cells := [w]
+		var todo := [w]
+		seen[w] = true
+		while not todo.is_empty():
+			var c: Vector2i = todo.pop_back()
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = c + d
+				if set.has(n) and not seen.has(n) and not _in_cave(n) and n.x > 0 and n.y > 0 and n.x < cols - 1 and n.y < rows - 1:
+					seen[n] = true
+					cells.append(n)
+					todo.append(n)
+		var mid := Vector3.ZERO
+		for c in cells:
+			mid += Vector3(c.x + 0.5, 0, c.y + 0.5)
+		mid /= cells.size()
+		if cells.size() == 2 or cells.size() == 3:
+			for c in cells:   # mossy rock
+				var rp := Vector3(c.x + 0.5, 0, c.y + 0.5)
+				var rh := rng.randf_range(1.0, 1.6)
+				stone_items.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.05, rh, 1.05)), rp + Vector3(0, rh / 2, 0)), Color(0.42, 0.4, 0.36).darkened(rng.randf() * 0.2)])
+				moss_items.append([Transform3D(Basis().scaled(Vector3(0.9, 0.35, 0.9)), rp + Vector3(0, rh, 0)), Color(0.25, 0.5, 0.18)])
+			continue
+		# tree: trunk on each block, a leafy crown above
+		var big := cells.size() >= 4
+		for c in cells:
+			var tp := Vector3(c.x + 0.5, 0, c.y + 0.5)
+			var th := rng.randf_range(3.5, 5.0) * (1.3 if big else 1.0)
+			trunk_items.append([Transform3D(Basis().scaled(Vector3(1, th, 1)), tp + Vector3(0, th / 2, 0)), Color(0.36, 0.24, 0.13).darkened(rng.randf() * 0.2)])
+			bush_items.append([Transform3D(Basis().scaled(Vector3.ONE * 0.8), tp + Vector3(0, 0.35, 0)), Color(0.18, 0.42, 0.14)])
+		var crown_h := 4.6 if big else 3.8
+		var n_leaf := 6 if big else 3
+		for i in n_leaf:
+			var off := Vector3(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.3, 0.6), rng.randf_range(-0.8, 0.8)) * (1.5 if big else 1.0)
+			var sc := rng.randf_range(1.3, 1.9) * (1.4 if big else 1.0)
+			leaf_items.append([Transform3D(Basis().scaled(Vector3(sc, sc * 0.75, sc)), mid + Vector3(0, crown_h, 0) + off), Color(0.16, 0.45, 0.14).lightened(rng.randf() * 0.18)])
+	# tall trees outside the map, so the jungle goes on
+	for i in 160:
+		var side := i % 4
+		var tp: Vector3
+		if side == 0:
+			tp = Vector3(rng.randf_range(-6, cols + 6), 0, rng.randf_range(-7, -1))
+		elif side == 1:
+			tp = Vector3(rng.randf_range(-6, cols + 6), 0, rng.randf_range(rows + 1, rows + 7))
+		elif side == 2:
+			tp = Vector3(rng.randf_range(-7, -1), 0, rng.randf_range(0, rows))
+		else:
+			tp = Vector3(rng.randf_range(cols + 1, cols + 7), 0, rng.randf_range(0, rows))
+		var th := rng.randf_range(6.0, 10.0)
+		trunk_items.append([Transform3D(Basis().scaled(Vector3(1.6, th, 1.6)), tp + Vector3(0, th / 2, 0)), Color(0.3, 0.2, 0.11)])
+		var sc := rng.randf_range(2.5, 3.6)
+		leaf_items.append([Transform3D(Basis().scaled(Vector3(sc, sc * 0.7, sc)), tp + Vector3(0, th, 0)), Color(0.12, 0.36, 0.12).lightened(rng.randf() * 0.15)])
+	# ---- the two caves: rock walls, a roof, a torch inside ----
+	var roof_items := []
+	var spike_items := []
+	for tm in 2:
+		var x0 := 0.0 if tm == 0 else cols - 11.0
+		roof_items.append([Transform3D(Basis().scaled(Vector3(11.4, 0.8, 16.4)), Vector3(x0 + 5.5, 3.4, 18.0)), Color(0.28, 0.25, 0.22)])
+		roof_items.append([Transform3D(Basis().scaled(Vector3(9.0, 1.2, 13.0)), Vector3(x0 + 5.5, 4.2, 18.0)), Color(0.32, 0.3, 0.26)])
+		moss_items.append([Transform3D(Basis().scaled(Vector3(10.0, 0.3, 14.5)), Vector3(x0 + 5.5, 4.9, 18.0)), Color(0.22, 0.45, 0.16)])
+		for i in 14:   # stalactites hanging from the roof
+			var sp := Vector3(x0 + rng.randf_range(1.5, 9.5), 2.8, rng.randf_range(11.5, 24.5))
+			spike_items.append([Transform3D(Basis().scaled(Vector3(0.25, rng.randf_range(0.4, 0.8), 0.25)), sp), Color(0.35, 0.32, 0.28)])
+		var torch_x := 1.6 if tm == 0 else cols - 1.6
+		for tz in [12.0, 24.0]:
+			var fl := MeshInstance3D.new()
+			fl.mesh = _sphere(0.16, 0.22)
+			fl.material_override = _glow(Color(1.0, 0.6, 0.2))
+			fl.position = Vector3(torch_x, 1.9, tz)
+			world.add_child(fl)
+			var st := MeshInstance3D.new()
+			st.mesh = _cyl(0.05, 0.6)
+			st.material_override = _mat(Color(0.3, 0.2, 0.1))
+			st.position = Vector3(torch_x, 1.55, tz)
+			world.add_child(st)
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.7, 0.4)
+		light.light_energy = 1.6
+		light.omni_range = 9.0
+		light.position = Vector3(x0 + 5.5, 2.3, 18.0)
+		world.add_child(light)
+	var rock_m := _vc_mat(0.95)
+	_multi(_box(Vector3.ONE), rock_items, rock_m)
+	_multi(_box(Vector3.ONE), roof_items, rock_m)
+	_multi(_box(Vector3.ONE), hedge_items, _vc_mat(1.0))
+	_multi(_sphere(0.7, 0.7), bush_items, _vc_mat(1.0))
+	_multi(_cyl(0.22, 1.0), trunk_items, _vc_mat(1.0))
+	_multi(_sphere(1.0, 1.0), leaf_items, _vc_mat(1.0))
+	var stone_mesh := _sphere(0.62, 0.5)
+	_multi(stone_mesh, stone_items, _vc_mat(0.95))
+	_multi(_sphere(0.6, 0.6), moss_items, _vc_mat(1.0))
+	var spike := CylinderMesh.new()
+	spike.top_radius = 1.0
+	spike.bottom_radius = 0.0
+	spike.height = 1.0
+	spike.radial_segments = 6
+	_multi(spike, spike_items, rock_m)
 
 
 ## Material whose colour comes from each MultiMesh instance.

@@ -406,7 +406,7 @@ func nearest_visible_enemy(u, max_dist: float):
 	var best_d := max_dist
 	var space := get_world_2d().direct_space_state
 	for e in units:
-		if e.team == u.team or not e.alive or e.ghost_t > 0:   # bots can't see a ghost
+		if e.team == u.team or not e.alive or e.ghost_t > 0 or e.sub_t > 0:   # bots can't see a ghost or KIFF under the ground
 			continue
 		if pollen_team_at(e.global_position) != -1:   # hidden in a pollen cloud
 			continue
@@ -718,7 +718,7 @@ func on_ability_used(_u) -> void:
 
 ## KAI: E only takes the flag when you are next to the enemy flag (else E = dash).
 func can_take_flag(u) -> bool:
-	if u.carrying:
+	if u.carrying or u.sub_t > 0:
 		return false
 	for f in flags:
 		if f.team != u.team and f.state != "carried" and u.global_position.distance_to(f.global_position) < 40:
@@ -748,10 +748,11 @@ func _draw_skill_box() -> void:
 		var mia: bool = u.ability == "heal"
 		var rex: bool = u.ability == "rapid"
 		var shade: bool = u.ability == "ghost"
+		var kiff: bool = u.ability == "water"
 		var tw := skill_box.size.x / 3.0 - 4
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", a.f_name, u.skill_cd, a.cd, a.color, "crows" if shade else u.ability)
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else Color(0.7, 0.95, 1.0))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else "wind"))))
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else a.f_name, u.skill_cd, a.cd, a.color, "crows" if shade else u.ability)
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else Color(0.7, 0.95, 1.0)))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else "wind")))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
@@ -766,6 +767,11 @@ func _draw_skill_box() -> void:
 			var bcol := xc if xready else Color(0.6, 0.6, 0.6)
 			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), Color(bcol, 0.4), 8)
 			skill_box.draw_line(bc + Vector2(-9, 7), bc + Vector2(10, -8), bcol, 3)
+		elif kiff:   # tsunami: a curling wave
+			var wc := xr.position + Vector2(16, xr.size.y / 2)
+			var wcol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_arc(wc + Vector2(2, 2), 9, PI * 0.9, TAU + 0.3, 16, wcol, 3)
+			skill_box.draw_line(wc + Vector2(-12, 8), wc + Vector2(12, 8), wcol, 3)
 		elif shade:   # shadow step: a dark swirl
 			var sc := xr.position + Vector2(16, xr.size.y / 2)
 			var scol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -841,6 +847,9 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		for i in 3:
 			var cp := ic + Vector2(-7 + i * 7, -4 + (i % 2) * 7)
 			skill_box.draw_polyline(PackedVector2Array([cp + Vector2(-5, -3), cp, cp + Vector2(5, -3)]), ic_col, 2.5)
+	elif icon == "tide":   # KIFF's water wall
+		for i in 3:
+			skill_box.draw_line(ic + Vector2(-10, -8 + i * 7), ic + Vector2(10, -8 + i * 7), ic_col, 3)
 	elif icon == "grenade":
 		skill_box.draw_circle(ic, 7, ic_col.darkened(0.4))
 		skill_box.draw_rect(Rect2(ic + Vector2(-2, -11), Vector2(4, 5)), ic_col)
@@ -1373,6 +1382,7 @@ func _process(delta: float) -> void:
 		b[1] += delta
 	blasts = blasts.filter(func(b): return b[1] < 0.45)
 	_update_zones(delta)
+	_update_waves(delta)
 	_update_recall_ui(delta)
 	fx_layer.queue_redraw()
 	_update_view()
@@ -1664,7 +1674,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -1674,7 +1684,10 @@ func _send_state() -> void:
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones])
+	var wv := []
+	for w in waves:
+		wv.append([w[0], w[1], w[2], w[3]])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv])
 
 
 ## Friend: draw what the host sent.
@@ -1721,6 +1734,8 @@ func net_state(st: Array) -> void:
 			u.tp_t = d[30]
 		if d.size() > 31:
 			u.stun_t = d[31]
+		if d.size() > 32:
+			u.sub_t = d[32]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -1731,6 +1746,8 @@ func net_state(st: Array) -> void:
 		blasts = st[8]
 	if st.size() > 9:
 		zones = st[9]
+	if st.size() > 10:
+		waves = st[10]
 	for i in mini(potions.size(), st[5].size()):
 		potions[i].wait = st[5][i]
 	queue_redraw()
@@ -1937,6 +1954,10 @@ func add_zone(kind: String, p: Vector2, team: int) -> void:
 
 
 func zone_radius(kind: String) -> float:
+	if kind == "trail":
+		return 14.0
+	if kind == "tide":
+		return TIDE_LEN / 2.0
 	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
@@ -1976,7 +1997,7 @@ func _update_zones(delta: float) -> void:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
 				z[4] = 1.0 if z[1] == "pollen" else 0.5
 				for u in units:
-					if z[1] == "flash" or z[1] == "shadow":
+					if z[1] == "flash" or z[1] == "shadow" or z[1] == "trail" or z[1] == "tide":
 						break
 					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < zone_radius(z[1]):
 						u.hp = mini(Unit.MAX_HP, u.hp + 5)
@@ -1995,7 +2016,11 @@ func _update_zones(delta: float) -> void:
 	var blind: float = me.blind_t if me and me.alive else 0.0
 	var tp: float = me.tp_t if me and me.alive else 0.0
 	pollen_fog.visible = pt != -1 or blind > 0 or tp > 0
-	if tp > 0:   # SHADE's shadow step: the screen goes dark purple, then you are there
+	var sub: float = me.sub_t if me and me.alive else 0.0
+	pollen_fog.visible = pollen_fog.visible or sub > 0
+	if sub > 0:   # KIFF under the ground: deep blue water screen
+		pollen_fog.color = Color(0.02, 0.25, 0.45, 0.5 + 0.05 * sin(Time.get_ticks_msec() / 250.0))
+	elif tp > 0:   # SHADE's shadow step: the screen goes dark purple, then you are there
 		pollen_fog.color = Color(0.12, 0.02, 0.2, clampf(1.0 - tp / 1.2, 0.3, 0.92))
 	elif blind > 0:   # blinded by REX's flash: white screen that fades
 		pollen_fog.color = Color(1.0, 1.0, 0.95, clampf(blind / 0.8, 0.0, 1.0) * 0.98)
@@ -2018,6 +2043,11 @@ func _draw_zones() -> void:
 			for i in 3:
 				var sa := t * 4.0 + i * TAU / 3
 				fx_layer.draw_arc(z[0], r - 6 - i * 8, sa, sa + 2.4, 14, Color(0.7, 0.4, 1.0, 0.9 * a), 3)
+		elif z[1] == "trail":
+			fx_layer.draw_circle(z[0], r, Color(0.3, 0.75, 1.0, 0.5 * clampf(z[3], 0.0, 1.0)))
+		elif z[1] == "tide":
+			var wd := Vector2.from_angle(z[5]) * TIDE_LEN / 2.0
+			fx_layer.draw_line(z[0] - wd, z[0] + wd, Color(0.3, 0.7, 1.0, 0.7 * a), TIDE_THICK * 2.0)
 		elif z[1] == "pollen":
 			fx_layer.draw_circle(z[0], r, Color(1.0, 0.75, 0.86, 0.82 * a))
 			for i in 10:
@@ -2044,7 +2074,9 @@ func _tp_rect() -> Rect2:
 	return Rect2(Vector2(640, 380) - sz / 2.0, sz)
 
 
-func _open_tp() -> void:
+func _open_tp(mode := "shade") -> void:
+	tp_mode = mode
+	tsu_a = Vector2(-1, -1)
 	if tp_map == null:
 		var l := CanvasLayer.new()
 		l.layer = 4
@@ -2079,6 +2111,23 @@ func _tp_input(ev: InputEvent) -> void:
 		if not _tp_rect().has_point(ev.position):
 			return
 		var p := _tp_world(ev.position)
+		if tp_mode == "tsunami":
+			if tsu_a.x < 0:
+				tsu_a = p   # 1st click: where the wave starts
+				tp_map.queue_redraw()
+				return
+			var d := p - tsu_a   # 2nd click: which way it goes
+			if d.length() < TILE:
+				return
+			tp_map.visible = false
+			var me2 = _local_unit()
+			if me2 == null:
+				return
+			if together and not is_host:
+				net_tsunami.rpc_id(1, tsu_a, d.normalized())
+			else:
+				kiff_tsunami(units.find(me2), tsu_a, d.normalized())
+			return
 		if not is_free(p):
 			show_msg("You can't go into a wall", 1.2)
 			return
@@ -2091,6 +2140,87 @@ func _tp_input(ev: InputEvent) -> void:
 			net_shade_tp.rpc_id(1, p)
 		else:
 			shade_tp(units.find(me), p)
+
+
+# ---------- KIFF: water trail, tidal barrier, tsunami ----------
+var tp_mode := "shade"
+var tsu_a := Vector2(-1, -1)
+const TIDE_LEN := 192.0     # the water wall: 6 tiles long
+const TIDE_THICK := 18.0
+const TIDE_TIME := 9.0
+## Tsunami waves: [position, direction, distance left, team, units already hit, who made it]
+var waves := []
+const WAVE_LEN := 960.0     # 30 tiles
+const WAVE_W := 192.0       # 6 tiles wide
+const WAVE_SPEED := 420.0
+const WAVE_DAMAGE := 50
+
+
+func add_trail(p: Vector2, team: int) -> void:
+	if together and not is_host:
+		return
+	zones.append([p, "trail", team, 1.6, 99.0])
+
+
+func add_tide(p: Vector2, along: Vector2, team: int) -> void:
+	if together and not is_host:
+		return
+	zones.append([p, "tide", team, TIDE_TIME, 99.0, along.angle()])
+
+
+## Is this spot inside an enemy water wall?
+func in_tide(p: Vector2, team: int) -> bool:
+	for z in zones:
+		if z[1] != "tide" or z[2] == team:
+			continue
+		var d := Vector2.from_angle(z[5])
+		var to: Vector2 = p - z[0]
+		if absf(to.dot(d)) < TIDE_LEN / 2.0 and absf(to.dot(d.orthogonal())) < TIDE_THICK + Unit.RADIUS * 0.5:
+			return true
+	return false
+
+
+func kiff_tsunami(i: int, a: Vector2, d: Vector2) -> void:
+	if i < 0 or i >= units.size():
+		return
+	var u = units[i]
+	if not u.alive or u.gone or u.ability != "water" or u.ult_kills < ULT_KILLS:
+		return
+	u.ult_kills = 0
+	waves.append([a, d, WAVE_LEN, u.team, [], i])
+	on_ability_used(u)
+
+
+@rpc("any_peer", "reliable")
+func net_tsunami(a: Vector2, d: Vector2) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for i in units.size():
+		if units[i].peer_id == id:
+			kiff_tsunami(i, a, d.normalized())
+
+
+## The wave rolls along its path (through walls). Each enemy it reaches: 50 damage and pushed along.
+func _update_waves(delta: float) -> void:
+	if together and not is_host:
+		return
+	for w in waves:
+		var step: float = minf(WAVE_SPEED * delta, w[2])
+		w[0] += w[1] * step
+		w[2] -= step
+		for j in units.size():
+			var e = units[j]
+			if e.team == w[3] or not e.alive or e.gone or j in w[4]:
+				continue
+			var to: Vector2 = e.global_position - w[0]
+			if absf(to.dot(w[1])) < 34.0 and absf(to.dot(w[1].orthogonal())) < WAVE_W / 2.0:
+				w[4].append(j)
+				if e.sub_t <= 0:
+					e.knock = w[1] * 950.0
+				var from = units[w[5]] if w[5] < units.size() else null
+				e.take_hit(WAVE_DAMAGE, from)
+	waves = waves.filter(func(w): return w[2] > 0)
 
 
 func shade_tp(i: int, p: Vector2) -> void:
@@ -2121,9 +2251,13 @@ func _draw_tp() -> void:
 	var c := tp_map
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.03, 0.0, 0.06, 0.82))
 	var f := ThemeDB.fallback_font
+	var tsu := tp_mode == "tsunami"
 	var title := "SHADOW STEP  -  click where to go   (Esc / right click: cancel)"
+	if tsu:
+		title = ("TSUNAMI  -  click where the wave starts" if tsu_a.x < 0 else "TSUNAMI  -  click which way it goes") + "   (Esc / right click: cancel)"
+	var tcol := Color(0.45, 0.85, 1.0) if tsu else Color(0.85, 0.65, 1.0)
 	c.draw_string_outline(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, 6, Color.BLACK)
-	c.draw_string(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, Color(0.85, 0.65, 1.0))
+	c.draw_string(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, tcol)
 	var r := _tp_rect()
 	if minimap_tex:
 		c.draw_texture_rect(minimap_tex, r, false)
@@ -2141,6 +2275,19 @@ func _draw_tp() -> void:
 		var me: bool = u.is_player and u.is_local()
 		c.draw_circle(p, 8 if me else 6, Color.WHITE if me else Color.BLACK)
 		c.draw_circle(p, 6 if me else 5, TEAM_COLORS[mine])
+	if tsu:
+		if tsu_a.x >= 0:   # the wave's path: from the start, as far as it goes
+			var a0: Vector2 = r.position + tsu_a * k
+			var dir := (tp_hover - a0).normalized() if tp_hover.distance_to(a0) > 4 else Vector2.RIGHT
+			var a1: Vector2 = a0 + dir * WAVE_LEN * k
+			var side := dir.orthogonal() * WAVE_W / 2.0 * k
+			c.draw_colored_polygon(PackedVector2Array([a0 - side, a1 - side, a1 + side, a0 + side]), Color(0.3, 0.7, 1.0, 0.35))
+			c.draw_line(a0, a1, Color(0.5, 0.9, 1.0), 3)
+			c.draw_colored_polygon(PackedVector2Array([a1 + dir * 14, a1 + side * 0.6, a1 - side * 0.6]), Color(0.5, 0.9, 1.0))
+			c.draw_circle(a0, 7, Color(0.5, 0.9, 1.0))
+		elif r.has_point(tp_hover):
+			c.draw_arc(tp_hover, 14, 0, TAU, 24, tcol, 3)
+		return
 	if r.has_point(tp_hover):
 		var ok := is_free(_tp_world(tp_hover))
 		var col := Color(0.75, 0.45, 1.0) if ok else Color(1, 0.3, 0.3)
@@ -2192,6 +2339,12 @@ func _recall_key(key: int) -> bool:
 				show_msg("SHADOW STEP needs %d more kills" % (ULT_KILLS - me.ult_kills), 1.5)
 			elif me.tp_t <= 0:
 				_open_tp()
+			return true
+		if me and me.alive and me.ability == "water":
+			if me.ult_kills < ULT_KILLS:
+				show_msg("TSUNAMI needs %d more kills" % (ULT_KILLS - me.ult_kills), 1.5)
+			else:
+				_open_tp("tsunami")
 			return true
 		if me and me.alive and me.ability == "heal":
 			if me.ult_kills < ULT_KILLS:

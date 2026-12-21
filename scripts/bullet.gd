@@ -204,7 +204,7 @@ func _on_body_entered(body: Node) -> void:
 		return   # rolls past soldiers; Bruno blows it up with Q (or after 5 s)
 	if body is StaticBody2D:
 		queue_free()
-	elif body.has_method("take_hit") and body.team != team and body.alive and (crow or air or _hits_height(body)):
+	elif body.has_method("take_hit") and body.team != team and body.alive and body.sub_t <= 0 and (crow or air or _hits_height(body)):
 		if air:
 			if body.shield_t <= 0:
 				body.lock_t = LOCK_TIME

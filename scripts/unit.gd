@@ -74,6 +74,9 @@ const ARMOR_MAX := 200.0
 var ghost_t := 0.0
 var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GUN board)
 static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2)
+var sub_t := 0.0         # KIFF's F: under the ground (seconds left)
+var trail_t := 0.0
+const SUB_SPEED := 1.15
 var tp_t := 0.0          # SHADE's X: shadow step, teleports when it reaches 0
 var tp_to := Vector2.ZERO
 var rapid_t := 0.0
@@ -149,6 +152,14 @@ func _physics_process(delta: float) -> void:
 	dash_t = maxf(dash_t - delta, 0.0)
 	shield_t = maxf(shield_t - delta, 0.0)
 	ghost_t = maxf(ghost_t - delta, 0.0)
+	if sub_t > 0:   # KIFF under the ground: leave a water trail, come up when time runs out
+		sub_t -= delta
+		trail_t -= delta
+		if trail_t <= 0:
+			trail_t = 0.12
+			game.add_trail(global_position, team)
+		if sub_t <= 0 or not alive:
+			_surface()
 	if tp_t > 0:
 		tp_t -= delta
 		if tp_t <= 0:
@@ -181,6 +192,8 @@ func _physics_process(delta: float) -> void:
 		_bot_control(delta)
 	if stun_t > 0:   # KAI's air blast: frozen in place
 		velocity = Vector2.ZERO
+	elif game.in_tide(global_position, team):   # KIFF's water wall: slow
+		velocity *= TIDE_SLOW
 	if knock.length() > 5:
 		velocity += knock
 		knock *= exp(-delta * 6.0)
@@ -300,6 +313,13 @@ func _player_control() -> void:
 			elif ability == "ghost":
 				skill_cd = a.cd
 				_throw_crows()
+			elif ability == "water":
+				if sub_t > 0:
+					_surface()   # F again: come up here
+				else:
+					sub_t = a.time
+					trail_t = 0.0
+					game.on_ability_used(self)
 			elif ability == "shield":
 				_use_ally_shield()
 			else:
@@ -328,10 +348,15 @@ func _player_control() -> void:
 					skill2_cd = a.get("cd2", 15.0)
 					ghost_t = a.time
 					game.on_ability_used(self)
+			elif ability == "water":
+				if skill2_cd <= 0 and sub_t <= 0:
+					skill2_cd = a.get("cd2", 15.0)
+					game.add_tide(global_position + aim_dir * 80.0, aim_dir.orthogonal(), team)
+					game.on_ability_used(self)
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -350,11 +375,13 @@ func _player_control() -> void:
 		velocity = dash_dir * speed * 4.5
 	if tp_t > 0:   # SHADE's X: standing still while the shadow step charges
 		velocity = Vector2.ZERO
+	if sub_t > 0:   # KIFF swims a little faster under the ground
+		velocity *= SUB_SPEED
 	var aim: Vector2 = inp.get("aim", Vector2.ZERO)
 	if aim != Vector2.ZERO:
 		aim_dir = aim.normalized()
 	aim_pitch = inp.get("pitch", 0.0)
-	if inp.get("fire", false) and fire_cd <= 0 and not (is_player and is_local() and game.recall_ui_open()):
+	if inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 		var g: Dictionary = Guns.get_gun(cur_gun)
 		for i in int(g.pellets):
 			_shoot(aim_dir.rotated(randf_range(-g.spread, g.spread)), g)
@@ -379,6 +406,16 @@ func _use_ability() -> void:
 		"ghost":
 			ghost_t = a.time
 	game.on_ability_used(self)
+
+
+## KIFF comes up out of the ground; then the cooldown starts.
+func _surface() -> void:
+	if sub_t > 0 or skill_cd <= 0:
+		skill_cd = Abilities.LIST["water"].cd
+	sub_t = 0.0
+
+
+const TIDE_SLOW := 0.4
 
 
 ## Where shots start: at your eyes (so they fly along the crosshair); bots shoot from the chest.
@@ -605,7 +642,7 @@ func _helper_goal(home: Vector2, enemy_flag) -> Vector2:
 	var raider = null
 	var best := 330.0
 	for u in game.units:
-		if u.team != team and u.alive and not u.gone and u.ghost_t <= 0:
+		if u.team != team and u.alive and not u.gone and u.ghost_t <= 0 and u.sub_t <= 0:
 			var d: float = u.global_position.distance_to(home)
 			if d < best:
 				best = d
@@ -655,7 +692,7 @@ func _shoot(dir: Vector2, g := {}) -> void:
 
 
 func take_hit(dmg: int, from = null) -> void:
-	if not alive or shield_t > 0:
+	if not alive or shield_t > 0 or sub_t > 0:   # under the ground: nothing can hit KIFF
 		return
 	if armor > 0:   # shields take the damage first
 		var a := minf(armor, float(dmg))
@@ -711,6 +748,7 @@ func _respawn() -> void:
 	wind_t = 0.0
 	lock_t = 0.0
 	stun_t = 0.0
+	sub_t = 0.0
 	jump_t = 0.0
 	crouching = false
 	knock = Vector2.ZERO
@@ -728,6 +766,8 @@ func _process(_delta: float) -> void:
 	var a := 1.0
 	if ghost_t > 0:
 		a = 0.45 if game._my_team() == team else 0.08
+	if sub_t > 0:
+		a = 0.0   # under the ground
 	if not is_equal_approx(modulate.a, a):
 		modulate.a = a
 

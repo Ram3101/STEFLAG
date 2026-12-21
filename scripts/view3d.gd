@@ -10,6 +10,7 @@ const BrunoModel = preload("res://scripts/bruno_model.gd")
 const MiaModel = preload("res://scripts/mia_model.gd")
 const RexModel = preload("res://scripts/rex_model.gd")
 const ShadeModel = preload("res://scripts/shade_model.gd")
+const KiffModel = preload("res://scripts/kiff_model.gd")
 const Unit = preload("res://scripts/unit.gd")
 
 const TILE := 32.0
@@ -238,7 +239,7 @@ func refresh() -> void:
 		me = watched
 	if me:
 		var a: float = me.aim_dir.angle()
-		var eye := _to3(me.global_position, EYE - (0.3 if me.crouching else 0.0) + me.jump_h())
+		var eye := _to3(me.global_position, EYE - (0.3 if me.crouching else 0.0) - (0.6 if me.sub_t > 0 else 0.0) + me.jump_h())
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
 	if vm_gun:
@@ -261,7 +262,7 @@ func refresh() -> void:
 			else:
 				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
 			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
-			vm_model.visible = me2 != null and me2.alive and game.spectate_target() == null
+			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and game.spectate_target() == null
 	for u in game.units:
 		var d := _unit_node(u)
 		var vis: bool = u.alive and not u.gone and u != me and u.modulate.a > 0.2
@@ -397,6 +398,47 @@ func refresh() -> void:
 				bullet_pool[i].visible = false
 	_refresh_crows(list)
 	_refresh_zones()
+	_refresh_waves()
+
+
+## KIFF's X: a tall wall of water rolling along its path, with white foam on top.
+var wave_pool := []
+func _refresh_waves() -> void:
+	var ws: Array = game.waves
+	while wave_pool.size() < ws.size():
+		var root := Node3D.new()
+		var body := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(game.WAVE_W / TILE, 2.6, 1.1)
+		body.mesh = bm
+		body.position.y = 1.3
+		var wm := _mat(Color(0.15, 0.55, 0.95, 0.7))
+		wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wm.emission_enabled = true
+		wm.emission = Color(0.05, 0.3, 0.6)
+		body.material_override = wm
+		root.add_child(body)
+		var foam := MeshInstance3D.new()
+		var fm := CapsuleMesh.new()
+		fm.radius = 0.35
+		fm.height = game.WAVE_W / TILE
+		foam.mesh = fm
+		foam.rotation.z = PI / 2
+		foam.position = Vector3(0, 2.6, 0.35)
+		foam.material_override = _mat(Color(0.92, 0.97, 1.0))
+		root.add_child(foam)
+		world.add_child(root)
+		wave_pool.append(root)
+	for i in wave_pool.size():
+		var root: Node3D = wave_pool[i]
+		root.visible = i < ws.size()
+		if i >= ws.size():
+			continue
+		var d: Vector2 = ws[i][1]
+		root.position = _to3(ws[i][0], 0.0)
+		root.rotation.y = -d.orthogonal().angle()
+		var left: float = ws[i][2]
+		root.scale.y = clampf(left / 120.0, 0.2, 1.0)   # sinks at the end
 
 
 ## SHADE's F: a small flock of black crows with purple eyes, flapping.
@@ -537,6 +579,7 @@ func _refresh_zones() -> void:
 		var cloud: MeshInstance3D = root.get_child(0)
 		var cm: StandardMaterial3D = cloud.material_override
 		root.position = _to3(z[0], 0.0)
+		root.rotation.y = 0.0
 		if z[1] == "flash":
 			var k: float = 1.0 - z[3] / 0.35
 			var fr: float = lerpf(0.4, 3.5, k)
@@ -547,6 +590,17 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(r, 1.3, r)
 			cloud.position.y = 0.9
 			cm.albedo_color = Color(0.3, 0.06, 0.5, 0.6 * a)
+		elif z[1] == "trail":   # KIFF under the ground: bubbling water on the surface
+			var k2: float = clampf(z[3] / 1.6, 0.0, 1.0)
+			cloud.scale = Vector3(r * (1.4 - k2 * 0.4), 0.05, r * (1.4 - k2 * 0.4))
+			cloud.position.y = 0.03
+			cm.albedo_color = Color(0.3, 0.75, 1.0, 0.7 * k2)
+		elif z[1] == "tide":   # KIFF's water wall
+			cloud.scale = Vector3(game.TIDE_LEN / 2.0 / TILE, 1.5, game.TIDE_THICK / TILE * 1.4)
+			cloud.position.y = 0.75
+			root.rotation.y = -z[5]
+			var wob := 0.05 * sin(Time.get_ticks_msec() / 200.0)
+			cm.albedo_color = Color(0.25, 0.65, 1.0, (0.55 + wob) * a)
 		elif z[1] == "pollen":
 			cloud.scale = Vector3(r, r * 0.7, r)
 			cloud.position.y = 0.4
@@ -590,7 +644,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

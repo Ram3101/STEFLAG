@@ -451,6 +451,7 @@ func _ready() -> void:
 			var u = _spawn(players[id].team, true, Abilities.role_of_char(players[id].get("ability", "dash")))
 			u.peer_id = id
 			u.pname = players[id].name
+			u.admin = String(u.pname).to_lower() in Abilities.FREE_ALL
 			u.board_name = u.pname
 			u.avatar = Profile.texture_from_bytes(players[id].get("avatar", PackedByteArray()))
 			var ab: String = players[id].get("ability", "dash")
@@ -466,7 +467,9 @@ func _ready() -> void:
 		var mine: String = Abilities.my_role()
 		var rest: Array = Abilities.TEAM_ROLES.duplicate()
 		rest.erase(mine)
-		_spawn(0, not autoplay, mine)
+		var me = _spawn(0, not autoplay, mine)
+		if me and not autoplay:
+			me.admin = Abilities._key() in Abilities.FREE_ALL
 		# Bots play a character of their role (2 attackers = Kai + Shade, helpers = Rex or Bruno, defenders = Mia).
 		for t in 2:
 			var seen := {}

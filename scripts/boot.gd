@@ -4,7 +4,7 @@ extends Control
 ## Then it opens the account screen.
 
 ## The version built into this .exe. Every update makes this number bigger.
-const BUILD := 79
+const BUILD := 80
 const BASE_URL := "https://raw.githubusercontent.com/Ram3101/STEFLAG/main/download/"
 const PACK_PATH := "user://update.pck"
 const VERSION_PATH := "user://update_version.txt"

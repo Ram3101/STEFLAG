@@ -14,6 +14,7 @@ var color := Color.WHITE
 var is_player := false
 var peer_id := 0       # Together: which computer plays this soldier (0 = this one)
 var pname := ""        # Together: the player's name
+var admin := false     # the "Ram" account: skills come back right away, X always ready
 var puppet := false    # Together, on a friend's computer: only shows what the host sends
 var net_in := {}       # Together, on the host: the last keys a friend sent
 var gone := false      # Together: the friend left the game
@@ -256,6 +257,10 @@ func _physics_process(delta: float) -> void:
 	fire_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	skill2_cd = maxf(skill2_cd - delta, 0.0)
+	if admin:
+		skill_cd = 0.0
+		skill2_cd = 0.0
+		ult_kills = ULT_KILLS
 	lock_t = maxf(lock_t - delta, 0.0)
 	stun_t = maxf(stun_t - delta, 0.0)
 	slow_t = maxf(slow_t - delta, 0.0)

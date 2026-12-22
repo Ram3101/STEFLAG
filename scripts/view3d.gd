@@ -49,23 +49,29 @@ func setup(g) -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	var jungle: bool = game.map_name == "Jungle"
-	# Lunar New Year night: dark sky, warm lantern light. Jungle: green daylight and mist.
-	env.background_color = Color(0.55, 0.75, 0.7) if jungle else Color(0.06, 0.04, 0.14)
+	# Each map has its own sky, light and fog: [sky, ambient, ambient energy, fog, fog density, sun energy, sun colour]
+	var looks := {
+		"Lunar New Year": [Color(0.06, 0.04, 0.14), Color(1.0, 0.75, 0.6), 0.6, Color(0.3, 0.1, 0.12), 0.015, 0.8, Color(1.0, 0.85, 0.7)],
+		"Jungle": [Color(0.55, 0.75, 0.7), Color(0.75, 0.9, 0.7), 0.55, Color(0.45, 0.62, 0.5), 0.022, 1.0, Color(1.0, 0.95, 0.8)],
+		"Underground Station": [Color(0.04, 0.05, 0.07), Color(0.85, 0.92, 1.0), 0.75, Color(0.12, 0.14, 0.18), 0.02, 0.25, Color(0.9, 0.95, 1.0)],
+		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
+	}
+	var lk: Array = looks.get(game.map_name, looks["Lunar New Year"])
+	env.background_color = lk[0]
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.9, 0.7) if jungle else Color(1.0, 0.75, 0.6)
-	env.ambient_light_energy = 0.55 if jungle else 0.6
+	env.ambient_light_color = lk[1]
+	env.ambient_light_energy = lk[2]
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.45, 0.62, 0.5) if jungle else Color(0.3, 0.1, 0.12)
-	env.fog_density = 0.022 if jungle else 0.015
+	env.fog_light_color = lk[3]
+	env.fog_density = lk[4]
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, 35, 0)
-	sun.light_energy = 1.0 if jungle else 0.8
-	sun.light_color = Color(1.0, 0.95, 0.8) if jungle else Color(1.0, 0.85, 0.7)
+	sun.light_energy = lk[5]
+	sun.light_color = lk[6]
 	world.add_child(sun)
 
 	cam = Camera3D.new()
@@ -117,6 +123,10 @@ func _build_map() -> void:
 	var jungle: bool = game.map_name == "Jungle"
 	if jungle:
 		_jungle_floor(img, cols, rows)
+	elif game.map_name == "Underground Station":
+		_station_floor(img, cols, rows)
+	elif game.map_name == "Industrial Port":
+		_port_floor(img, cols, rows)
 	else:
 		img.fill(Color(0.36, 0.14, 0.1))
 		for y in rows * 8:
@@ -143,6 +153,10 @@ func _build_map() -> void:
 				walls.append(Vector2i(x, y))
 	if jungle:
 		_build_jungle(walls)
+	elif game.map_name == "Underground Station":
+		_build_station()
+	elif game.map_name == "Industrial Port":
+		_build_port()
 	else:
 		_build_festival(walls)
 	_lighten(world, 45.0)
@@ -1548,3 +1562,300 @@ func _cyl(r: float, h: float) -> CylinderMesh:
 	m.height = h
 	m.radial_segments = 10
 	return m
+
+
+# ---------- UNDERGROUND STATION and INDUSTRIAL PORT (person's ask) ----------
+# The map rows use letters for the walls (main.deco), so each block gets its own look.
+
+func _deco(x: int, y: int) -> String:
+	return game.deco[y][x]
+
+
+## Groups touching blocks with the same letter: [[letter, Rect2i], ...]
+func _deco_groups(letters: String) -> Array:
+	var out := []
+	var seen := {}
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	for y in rows:
+		for x in cols:
+			var ch := _deco(x, y)
+			if not letters.contains(ch) or seen.has(Vector2i(x, y)):
+				continue
+			var r := Rect2i(x, y, 1, 1)
+			var todo := [Vector2i(x, y)]
+			var cells := [Vector2i(x, y)]
+			seen[Vector2i(x, y)] = true
+			while not todo.is_empty():
+				var c: Vector2i = todo.pop_back()
+				r = r.expand(c).expand(c + Vector2i.ONE)
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var n: Vector2i = c + d
+					if n.x >= 0 and n.y >= 0 and n.x < cols and n.y < rows and not seen.has(n) and _deco(n.x, n.y) == ch:
+						seen[n] = true
+						todo.append(n)
+						cells.append(n)
+			if cells.size() == r.get_area():
+				out.append([ch, r])
+				continue
+			# not a plain rectangle (an L-shaped wall): cut it into rectangles
+			for rr in _cut_rects(cells):
+				out.append([ch, rr])
+	return out
+
+
+## Cuts a set of tiles into rectangles: rows of tiles, then rows with the same span joined.
+func _cut_rects(cells: Array) -> Array[Rect2i]:
+	var set := {}
+	for c in cells:
+		set[c] = true
+	var runs: Array[Rect2i] = []
+	cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	for c in cells:
+		if set.has(c - Vector2i(1, 0)):
+			continue   # not the start of a run
+		var w := 1
+		while set.has(c + Vector2i(w, 0)):
+			w += 1
+		runs.append(Rect2i(c.x, c.y, w, 1))
+	var out: Array[Rect2i] = []
+	for r in runs:
+		var joined := false
+		for i in out.size():
+			var o := out[i]
+			if o.position.x == r.position.x and o.size.x == r.size.x and o.end.y == r.position.y:
+				out[i] = Rect2i(o.position, Vector2i(o.size.x, o.size.y + 1))
+				joined = true
+				break
+		if not joined:
+			out.append(r)
+	return out
+
+
+## A box over a group of tiles: [Transform3D, Color] for _multi with a 1x1x1 box.
+func _rect_item(r: Rect2i, h: float, c: Color, y0 := 0.0, shrink := 0.0) -> Array:
+	var size := Vector3(r.size.x - shrink, h, r.size.y - shrink)
+	var mid := Vector3(r.position.x + r.size.x / 2.0, y0 + h / 2.0, r.position.y + r.size.y / 2.0)
+	return [Transform3D(Basis().scaled(size), mid), c]
+
+
+func _station_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var track_rows := {}
+	for y in rows:
+		if game.deco[y].contains("T"):
+			track_rows[y] = true
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col: Color
+			if track_rows.has(t.y):
+				col = Color(0.2, 0.19, 0.18).darkened(rng.randf() * 0.3)   # gravel
+				if x % 8 == 1 or x % 8 == 6:
+					col = Color(0.35, 0.33, 0.3)   # sleepers
+				if (y % 16 == 4 or y % 16 == 11):
+					col = Color(0.62, 0.62, 0.66)   # rails
+			elif track_rows.has(t.y - 1) or track_rows.has(t.y + 1):
+				col = Color(0.85, 0.72, 0.15) if (y % 8 == 0 or y % 8 == 7) and (track_rows.has(t.y + 1) and y % 8 == 7 or track_rows.has(t.y - 1) and y % 8 == 0) else Color(0.55, 0.56, 0.58)   # yellow safety line
+			elif t.x <= 10 or t.x >= cols - 11:
+				col = Color(0.32, 0.36, 0.45) if (x / 8 + y / 8) % 2 == 0 else Color(0.28, 0.31, 0.4)   # concourse
+			else:
+				col = Color(0.55, 0.56, 0.58) if (x / 8 + y / 8) % 2 == 0 else Color(0.5, 0.51, 0.53)   # platform tiles
+				if x % 8 == 0 or y % 8 == 0:
+					col = col.darkened(0.15)
+			img.set_pixel(x, y, col)
+
+
+func _build_station() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var H := 4.6   # ceiling height
+	var solid := []      # walls, pillars, kiosks (vertex colour)
+	var glow := []       # light strips, signs
+	var glass := []
+	var train := []
+	for g in _deco_groups("WPKBSGT"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		match ch:
+			"W":
+				solid.append(_rect_item(r, H, Color(0.78, 0.76, 0.7)))
+				# blue tile band along the wall
+				solid.append(_rect_item(r, 0.35, Color(0.15, 0.35, 0.7), 1.4, -0.04))
+			"P":
+				solid.append(_rect_item(r, H, Color(0.82, 0.8, 0.74), 0.0, 0.2))
+				solid.append(_rect_item(r, 0.3, Color(0.15, 0.35, 0.7), 1.9, 0.15))
+				solid.append(_rect_item(r, 0.25, Color(0.3, 0.3, 0.32), 0.0, 0.12))
+			"K":
+				solid.append(_rect_item(r, 2.3, Color(0.2, 0.4, 0.65), 0.0, 0.1))
+				solid.append(_rect_item(r, 0.15, Color(0.9, 0.9, 0.92), 2.3, 0.0))
+				glow.append(_rect_item(r, 0.45, Color(0.3, 0.85, 1.0), 2.45, 0.3))
+			"B":
+				solid.append(_rect_item(r, 0.55, Color(0.55, 0.35, 0.18), 0.45, 0.3))
+				solid.append(_rect_item(r, 0.45, Color(0.3, 0.3, 0.32), 0.0, 0.5))
+				solid.append(_rect_item(r, 0.5, Color(0.25, 0.5, 0.2), 1.0, 0.4))   # plants on top
+			"S":
+				for i in 4:   # stairs going up to the street
+					solid.append(_rect_item(Rect2i(r.position, r.size), 0.4, Color(0.6, 0.6, 0.62).darkened(i * 0.06), i * 0.4, i * 0.12))
+				glow.append(_rect_item(Rect2i(r.position.x + 1, r.position.y, 1, 1), 0.35, Color(0.2, 1.0, 0.4), 2.6, 0.2))
+			"G":
+				solid.append(_rect_item(r, 1.0, Color(0.35, 0.36, 0.4), 0.0, 0.5))
+				glass.append(_rect_item(r, 1.4, Color(0.6, 0.85, 1.0, 0.35), 1.0, 0.75))
+			"T":
+				var c := Color(0.75, 0.77, 0.8)
+				train.append(_rect_item(r, 2.7, c, 0.15, 0.1))
+				train.append(_rect_item(r, 0.35, Color(0.1, 0.3, 0.8), 0.6, 0.04))           # blue stripe
+				train.append(_rect_item(r, 0.7, Color(0.08, 0.1, 0.14), 1.55, 0.05))         # windows
+				train.append(_rect_item(r, 0.2, Color(0.55, 0.57, 0.6), 2.85, 0.4))          # roof
+				for dx in range(2, r.size.x - 1, 3):   # doors
+					train.append([Transform3D(Basis().scaled(Vector3(0.9, 2.1, r.size.y + 0.02)), Vector3(r.position.x + dx + 0.5, 1.2, r.position.y + r.size.y / 2.0)), Color(0.6, 0.62, 0.66)])
+				for side in [0, 1]:   # head lights
+					var hx: float = r.position.x + (0.0 if side == 0 else float(r.size.x))
+					for dz in [0.5, r.size.y - 0.5]:
+						glow.append([Transform3D(Basis().scaled(Vector3(0.1, 0.2, 0.3)), Vector3(hx, 0.9, r.position.y + dz)), Color(1, 0.95, 0.7)])
+	# ceiling with light strips
+	var ceil_items := [[Transform3D(Basis().scaled(Vector3(cols, 0.3, rows)), Vector3(cols / 2.0, H + 0.15, rows / 2.0)), Color(0.22, 0.23, 0.26)]]
+	for z in range(3, rows - 2, 5):
+		for x in range(4, cols - 3, 8):
+			glow.append([Transform3D(Basis().scaled(Vector3(3.0, 0.08, 0.25)), Vector3(x, H - 0.05, z)), Color(0.9, 0.97, 1.0)])
+	# beams under the ceiling
+	for x in range(2, cols, 6):
+		ceil_items.append([Transform3D(Basis().scaled(Vector3(0.4, 0.5, rows)), Vector3(x, H - 0.25, rows / 2.0)), Color(0.3, 0.31, 0.34)])
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.6))
+	_multi(_box(Vector3.ONE), ceil_items, _vc_mat(0.9))
+	_multi(_box(Vector3.ONE), train, _vc_mat(0.35))
+	var gm := _glow(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.emission_enabled = false
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)
+	var glm := _mat(Color(1, 1, 1, 0.35))
+	glm.vertex_color_use_as_albedo = true
+	_multi(_box(Vector3.ONE), glass, glm)
+	# a few cool lights so the station feels lit
+	for i in 4:
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.85, 0.92, 1.0)
+		l.light_energy = 1.2
+		l.omni_range = 16.0
+		l.position = Vector3(cols * (0.15 + i * 0.233), H - 0.6, rows / 2.0)
+		world.add_child(l)
+
+
+func _port_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col := Color(0.5, 0.5, 0.48).darkened(rng.randf() * 0.12)   # concrete
+			if t.y == 0 or t.y == rows - 1:
+				col = Color(0.1, 0.3, 0.4)   # water
+			elif (t.x <= 10 or t.x >= cols - 11) and t.y >= 14 and t.y <= rows - 15:
+				col = Color(0.42, 0.36, 0.3).darkened(rng.randf() * 0.1)   # warehouse floor
+			elif (t.y == 2 or t.y == rows - 3) and y % 8 == 0 and (x / 4) % 3 != 0:
+				col = Color(0.95, 0.78, 0.1)   # yellow road line
+			elif (t.y == rows / 2) and y % 8 == 0 and (x / 4) % 3 != 0:
+				col = Color(0.95, 0.95, 0.9)
+			elif x % 64 == 0 or y % 64 == 0:
+				col = col.darkened(0.25)   # concrete slabs
+			img.set_pixel(x, y, col)
+
+
+func _build_port() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	var solid := []
+	var cont := []
+	var crane := []
+	var glow := []
+	var palette := [Color(0.75, 0.2, 0.15), Color(0.15, 0.4, 0.7), Color(0.2, 0.55, 0.3), Color(0.9, 0.55, 0.1), Color(0.55, 0.55, 0.58), Color(0.6, 0.15, 0.4)]
+	var legs := []
+	for g in _deco_groups("WHCRXA"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		match ch:
+			"A":   # dock edge: low concrete lip, water below
+				solid.append(_rect_item(r, 0.3, Color(0.4, 0.4, 0.38), 0.0, 0.0))
+			"W":   # fence: posts + wire
+				solid.append(_rect_item(r, 0.25, Color(0.4, 0.4, 0.4)))
+				for z in range(r.position.y, r.end.y, 2):
+					solid.append([Transform3D(Basis().scaled(Vector3(0.12, 3.0, 0.12)), Vector3(r.position.x + 0.5, 1.5, z + 0.5)), Color(0.45, 0.47, 0.5)])
+				solid.append(_rect_item(r, 2.8, Color(0.55, 0.58, 0.6), 0.2, 0.85))
+			"H":   # warehouse wall, corrugated steel
+				solid.append(_rect_item(r, 4.2, Color(0.42, 0.5, 0.55)))
+				solid.append(_rect_item(r, 0.3, Color(0.85, 0.65, 0.1), 0.0, -0.04))
+			"C":   # shipping container (two high when big)
+				var c: Color = palette[rng.randi() % palette.size()]
+				cont.append(_rect_item(r, 2.6, c, 0.0, 0.08))
+				cont.append(_rect_item(r, 0.12, c.darkened(0.35), 2.6, 0.0))
+				for i in range(0, maxi(r.size.x, r.size.y) * 3):   # ridges on the long side
+					var along := r.size.x >= r.size.y
+					var f := (i + 0.5) / 3.0
+					var pos := Vector3(r.position.x + (f if along else r.size.x / 2.0), 1.3, r.position.y + (r.size.y / 2.0 if along else f))
+					var sz := Vector3(0.08, 2.4, r.size.y + 0.02) if along else Vector3(r.size.x + 0.02, 2.4, 0.08)
+					cont.append([Transform3D(Basis().scaled(sz), pos), c.darkened(0.2)])
+				if r.size.x * r.size.y >= 12:
+					var c2: Color = palette[rng.randi() % palette.size()]
+					cont.append(_rect_item(r, 2.6, c2, 2.72, 0.12))
+			"R":   # crane leg
+				crane.append(_rect_item(r, 10.0, Color(0.95, 0.75, 0.1), 0.0, 0.3))
+				legs.append(Vector2(r.position.x + 0.5, r.position.y + 0.5))
+			"X":   # wooden crates
+				solid.append(_rect_item(r, 1.1, Color(0.6, 0.42, 0.22), 0.0, 0.1))
+				solid.append(_rect_item(Rect2i(r.position, Vector2i(1, 1)), 0.9, Color(0.55, 0.38, 0.2), 1.1, 0.2))
+	# crane beams: join legs on the same column, then across the top
+	for a in legs:
+		for b in legs:
+			if a.x == b.x and b.y > a.y and b.y - a.y < 20:
+				crane.append([Transform3D(Basis().scaled(Vector3(0.6, 0.8, b.y - a.y)), Vector3(a.x, 9.6, (a.y + b.y) / 2.0)), Color(0.95, 0.75, 0.1)])
+			if a.y == b.y and b.x > a.x and b.x - a.x < 18:
+				crane.append([Transform3D(Basis().scaled(Vector3(b.x - a.x, 1.0, 0.8)), Vector3((a.x + b.x) / 2.0, 10.0, a.y)), Color(0.9, 0.7, 0.08)])
+				crane.append([Transform3D(Basis().scaled(Vector3(1.6, 1.2, 1.6)), Vector3((a.x + b.x) / 2.0, 9.2, a.y)), Color(0.2, 0.2, 0.22)])   # trolley
+				glow.append([Transform3D(Basis().scaled(Vector3(0.3, 0.3, 0.3)), Vector3((a.x + b.x) / 2.0, 10.7, a.y)), Color(1, 0.3, 0.2)])
+	# warehouse roofs over both bases
+	for tm in 2:
+		var x0 := 0.0 if tm == 0 else cols - 11.0
+		solid.append([Transform3D(Basis().scaled(Vector3(11.2, 0.4, rows - 27.6)), Vector3(x0 + 5.5, 4.4, rows / 2.0)), Color(0.35, 0.4, 0.45)])
+		glow.append([Transform3D(Basis().scaled(Vector3(4.0, 0.1, 0.3)), Vector3(x0 + 5.5, 4.15, rows / 2.0)), Color(1, 0.95, 0.8)])
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.9, 0.7)
+		l.light_energy = 1.3
+		l.omni_range = 10.0
+		l.position = Vector3(x0 + 5.5, 3.6, rows / 2.0)
+		world.add_child(l)
+	# outside: sea on both long sides, a cargo ship, big cranes, mooring posts
+	var outside := []
+	for side in [0, 1]:
+		var z := -9.0 if side == 0 else rows + 9.0
+		outside.append([Transform3D(Basis().scaled(Vector3(cols * 0.6, 4.5, 7.0)), Vector3(cols / 2.0, 1.0, z + (-4.0 if side == 0 else 4.0))), Color(0.55, 0.12, 0.1)])   # ship hull
+		outside.append([Transform3D(Basis().scaled(Vector3(cols * 0.6, 0.6, 7.2)), Vector3(cols / 2.0, 3.5, z + (-4.0 if side == 0 else 4.0))), Color(0.15, 0.15, 0.17)])
+		outside.append([Transform3D(Basis().scaled(Vector3(6.0, 6.0, 5.0)), Vector3(cols * 0.27, 6.0, z + (-4.0 if side == 0 else 4.0))), Color(0.92, 0.92, 0.9)])   # bridge
+		for i in 8:   # containers on deck
+			outside.append([Transform3D(Basis().scaled(Vector3(4.0, 2.4, 5.5)), Vector3(cols * 0.38 + i * 4.3, 5.0, z + (-4.0 if side == 0 else 4.0))), palette[(i + side) % palette.size()]])
+		for x in range(2, cols, 6):   # bollards on the dock edge
+			solid.append([Transform3D(Basis().scaled(Vector3(0.35, 0.5, 0.35)), Vector3(x, 0.25, 0.5 if side == 0 else rows - 0.5)), Color(0.2, 0.2, 0.22)])
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.75))
+	_multi(_box(Vector3.ONE), cont, _vc_mat(0.55))
+	_multi(_box(Vector3.ONE), crane, _vc_mat(0.5))
+	_multi(_box(Vector3.ONE), outside, _vc_mat(0.7))
+	var gm := _mat(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)
+	# water around the port
+	var water := MeshInstance3D.new()
+	var wp := PlaneMesh.new()
+	wp.size = Vector2(cols + 120, rows + 120)
+	water.mesh = wp
+	var wm := _mat(Color(0.12, 0.35, 0.45))
+	wm.metallic = 0.3
+	wm.roughness = 0.15
+	water.material_override = wm
+	water.position = Vector3(cols / 2.0, -0.6, rows / 2.0)
+	world.add_child(water)

@@ -2449,6 +2449,9 @@ func _eye_tick(c: Array) -> void:
 # Assox and every enemy near him are taken to an arena far away from the map.
 # They all come back to where they were when Assox dies, or when all of those enemies die.
 const ARENA_HALF := 9            # the arena is 18 x 18 tiles
+const ARENA_SLOW := 0.5          # Assox's enemies move at half speed in the arena
+const ARENA_FLASH_EVERY := 4.0   # the eyes flash every 4 s ...
+const ARENA_BLIND := 2.0         # ... and blind his enemies for 2 s
 var arena_center := Vector2.ZERO
 var arena := {}                  # {"owner": index, "victims": [indexes], "back": {index: position}}
 
@@ -2482,6 +2485,11 @@ static func _arena_pillar(tx: int, ty: int) -> bool:
 	return (tx == -4 or tx == 3) and (ty == -4 or ty == 3)
 
 
+## Is this unit one of Assox's enemies inside his arena? (slowed)
+func arena_slowed(u) -> bool:
+	return not arena.is_empty() and u.team != arena.team and in_arena_pos(u.global_position)
+
+
 func in_arena_pos(p: Vector2) -> bool:
 	var d := p - arena_center
 	return absf(d.x) < ARENA_HALF * TILE and absf(d.y) < ARENA_HALF * TILE
@@ -2504,7 +2512,7 @@ func assox_domain(u) -> bool:
 	if near.is_empty():
 		return false
 	var me_i := units.find(u)
-	arena = {"owner": me_i, "victims": [], "back": {}}
+	arena = {"owner": me_i, "victims": [], "back": {}, "team": u.team, "flash": 0.6}
 	var all: Array = [u] + near
 	for v in all:
 		var i := units.find(v)
@@ -2527,6 +2535,11 @@ func _update_arena() -> void:
 	if arena.is_empty() or (together and not is_host):
 		return
 	arena.victims = arena.victims.filter(func(i): return i < units.size() and units[i].alive and not units[i].gone)
+	arena.flash -= get_process_delta_time()
+	if arena.flash <= 0:   # the eyes flash: everyone fighting Assox is blinded
+		arena.flash = ARENA_FLASH_EVERY
+		for i in arena.victims:
+			units[i].blind_t = maxf(units[i].blind_t, ARENA_BLIND)
 	var o = units[arena.owner] if arena.owner < units.size() else null
 	if o == null or not o.alive or o.gone or arena.victims.is_empty() or game_over:
 		for i in arena.back:   # everyone still standing goes back to where they were

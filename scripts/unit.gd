@@ -198,6 +198,8 @@ func _physics_process(delta: float) -> void:
 		velocity *= TIDE_SLOW
 	elif slow_t > 0 or game.in_roots(global_position, team):   # NAYAR's roots / fox: slow
 		velocity *= game.ROOT_SLOW
+	if game.arena_slowed(self):   # ASSOX's arena: half speed
+		velocity *= game.ARENA_SLOW
 	var dc = game.domain_at(global_position, team)
 	if dc != null:   # ASSOX's domain: slowed, pulled to the middle, can't get out
 		var to_c: Vector2 = dc - global_position

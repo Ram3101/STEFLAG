@@ -79,6 +79,84 @@ const FRENZY_FIRE := 0.6   # time between shots x0.6
 const SCENT_TIME := 6.0
 const SCENT_RANGE := 750.0
 const SCENT_SPEED := 1.15
+var human_hp := 100     # FENIR: HP he had when he turned into the wolf (he gets it back after)
+var leap_t := 0.0       # FENIR wolf F: feral leap in the air
+var leap_from := Vector2.ZERO
+var leap_to := Vector2.ZERO
+var rend_t := 0.0       # FENIR wolf Q: savage rend time left
+var rend_tick := 0.0
+var bleed_t := 0.0      # bleeding from SAVAGE REND: -3 HP every 0.2 s (15 HP/s)
+var bleed_tick := 0.0
+var bleed_from = null
+const LEAP_TIME := 0.55
+const LEAP_DIST := 400.0
+const LEAP_PATH_DMG := 25
+const POUNCE_DMG := 20
+const POUNCE_STUN := 1.0
+const REND_TIME := 2.5
+const REND_DMG := 6        # every 0.25 s
+const REND_RANGE := 95.0
+const BLEED_TIME := 3.0
+const LEAP_CD := 8.0
+const REND_CD := 10.0
+
+
+## FENIR wolf F: leap over walls toward where he aims, landing on a free spot.
+func _feral_leap() -> void:
+	var to: Vector2 = global_position + aim_dir * LEAP_DIST
+	if game.in_arena_pos(global_position):
+		var c: Vector2 = game.arena_center
+		var lim: float = (game.ARENA_HALF - 1.5) * game.TILE
+		to = Vector2(clampf(to.x, c.x - lim, c.x + lim), clampf(to.y, c.y - lim, c.y + lim))
+	else:
+		to.x = clampf(to.x, game.TILE * 1.5, (game.mcols - 1.5) * game.TILE)
+		to.y = clampf(to.y, game.TILE * 1.5, (game.mrows - 1.5) * game.TILE)
+	var land := global_position
+	for i in 20:   # come back toward him until the spot is free
+		var p: Vector2 = to.lerp(global_position, i / 20.0)
+		if game.is_free(p) and game.is_free(p + Vector2(10, 0)) and game.is_free(p - Vector2(10, 0)) and game.is_free(p + Vector2(0, 10)) and game.is_free(p - Vector2(0, 10)):
+			land = p
+			break
+	leap_from = global_position
+	leap_to = land
+	leap_t = LEAP_TIME
+	lunge_hit = []
+	collision_mask = 0   # flies over walls
+	game.on_ability_used(self)
+
+
+## Every frame of the leap: fly along the arc, hit enemies under the path.
+func _leap_tick(delta: float) -> void:
+	leap_t -= delta
+	var k := clampf(1.0 - leap_t / LEAP_TIME, 0.0, 1.0)
+	global_position = leap_from.lerp(leap_to, k)
+	velocity = Vector2.ZERO
+	_lunge_hits(LEAP_PATH_DMG, 45.0)
+	if leap_t <= 0:   # pounce: damage and a short stun where he lands
+		leap_t = 0.0
+		collision_mask = 2
+		game.add_blast(global_position)
+		for u in game.units:
+			if u.team != team and u.alive and u.global_position.distance_to(global_position) < 80.0:
+				u.take_hit(POUNCE_DMG, self)
+				u.stun_t = maxf(u.stun_t, POUNCE_STUN)
+
+
+## FENIR wolf Q: claws rake forward 4 times a second for 2.5 s; hit enemies bleed.
+func _rend_tick(delta: float) -> void:
+	rend_t -= delta
+	rend_tick -= delta
+	if rend_tick > 0:
+		return
+	rend_tick = 0.25
+	claw_t = 0.2
+	for u in game.units:
+		var to: Vector2 = u.global_position - global_position
+		if u.team != team and u.alive and to.length() < REND_RANGE and to.normalized().dot(aim_dir) > 0.2:
+			u.take_hit(REND_DMG, self)
+			u.bleed_t = BLEED_TIME
+			u.bleed_from = self
+	game.hit_critter(global_position + aim_dir * 50.0, 0.6, team, REND_DMG)
 
 
 ## FENIR: a kill or an assist during BLOOD FRENZY gives back the HP he paid.
@@ -186,11 +264,14 @@ func _physics_process(delta: float) -> void:
 	if frenzy_t <= 0:
 		frenzy_cost = 0
 	scent_t = maxf(scent_t - delta, 0.0)
-	if wolf_t > 0 and not puppet:
-		wolf_t -= delta
-		if wolf_t <= 0:   # back to human: HP shrinks to the human size
-			wolf_t = 0.0
-			hp = clampi(ceili(hp * float(MAX_HP) / WOLF_HP), 1, MAX_HP)
+	if bleed_t > 0 and not puppet:   # FENIR's savage rend: bleeding 15 HP/s
+		bleed_t -= delta
+		bleed_tick -= delta
+		if bleed_tick <= 0:
+			bleed_tick = 0.2
+			take_hit(3, bleed_from)
+	if rend_t > 0 and not puppet and alive:
+		_rend_tick(delta)
 	jump_t = maxf(jump_t - delta, 0.0)
 	wind_t = maxf(wind_t - delta, 0.0)
 	dash_t = maxf(dash_t - delta, 0.0)
@@ -388,13 +469,9 @@ func _player_control() -> void:
 			elif ability == "nature":   # NAYAR: roots come out of the ground in front of her
 				skill_cd = a.cd
 				game.nayar_roots(self)
-			elif ability == "wolf" and wolf_t > 0:   # FENIR wolf: leap
-				skill_cd = 6.0
-				dash_dir = aim_dir
-				dash_t = 0.32
-				leaping = true
-				lunge_hit = []
-				game.on_ability_used(self)
+			elif ability == "wolf" and wolf_t > 0:   # FENIR wolf: feral leap
+				skill_cd = LEAP_CD
+				_feral_leap()
 			elif ability == "wolf":   # FENIR: blood frenzy, pay HP to go faster
 				skill_cd = a.cd
 				frenzy_cost = mini(FRENZY_COST, hp - 1)
@@ -437,8 +514,11 @@ func _player_control() -> void:
 			elif ability == "wolf":   # FENIR: blood scent (human) / howl (wolf)
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)
-					if wolf_t > 0:
-						_howl()
+					if wolf_t > 0:   # FENIR wolf: savage rend
+						skill2_cd = REND_CD
+						rend_t = REND_TIME
+						rend_tick = 0.0
+						game.on_ability_used(self)
 					else:
 						scent_t = SCENT_TIME
 						game.on_ability_used(self)
@@ -463,8 +543,11 @@ func _player_control() -> void:
 			elif ability == "wolf":   # FENIR: turn into the apex wolf
 				if wolf_t <= 0:
 					ult_kills = 0
-					wolf_t = WOLF_TIME
+					human_hp = hp
+					wolf_t = 1.0   # stays a wolf until the wolf's 250 HP are gone
 					hp = WOLF_HP
+					skill_cd = 0.0
+					skill2_cd = 0.0
 					game.add_blast(global_position)
 					game.on_ability_used(self)
 			elif ability == "rapid":
@@ -479,6 +562,8 @@ func _player_control() -> void:
 		_use_ability()
 	if wolf_t > 0:
 		velocity *= WOLF_SPEED
+	if leap_t > 0:
+		_leap_tick(get_physics_process_delta_time())
 	if frenzy_t > 0:
 		velocity *= FRENZY_SPEED
 	if scent_t > 0:
@@ -521,6 +606,16 @@ func _player_control() -> void:
 
 
 var claw_t := 0.0   # FENIR's wolf: a claw swipe is showing
+
+
+## FENIR turns back into a human (the wolf lost all its HP).
+func _end_wolf() -> void:
+	wolf_t = 0.0
+	hp = clampi(human_hp, 1, MAX_HP)
+	rend_t = 0.0
+	skill_cd = Abilities.LIST["wolf"].cd
+	skill2_cd = Abilities.LIST["wolf"].cd2
+	game.add_blast(global_position)
 
 
 ## FENIR's blade lunge: enemies he passes through take damage once.
@@ -578,6 +673,8 @@ func shot_h() -> float:
 
 ## How high the soldier is in a jump (metres in 3D, 0 on the ground).
 func jump_h() -> float:
+	if leap_t > 0:   # FENIR's feral leap: high arc
+		return sin(PI * (1.0 - leap_t / LEAP_TIME)) * 1.6
 	if jump_t <= 0:
 		return 0.0
 	return sin(PI * (1.0 - jump_t / JUMP_TIME)) * 0.45
@@ -862,6 +959,11 @@ func take_hit(dmg: int, from = null) -> void:
 		var a := minf(armor, float(dmg))
 		armor -= a
 		dmg -= int(a)
+	if wolf_t > 0 and hp - dmg <= 0:   # FENIR's wolf is beaten: back to human, with the HP he had before
+		_end_wolf()
+		if from and is_instance_valid(from):
+			damaged_by[from] = Time.get_ticks_msec()
+		return
 	hp -= dmg
 	if from and is_instance_valid(from):
 		damaged_by[from] = Time.get_ticks_msec()
@@ -900,6 +1002,10 @@ func _respawn() -> void:
 	alive = true
 	wolf_t = 0.0
 	leaping = false
+	leap_t = 0.0
+	rend_t = 0.0
+	bleed_t = 0.0
+	collision_mask = 2
 	frenzy_t = 0.0
 	frenzy_cost = 0
 	scent_t = 0.0

@@ -29,7 +29,7 @@ const LIST := {
 			"desc": "F: an eye drains 5 HP/s from enemies it sees, 5 s (9 s).  Q: place a 360 camera eye, Q opens / closes its view (10 s if destroyed).  X: takes you and nearby enemies to the eye arena, until you or they all die (8 kills)."},
 	"wolf":   {"char": "FENIR", "role": "attack", "name": "FRENZY + SCENT", "price": 1850, "cd": 10.0, "time": 5.0, "color": Color(0.9, 0.25, 0.25),
 			"keys": true, "cd2": 10.0, "f_name": "BLOOD FRENZY", "q_name": "BLOOD SCENT", "x_name": "WOLF FORM", "x_short": "WOLF",
-			"desc": "F: pay 18 HP, much faster moving and shooting for 5 s, a kill or assist gives the HP back (10 s).  Q: track enemy footprints, see them through walls every 2 s, faster in pursuit (10 s).  X: wolf for 20 s: 250 HP, claws, F leap, Q howl (8 kills)."},
+			"desc": "F: pay 18 HP, much faster moving and shooting for 5 s, a kill or assist gives the HP back (10 s).  Q: track enemy footprints, see them through walls every 2 s, faster in pursuit (10 s).  X: become the wolf until its 250 HP are gone: claws, F feral leap over walls, Q savage rend with bleeding (8 kills)."},
 }
 const START_COINS := 300
 ## Free for every player (newbies too). New characters added later go to the shop.

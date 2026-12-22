@@ -943,14 +943,21 @@ func _draw_skill_box() -> void:
 		var assox: bool = u.ability == "eyes"
 		var fenir: bool = u.ability == "wolf"
 		var tw := skill_box.size.x / 3.0 - 4
-		if fenir and u.wolf_t > 0:   # FENIR's wolf form: status above the boxes
-			var wt := "APEX WOLF  %ds  -  click: claws" % ceili(u.wolf_t)
+		if fenir and (u.wolf_t > 0 or u.frenzy_t > 0 or u.scent_t > 0):   # FENIR: wolf form / frenzy / scent status
+			var parts := []
+			if u.wolf_t > 0:
+				parts.append("APEX WOLF %ds - click: claws" % ceili(u.wolf_t))
+			if u.frenzy_t > 0:
+				parts.append("BLOOD FRENZY %ds" % ceili(u.frenzy_t))
+			if u.scent_t > 0:
+				parts.append("BLOOD SCENT %ds" % ceili(u.scent_t))
+			var wt := "   ".join(parts)
 			var wf := ThemeDB.fallback_font
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("LEAP" if fenir and u.wolf_t > 0 else a.f_name), u.skill_cd, 6.0 if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else u.ability)
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else Color(0.7, 0.95, 1.0)))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else ("howl" if fenir else "wind"))))))))
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("LEAP" if fenir and u.wolf_t > 0 else a.f_name), u.skill_cd, 6.0 if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else Color(0.7, 0.95, 1.0))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "HOWL" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("howl" if u.wolf_t > 0 else "scent") if fenir else "wind"))))))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
@@ -1066,6 +1073,17 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	elif icon == "tide":   # KIFF's water wall
 		for i in 3:
 			skill_box.draw_line(ic + Vector2(-10, -8 + i * 7), ic + Vector2(10, -8 + i * 7), ic_col, 3)
+	elif icon == "frenzy":   # FENIR's blood frenzy: a blood drop
+		skill_box.draw_circle(ic + Vector2(0, 3), 7, ic_col)
+		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(-6, 1), ic + Vector2(0, -11), ic + Vector2(6, 1)]), ic_col)
+	elif icon == "scent":   # FENIR's blood scent: two footprints
+		for f in [Vector2(-5, 4), Vector2(5, -4)]:
+			skill_box.draw_circle(ic + f, 4, ic_col)
+			for t in 3:
+				skill_box.draw_circle(ic + f + Vector2(-3 + t * 3, -6), 1.5, ic_col)
+	elif icon == "leap":   # FENIR wolf leap: an arc with an arrow
+		skill_box.draw_arc(ic + Vector2(0, 6), 10, PI, TAU, 10, ic_col, 2.5)
+		skill_box.draw_line(ic + Vector2(10, 6), ic + Vector2(6, 1), ic_col, 2.5)
 	elif icon == "howl":   # FENIR's howl: sound rings
 		skill_box.draw_circle(ic + Vector2(-6, 0), 3, ic_col)
 		for i in 3:
@@ -1936,7 +1954,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2001,6 +2019,9 @@ func net_state(st: Array) -> void:
 		if d.size() > 34:
 			u.wolf_t = d[33]
 			u.claw_t = d[34]
+		if d.size() > 36:
+			u.frenzy_t = d[35]
+			u.scent_t = d[36]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]

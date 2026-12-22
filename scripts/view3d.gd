@@ -368,6 +368,7 @@ func refresh() -> void:
 			var hk := clampf(maxf(u.take_t, u.score_t) / game.HOLD_TIME, 0.0, 1.0)
 			d.label.text += "\n%s [%s%s]" % ["STEALING" if u.take_t > 0 else "PLANTING", "|".repeat(int(hk * 10)), ".".repeat(10 - int(hk * 10))]
 	_refresh_beams()
+	_refresh_scent()
 	# KAI's wind gust: a see-through wave flying forward
 	for u in game.units:
 		if u.wind_t <= 0 and not wind_nodes.has(u):
@@ -2043,3 +2044,121 @@ func _build_cave() -> void:
 		l.light_energy = 1.6
 		l.omni_range = lights[i][2]
 		world.add_child(l)
+
+
+# ---------- FENIR's BLOOD SCENT (person's design) ----------
+# While a teammate (or you) has the scent: enemies close to him leave yellow footprints,
+# and every 2 s they light up yellow, seen through walls, for the whole team.
+
+var foot_nodes := []     # [MeshInstance3D, age]
+var foot_clock := 0.0
+var ping_clock := 0.0
+var revealed := {}       # enemy unit -> time left lit up
+var xray_nodes := {}     # enemy unit -> yellow see-through shape
+var foot_mat: StandardMaterial3D = null
+var xray_mat: StandardMaterial3D = null
+var foot_side := {}
+var foot_last := {}
+
+
+func _refresh_scent() -> void:
+	var dt := get_process_delta_time()
+	var me = game._local_unit()
+	var scenters := []
+	if me:
+		for u in game.units:
+			if u.team == me.team and u.alive and not u.gone and u.scent_t > 0:
+				scenters.append(u)
+	var near := []
+	if not scenters.is_empty():
+		for e in game.units:
+			if e.team == me.team or not e.alive or e.gone or e.sub_t > 0:
+				continue
+			for s in scenters:
+				if s.global_position.distance_to(e.global_position) < s.SCENT_RANGE:
+					near.append(e)
+					break
+	# footprints
+	foot_clock += dt
+	if foot_clock >= 0.3:
+		foot_clock = 0.0
+		for e in near:
+			var last: Vector2 = foot_last.get(e, e.global_position + Vector2(99, 0))
+			var moved: Vector2 = e.global_position - last
+			if moved.length() < 10.0:
+				continue   # standing still: no new footprint
+			foot_last[e] = e.global_position
+			var side: float = foot_side.get(e, 1.0)
+			foot_side[e] = -side
+			var fwd: Vector2 = moved.normalized()
+			_add_foot(e.global_position + fwd.orthogonal() * 5.0 * side, fwd)
+	for f in foot_nodes:
+		f[1] += dt
+		f[0].transparency = clampf(f[1] / 3.0, 0.0, 1.0)
+	while not foot_nodes.is_empty() and foot_nodes[0][1] > 3.0:
+		foot_nodes[0][0].queue_free()
+		foot_nodes.pop_front()
+	# ping every 2 s: enemies light up for a moment
+	if near.is_empty():
+		ping_clock = 0.0
+	else:
+		ping_clock -= dt
+		if ping_clock <= 0:
+			ping_clock = 2.0
+			for e in near:
+				revealed[e] = 1.2
+	for e in revealed.keys():
+		revealed[e] -= dt
+		var on: bool = revealed[e] > 0 and e.alive and not e.gone
+		if not xray_nodes.has(e):
+			xray_nodes[e] = _make_xray()
+		var x: Node3D = xray_nodes[e]
+		x.visible = on
+		if on:
+			x.position = _to3(e.global_position, e.jump_h())
+			x.scale = Vector3.ONE * (0.75 if e.crouching else 1.0) * (1.25 if e.wolf_t > 0 else 1.0)
+		if revealed[e] <= 0:
+			revealed.erase(e)
+			x.visible = false
+
+
+func _add_foot(p: Vector2, fwd: Vector2) -> void:
+	if foot_mat == null:
+		foot_mat = _mat(Color(1.0, 0.85, 0.15))
+		foot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		foot_mat.emission_enabled = true
+		foot_mat.emission = Color(1.0, 0.8, 0.1)
+	var m := MeshInstance3D.new()
+	m.mesh = _box(Vector3(0.28, 0.01, 0.14))
+	m.material_override = foot_mat
+	m.position = _to3(p, 0.03)
+	m.rotation.y = -fwd.angle()
+	world.add_child(m)
+	foot_nodes.append([m, 0.0])
+	if foot_nodes.size() > 160:
+		foot_nodes[0][0].queue_free()
+		foot_nodes.pop_front()
+
+
+func _make_xray() -> Node3D:
+	if xray_mat == null:
+		xray_mat = _mat(Color(1.0, 0.92, 0.2, 0.75))
+		xray_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		xray_mat.no_depth_test = true   # seen through walls
+		xray_mat.render_priority = 10
+	var root := Node3D.new()
+	var body := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = 0.24
+	cm.height = 0.95
+	body.mesh = cm
+	body.position.y = 0.5
+	body.material_override = xray_mat
+	root.add_child(body)
+	var head := MeshInstance3D.new()
+	head.mesh = _sphere(0.14, 0.14)
+	head.position.y = 1.08
+	head.material_override = xray_mat
+	root.add_child(head)
+	world.add_child(root)
+	return root

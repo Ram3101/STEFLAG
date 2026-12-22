@@ -70,6 +70,22 @@ const CLAW_RANGE := 80.0
 const LUNGE_DMG := 30
 const LEAP_DMG := 40
 const HOWL_RANGE := 260.0
+var frenzy_t := 0.0     # FENIR's F: blood frenzy time left
+var frenzy_cost := 0    # HP he paid (given back on a kill or assist)
+var scent_t := 0.0      # FENIR's Q: blood scent time left
+const FRENZY_COST := 18
+const FRENZY_SPEED := 1.35
+const FRENZY_FIRE := 0.6   # time between shots x0.6
+const SCENT_TIME := 6.0
+const SCENT_RANGE := 750.0
+const SCENT_SPEED := 1.15
+
+
+## FENIR: a kill or an assist during BLOOD FRENZY gives back the HP he paid.
+func frenzy_refund() -> void:
+	if frenzy_cost > 0 and alive:
+		hp = mini(max_hp(), hp + frenzy_cost)
+		frenzy_cost = 0
 
 
 ## Most HP this soldier can have now (FENIR's wolf has 250).
@@ -166,6 +182,10 @@ func _physics_process(delta: float) -> void:
 	stun_t = maxf(stun_t - delta, 0.0)
 	slow_t = maxf(slow_t - delta, 0.0)
 	claw_t = maxf(claw_t - delta, 0.0)
+	frenzy_t = maxf(frenzy_t - delta, 0.0)
+	if frenzy_t <= 0:
+		frenzy_cost = 0
+	scent_t = maxf(scent_t - delta, 0.0)
 	if wolf_t > 0 and not puppet:
 		wolf_t -= delta
 		if wolf_t <= 0:   # back to human: HP shrinks to the human size
@@ -368,12 +388,18 @@ func _player_control() -> void:
 			elif ability == "nature":   # NAYAR: roots come out of the ground in front of her
 				skill_cd = a.cd
 				game.nayar_roots(self)
-			elif ability == "wolf":   # FENIR: blade lunge (human) / leap (wolf)
-				skill_cd = 6.0 if wolf_t > 0 else a.cd
+			elif ability == "wolf" and wolf_t > 0:   # FENIR wolf: leap
+				skill_cd = 6.0
 				dash_dir = aim_dir
-				dash_t = 0.32 if wolf_t > 0 else a.time
-				leaping = wolf_t > 0
+				dash_t = 0.32
+				leaping = true
 				lunge_hit = []
+				game.on_ability_used(self)
+			elif ability == "wolf":   # FENIR: blood frenzy, pay HP to go faster
+				skill_cd = a.cd
+				frenzy_cost = mini(FRENZY_COST, hp - 1)
+				hp -= frenzy_cost
+				frenzy_t = a.time
 				game.on_ability_used(self)
 			else:
 				if dir == Vector2.ZERO:
@@ -408,10 +434,14 @@ func _player_control() -> void:
 					game.on_ability_used(self)
 			elif ability == "eyes":   # ASSOX: place the camera eye, then Q opens / closes its view
 				game.assox_camera_key(self)
-			elif ability == "wolf":   # FENIR: howl, close enemies are slowed
+			elif ability == "wolf":   # FENIR: blood scent (human) / howl (wolf)
 				if skill2_cd <= 0:
-					skill2_cd = a.get("cd2", 15.0)
-					_howl()
+					skill2_cd = a.get("cd2", 10.0)
+					if wolf_t > 0:
+						_howl()
+					else:
+						scent_t = SCENT_TIME
+						game.on_ability_used(self)
 			elif ability == "nature":   # NAYAR: one toxic mushroom at a time
 				if skill2_cd <= 0 and not game.has_shroom(self):
 					skill2_cd = a.get("cd2", 7.0)
@@ -449,6 +479,10 @@ func _player_control() -> void:
 		_use_ability()
 	if wolf_t > 0:
 		velocity *= WOLF_SPEED
+	if frenzy_t > 0:
+		velocity *= FRENZY_SPEED
+	if scent_t > 0:
+		velocity *= SCENT_SPEED
 	if dash_t > 0:
 		velocity = dash_dir * speed * (3.2 if leaping else 4.5)
 		if ability == "wolf" and not leaping:
@@ -469,7 +503,7 @@ func _player_control() -> void:
 	aim_pitch = inp.get("pitch", 0.0)
 	if wolf_t > 0:   # FENIR's wolf: claws, no gun
 		if inp.get("fire", false) and fire_cd <= 0 and lock_t <= 0:
-			fire_cd = 0.5
+			fire_cd = 0.5 * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 			claw_t = 0.25
 			for u in game.units:
 				var to: Vector2 = u.global_position - global_position
@@ -483,7 +517,7 @@ func _player_control() -> void:
 			spread = HIP_SPREAD   # sniper without the scope: not accurate
 		for i in int(g.pellets):
 			_shoot(aim_dir.rotated(randf_range(-spread, spread)), g)
-		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0)
+		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0) * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 
 
 var claw_t := 0.0   # FENIR's wolf: a claw swipe is showing
@@ -842,10 +876,12 @@ func _die(killer = null) -> void:
 	if killer and is_instance_valid(killer):
 		killer.kills += 1
 		killer.ult_kills = mini(killer.ult_kills + 1, ULT_KILLS)
+		killer.frenzy_refund()
 	var now := Time.get_ticks_msec()
 	for u in damaged_by:
 		if is_instance_valid(u) and u != killer and now - damaged_by[u] < 8000:
 			u.assists += 1
+			u.frenzy_refund()
 	damaged_by.clear()
 	alive = false
 	visible = false
@@ -864,6 +900,9 @@ func _respawn() -> void:
 	alive = true
 	wolf_t = 0.0
 	leaping = false
+	frenzy_t = 0.0
+	frenzy_cost = 0
+	scent_t = 0.0
 	hp = MAX_HP
 	energy = 1.0
 	tired = false

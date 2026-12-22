@@ -54,6 +54,7 @@ func setup(g) -> void:
 		"Lunar New Year": [Color(0.06, 0.04, 0.14), Color(1.0, 0.75, 0.6), 0.6, Color(0.3, 0.1, 0.12), 0.015, 0.8, Color(1.0, 0.85, 0.7)],
 		"Jungle": [Color(0.55, 0.75, 0.7), Color(0.75, 0.9, 0.7), 0.55, Color(0.45, 0.62, 0.5), 0.022, 1.0, Color(1.0, 0.95, 0.8)],
 		"Underground Station": [Color(0.04, 0.05, 0.07), Color(0.85, 0.92, 1.0), 0.75, Color(0.12, 0.14, 0.18), 0.02, 0.25, Color(0.9, 0.95, 1.0)],
+		"Crystal Cave": [Color(0.02, 0.02, 0.04), Color(0.6, 0.65, 0.9), 0.75, Color(0.06, 0.06, 0.12), 0.025, 0.15, Color(0.6, 0.7, 1.0)],
 		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
 	}
 	var lk: Array = looks.get(game.map_name, looks["Lunar New Year"])
@@ -127,6 +128,8 @@ func _build_map() -> void:
 		_station_floor(img, cols, rows)
 	elif game.map_name == "Industrial Port":
 		_port_floor(img, cols, rows)
+	elif game.map_name == "Crystal Cave":
+		_cave_floor(img, cols, rows)
 	else:
 		img.fill(Color(0.36, 0.14, 0.1))
 		for y in rows * 8:
@@ -157,6 +160,8 @@ func _build_map() -> void:
 		_build_station()
 	elif game.map_name == "Industrial Port":
 		_build_port()
+	elif game.map_name == "Crystal Cave":
+		_build_cave()
 	else:
 		_build_festival(walls)
 	_lighten(world, 45.0)
@@ -1859,3 +1864,137 @@ func _build_port() -> void:
 	water.material_override = wm
 	water.position = Vector3(cols / 2.0, -0.6, rows / 2.0)
 	world.add_child(water)
+
+
+# ---------- CRYSTAL CAVE (person's ask: "the map in the cave") ----------
+# W rock wall, F wooden camp fence, R big rocks, S stalagmites, L lava pools,
+# C glowing crystals, M glowing mushrooms. A rock ceiling with stalactites over everything.
+
+func _cave_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col := Color(0.25, 0.23, 0.24).darkened(rng.randf() * 0.25)   # cave stone
+			if _deco(t.x, t.y) == "L":
+				col = Color(1.0, 0.35 + rng.randf() * 0.25, 0.05)   # lava
+			elif (t.x <= 10 or t.x >= cols - 11) and t.y >= 14 and t.y <= rows - 15:
+				col = Color(0.36, 0.28, 0.2).darkened(rng.randf() * 0.15)   # camp: packed dirt
+			elif rng.randf() < 0.004:
+				col = Color(0.35, 0.55, 0.8)   # crystal dust
+			img.set_pixel(x, y, col)
+
+
+func _build_cave() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var H := 5.5   # ceiling
+	var rock := []     # boxes
+	var lumps := []    # spheres
+	var cones := []    # stalagmites / stalactites (point up, flipped for the roof)
+	var wood := []
+	var crystal := []  # glowing
+	var lava := []     # glowing
+	var caps := []     # mushroom caps (glowing)
+	var crystal_cols := [Color(0.3, 0.85, 1.0), Color(0.7, 0.4, 1.0), Color(0.3, 1.0, 0.75)]
+	var lights := []
+	for g in _deco_groups("WFRSLCM"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		var mid := Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0)
+		match ch:
+			"W":
+				rock.append(_rect_item(r, H, Color(0.24, 0.22, 0.23)))
+				for i in maxi(r.size.x, r.size.y):   # lumpy rock face
+					var f := i + 0.5
+					var p := Vector3(r.position.x + (f if r.size.x > 1 else 0.5), 0, r.position.y + (f if r.size.y > 1 else 0.5))
+					var sc := rng.randf_range(0.9, 1.5)
+					lumps.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, rng.randf_range(1.2, 2.4), sc)), p + Vector3(0, rng.randf_range(0.5, 3.5), 0)), Color(0.3, 0.27, 0.27).darkened(rng.randf() * 0.3)])
+			"F":   # wooden logs with sharp tops
+				for y in range(r.position.y, r.end.y):
+					for x in range(r.position.x, r.end.x):
+						for k in 2:
+							var lp := Vector3(x + 0.25 + k * 0.5, 0, y + 0.5)
+							var lh := rng.randf_range(2.2, 2.6)
+							wood.append([Transform3D(Basis().scaled(Vector3(0.45, lh, 0.45)), lp + Vector3(0, lh / 2, 0)), Color(0.42, 0.28, 0.15).darkened(rng.randf() * 0.2)])
+							cones.append([Transform3D(Basis().scaled(Vector3(0.45, 0.5, 0.45)), lp + Vector3(0, lh + 0.25, 0)), Color(0.48, 0.33, 0.18)])
+			"R":   # pile of big boulders
+				for i in r.get_area():
+					var bp := Vector3(r.position.x + rng.randf_range(0.4, r.size.x - 0.4), 0, r.position.y + rng.randf_range(0.4, r.size.y - 0.4))
+					var sc := rng.randf_range(1.1, 1.7)
+					lumps.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(1.0, 1.8), sc)), bp + Vector3(0, sc * 0.6, 0)), Color(0.33, 0.3, 0.3).darkened(rng.randf() * 0.3)])
+				rock.append(_rect_item(r, 1.6, Color(0.28, 0.26, 0.26), 0.0, 0.15))
+			"S":
+				var sh := rng.randf_range(2.2, 3.4)
+				cones.append([Transform3D(Basis().scaled(Vector3(0.9, sh, 0.9)), mid + Vector3(0, sh / 2, 0)), Color(0.4, 0.36, 0.33)])
+				cones.append([Transform3D(Basis().scaled(Vector3(0.5, sh * 0.6, 0.5)), mid + Vector3(0.35, sh * 0.3, 0.3)), Color(0.36, 0.33, 0.3)])
+			"L":   # lava pool: glowing surface sunk a little, dark rim
+				rock.append(_rect_item(r, 0.12, Color(0.15, 0.12, 0.12), 0.0, -0.15))
+				lava.append(_rect_item(r, 0.04, Color(1.0, 0.42, 0.06), 0.1, 0.2))
+				lava.append(_rect_item(r, 0.02, Color(1.0, 0.75, 0.25), 0.14, 1.2))
+				lights.append([mid + Vector3(0, 1.2, 0), Color(1.0, 0.45, 0.15), 7.0])
+			"C":
+				var cc: Color = crystal_cols[rng.randi() % crystal_cols.size()]
+				rock.append(_rect_item(r, 0.4, Color(0.2, 0.2, 0.24), 0.0, 0.1))
+				for i in 3 + r.get_area() * 2:
+					var cp := Vector3(r.position.x + rng.randf_range(0.3, r.size.x - 0.3), 0, r.position.y + rng.randf_range(0.3, r.size.y - 0.3))
+					var ch_h := rng.randf_range(0.8, 2.6)
+					var tilt := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.45))
+					crystal.append([Transform3D(tilt.scaled(Vector3(0.3, ch_h, 0.3)), cp + Vector3(0, ch_h / 2, 0)), cc.lightened(rng.randf() * 0.2)])
+				lights.append([mid + Vector3(0, 1.5, 0), crystal_cols[0] if r.get_area() > 2 else Color(0.6, 0.5, 1.0), 6.0])
+			"M":   # big glowing mushrooms
+				for i in 3:
+					var mp := mid + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+					var mh := rng.randf_range(0.6, 1.6)
+					wood.append([Transform3D(Basis().scaled(Vector3(0.18, mh, 0.18)), mp + Vector3(0, mh / 2, 0)), Color(0.85, 0.82, 0.75)])
+					var cs := rng.randf_range(0.45, 0.8)
+					caps.append([Transform3D(Basis().scaled(Vector3(cs, cs * 0.45, cs)), mp + Vector3(0, mh, 0)), Color(0.2, 0.9, 0.8) if i != 1 else Color(0.9, 0.4, 0.9)])
+	# rock ceiling + hanging stalactites
+	rock.append([Transform3D(Basis().scaled(Vector3(cols + 2, 0.6, rows + 2)), Vector3(cols / 2.0, H + 0.3, rows / 2.0)), Color(0.18, 0.17, 0.18)])
+	var hang := []
+	for i in 260:
+		var hp := Vector3(rng.randf_range(1, cols - 1), H, rng.randf_range(1, rows - 1))
+		var hh := rng.randf_range(0.5, 1.8)
+		hang.append([Transform3D(Basis().scaled(Vector3(rng.randf_range(0.3, 0.7), hh, rng.randf_range(0.3, 0.7))).rotated(Vector3.RIGHT, PI), hp - Vector3(0, hh / 2, 0)), Color(0.3, 0.28, 0.28).darkened(rng.randf() * 0.3)])
+		if rng.randf() < 0.12:
+			crystal.append([Transform3D(Basis().scaled(Vector3(0.2, 0.6, 0.2)).rotated(Vector3.RIGHT, PI), hp - Vector3(0, 0.3, 0)), crystal_cols[rng.randi() % 3]])
+	# torches at both camps
+	for tm in 2:
+		var tx := 2.0 if tm == 0 else cols - 2.0
+		for tz in [16.0, 21.5, rows - 16.0]:
+			wood.append([Transform3D(Basis().scaled(Vector3(0.12, 1.6, 0.12)), Vector3(tx, 0.8, tz)), Color(0.35, 0.22, 0.1)])
+			lava.append([Transform3D(Basis().scaled(Vector3(0.28, 0.4, 0.28)), Vector3(tx, 1.75, tz)), Color(1.0, 0.6, 0.15)])
+		lights.append([Vector3(tx + 2.5, 2.4, rows / 2.0), Color(1.0, 0.7, 0.35), 11.0])
+	_multi(_box(Vector3.ONE), rock, _vc_mat(0.95))
+	_multi(_sphere(0.6, 0.6), lumps, _vc_mat(0.95))
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.5
+	cone.height = 1.0
+	cone.radial_segments = 7
+	_multi(cone, cones, _vc_mat(0.9))
+	_multi(cone, hang, _vc_mat(0.9))
+	_multi(_cyl(0.5, 1.0), wood, _vc_mat(0.85))
+	var gm := _mat(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var prism := CylinderMesh.new()
+	prism.top_radius = 0.15
+	prism.bottom_radius = 0.5
+	prism.height = 1.0
+	prism.radial_segments = 6
+	_multi(prism, crystal, gm)
+	_multi(_box(Vector3.ONE), lava, gm)
+	_multi(_sphere(1.0, 1.0), caps, gm)
+	# coloured lights from lava, crystals and torches (only the bigger ones, to stay fast)
+	lights.sort_custom(func(a, b): return a[2] > b[2])
+	for i in mini(lights.size(), 18):
+		var l := OmniLight3D.new()
+		l.position = lights[i][0]
+		l.light_color = lights[i][1]
+		l.light_energy = 1.6
+		l.omni_range = lights[i][2]
+		world.add_child(l)

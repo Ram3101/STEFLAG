@@ -443,9 +443,9 @@ func _update_potions(delta: float) -> void:
 			p.wait = maxf(0.0, p.wait - delta)
 			continue
 		for u in units:
-			if u.alive and not u.gone and u.hp < Unit.MAX_HP \
+			if u.alive and not u.gone and u.hp < u.max_hp() \
 					and u.global_position.distance_to(p.pos) < 22:
-				u.hp = mini(Unit.MAX_HP, u.hp + POTION_HEAL)
+				u.hp = mini(u.max_hp(), u.hp + POTION_HEAL)
 				u.queue_redraw()
 				p.wait = POTION_TIME
 				break
@@ -941,14 +941,20 @@ func _draw_skill_box() -> void:
 		var kiff: bool = u.ability == "water"
 		var nayar: bool = u.ability == "nature"
 		var assox: bool = u.ability == "eyes"
+		var fenir: bool = u.ability == "wolf"
 		var tw := skill_box.size.x / 3.0 - 4
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else a.f_name, u.skill_cd, a.cd, a.color, "crows" if shade else u.ability)
+		if fenir and u.wolf_t > 0:   # FENIR's wolf form: status above the boxes
+			var wt := "APEX WOLF  %ds  -  click: claws" % ceili(u.wolf_t)
+			var wf := ThemeDB.fallback_font
+			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("LEAP" if fenir and u.wolf_t > 0 else a.f_name), u.skill_cd, 6.0 if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else u.ability)
 		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else Color(0.7, 0.95, 1.0)))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else "wind")))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else ("howl" if fenir else "wind"))))))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else Color(0.6, 1.0, 1.0))))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else Color(0.6, 1.0, 1.0)))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -964,6 +970,14 @@ func _draw_skill_box() -> void:
 			var dcol := xc if xready else Color(0.6, 0.6, 0.6)
 			skill_box.draw_arc(dcn, 11, 0, TAU, 20, dcol, 2)
 			ShopScreen.draw_ability_icon(skill_box, "eyes", dcn, dcol, 0.3)
+		elif fenir:   # wolf form: a wolf head (ears + snout)
+			var fc := xr.position + Vector2(16, xr.size.y / 2)
+			var fcol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_circle(fc, 7, fcol)
+			skill_box.draw_colored_polygon(PackedVector2Array([fc + Vector2(-7, -3), fc + Vector2(-5, -13), fc + Vector2(-1, -5)]), fcol)
+			skill_box.draw_colored_polygon(PackedVector2Array([fc + Vector2(7, -3), fc + Vector2(5, -13), fc + Vector2(1, -5)]), fcol)
+			skill_box.draw_circle(fc + Vector2(-3, -1), 1.5, Color(1, 0.3, 0.1))
+			skill_box.draw_circle(fc + Vector2(3, -1), 1.5, Color(1, 0.3, 0.1))
 		elif nayar:   # ancient grove: a tree
 			var gc := xr.position + Vector2(16, xr.size.y / 2)
 			var gcol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -1052,6 +1066,10 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	elif icon == "tide":   # KIFF's water wall
 		for i in 3:
 			skill_box.draw_line(ic + Vector2(-10, -8 + i * 7), ic + Vector2(10, -8 + i * 7), ic_col, 3)
+	elif icon == "howl":   # FENIR's howl: sound rings
+		skill_box.draw_circle(ic + Vector2(-6, 0), 3, ic_col)
+		for i in 3:
+			skill_box.draw_arc(ic + Vector2(-6, 0), 6.0 + i * 4, -0.9, 0.9, 8, ic_col, 2)
 	elif icon == "camera":   # ASSOX's camera eye
 		skill_box.draw_arc(ic, 10, 0, TAU, 18, ic_col, 2)
 		ShopScreen.draw_ability_icon(skill_box, "eyes", ic, ic_col, 0.3)
@@ -1202,10 +1220,10 @@ func _draw_energy() -> void:
 func _draw_health() -> void:
 	var u = _local_unit()
 	if u == null or not u.alive or game_over:
-		hp_shown = Unit.MAX_HP
+		hp_shown = u.max_hp()
 		return
 	var dt := get_process_delta_time()
-	var ratio := clampf(float(u.hp) / Unit.MAX_HP, 0.0, 1.0)
+	var ratio := clampf(float(u.hp) / u.max_hp(), 0.0, 1.0)
 	if u.hp < hp_shown - 0.5:
 		hp_flash = 0.25 if hp_shown - u.hp > 1 else hp_flash
 	hp_shown = maxf(u.hp, hp_shown - 60.0 * dt) if u.hp < hp_shown else float(u.hp)
@@ -1215,7 +1233,7 @@ func _draw_health() -> void:
 	if ratio <= 0.3 and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.3:
 		col = col.lightened(0.35)
 	health_bar.draw_rect(r, Color(0, 0, 0, 0.65))
-	health_bar.draw_rect(Rect2(r.position, Vector2(r.size.x * hp_shown / Unit.MAX_HP, r.size.y)), Color(1, 1, 1, 0.75))
+	health_bar.draw_rect(Rect2(r.position, Vector2(r.size.x * minf(hp_shown / u.max_hp(), 1.0), r.size.y)), Color(1, 1, 1, 0.75))
 	health_bar.draw_rect(Rect2(r.position, Vector2(r.size.x * ratio, r.size.y)), col)
 	for i in range(1, 4):   # ticks every 25 HP
 		var x := r.position.x + r.size.x * i / 4.0
@@ -1237,7 +1255,7 @@ func _draw_health() -> void:
 	health_bar.draw_rect(Rect2(13, 7, 8, 18), Color(1, 0.3, 0.3))
 	health_bar.draw_rect(Rect2(8, 12, 18, 8), Color(1, 0.3, 0.3))
 	var f := ThemeDB.fallback_font
-	var t := "%d / %d" % [u.hp, Unit.MAX_HP] + ("   +%d shield" % ceili(u.armor) if u.armor > 0 else "")
+	var t := "%d / %d" % [u.hp, u.max_hp()] + ("   +%d shield" % ceili(u.armor) if u.armor > 0 else "")
 	health_bar.draw_string_outline(f, Vector2(r.position.x, 23), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, 5, Color.BLACK)
 	health_bar.draw_string(f, Vector2(r.position.x, 23), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color.WHITE)
 
@@ -1918,7 +1936,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -1980,6 +1998,9 @@ func net_state(st: Array) -> void:
 			u.stun_t = d[31]
 		if d.size() > 32:
 			u.sub_t = d[32]
+		if d.size() > 34:
+			u.wolf_t = d[33]
+			u.claw_t = d[34]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -2259,7 +2280,7 @@ func _update_zones(delta: float) -> void:
 					if z[1] == "flash" or z[1] == "shadow" or z[1] == "trail" or z[1] == "tide":
 						break
 					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < zone_radius(z[1]):
-						u.hp = mini(Unit.MAX_HP, u.hp + 5)
+						u.hp = mini(u.max_hp(), u.hp + 5)
 		zones = zones.filter(func(z): return z[3] > 0)
 	# pink fog on your screen when you stand in a pollen cloud (thick if it is the enemy's)
 	if pollen_fog == null:

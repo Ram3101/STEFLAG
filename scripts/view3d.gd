@@ -13,6 +13,8 @@ const ShadeModel = preload("res://scripts/shade_model.gd")
 const KiffModel = preload("res://scripts/kiff_model.gd")
 const NayarModel = preload("res://scripts/nayar_model.gd")
 const AssoxModel = preload("res://scripts/assox_model.gd")
+const FenirModel = preload("res://scripts/fenir_model.gd")
+const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
 
 const TILE := 32.0
@@ -102,6 +104,36 @@ var vm_gun: MeshInstance3D   # old placeholder gun (hidden)
 var vm_model: Node3D = null  # the 3D model of the gun in your hands
 var vm_id := ""
 var vm_kick := 0.0
+var vm_claws: Node3D = null   # FENIR's wolf arms (first person)
+
+
+func _make_claws() -> Node3D:
+	var root := Node3D.new()
+	var fur := _mat(Color(0.42, 0.42, 0.44))
+	var claw := _mat(Color(0.1, 0.1, 0.1))
+	for s in [-1, 1]:
+		var arm := Node3D.new()
+		arm.position = Vector3(s * 0.2, -0.2, -0.38)
+		arm.rotation = Vector3(-1.2, 0, s * 0.5)
+		var fa := MeshInstance3D.new()
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.06
+		cm.height = 0.34
+		fa.mesh = cm
+		fa.material_override = fur
+		arm.add_child(fa)
+		for k in 4:
+			var c := MeshInstance3D.new()
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.0
+			cy.bottom_radius = 0.009
+			cy.height = 0.08
+			c.mesh = cy
+			c.material_override = claw
+			c.position = Vector3(-0.03 + k * 0.02, 0.2, 0.02)
+			arm.add_child(c)
+		root.add_child(arm)
+	return root
 
 
 func _mat(c: Color) -> StandardMaterial3D:
@@ -288,7 +320,18 @@ func refresh() -> void:
 			else:
 				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
 			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
-			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and not game.scoped and game.spectate_target() == null and game.cam_view() == null
+			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and me2.wolf_t <= 0 and not game.scoped and game.spectate_target() == null and game.cam_view() == null
+			# FENIR's wolf form: two furry clawed arms instead of the gun; they swipe on click
+			var wolf_on: bool = me2 != null and me2.alive and me2.wolf_t > 0 and game.spectate_target() == null
+			if wolf_on and vm_claws == null:
+				vm_claws = _make_claws()
+				cam.add_child(vm_claws)
+			if vm_claws:
+				vm_claws.visible = wolf_on
+				if wolf_on:
+					var sw: float = clampf(me2.claw_t / 0.25, 0.0, 1.0)
+					vm_claws.get_child(1).position = Vector3(0.2 - sw * 0.3, -0.2 + sw * 0.08, -0.38 - sw * 0.1)
+					vm_claws.get_child(1).rotation.z = -0.5 + sw * 1.2
 	for u in game.units:
 		var d := _unit_node(u)
 		var vis: bool = u.alive and not u.gone and (u != me or game.cam_view() != null) and u.modulate.a > 0.2
@@ -297,9 +340,11 @@ func refresh() -> void:
 		if not vis:
 			continue
 		var ch: String = Abilities.char_of(u.ability, u.board_name)
+		if ch == "wolf" and u.wolf_t > 0:
+			ch = "wolf_form"   # FENIR turned into the wolf
 		if d.char != ch:   # character color on the helmet
 			d.char = ch
-			d.helmet.material_override = _mat(Abilities.LIST[ch].color)
+			d.helmet.material_override = _mat(Abilities.LIST.get(ch, Abilities.LIST["wolf"]).color)
 			_set_kai(d, u, ch)
 		if d.kai:   # real model (KAI, BRUNO) with walk / run / dash animation
 			# far away: a simple soldier instead of the full model (much faster to draw)
@@ -1012,7 +1057,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel}
 
 
 ## Swap the plain capsule for the character's model (and back).
@@ -1026,7 +1071,7 @@ func _set_kai(d: Dictionary, u, ch: String) -> void:
 		d.kai = null
 	if on:
 		var k: Node3D = MODELS[ch].new()
-		k.scale = Vector3.ONE * 0.55
+		k.scale = Vector3.ONE * (0.6 if ch == "wolf_form" else 0.55)
 		k.rotation_degrees.y = 90   # the model faces +Z, the game faces +X
 		d.root.add_child(k)
 		_lighten(k, 0.0)

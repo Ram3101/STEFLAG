@@ -59,6 +59,22 @@ var ult_kills := 0      # KAI's X: kills since the last air blast (ready at 8)
 var lock_t := 0.0       # hit by an air blast: can't shoot
 var stun_t := 0.0       # hit by an air blast: can't move for a moment
 var slow_t := 0.0       # bitten by NAYAR's fox: slower for a moment
+var wolf_t := 0.0       # FENIR's X: wolf form time left (250 HP, claws instead of a gun)
+var lunge_hit := []     # FENIR: who the blade lunge / leap already hit
+var leaping := false    # FENIR wolf: this dash is a leap (blast where he lands)
+const WOLF_HP := 250
+const WOLF_TIME := 20.0
+const WOLF_SPEED := 1.2
+const CLAW_DMG := 35
+const CLAW_RANGE := 80.0
+const LUNGE_DMG := 30
+const LEAP_DMG := 40
+const HOWL_RANGE := 260.0
+
+
+## Most HP this soldier can have now (FENIR's wolf has 250).
+func max_hp() -> int:
+	return WOLF_HP if wolf_t > 0 else MAX_HP
 var crouching := false  # hold Ctrl: bend down and walk slowly
 var jump_t := 0.0       # Space: time left in the air
 const JUMP_TIME := 0.6
@@ -149,6 +165,12 @@ func _physics_process(delta: float) -> void:
 	lock_t = maxf(lock_t - delta, 0.0)
 	stun_t = maxf(stun_t - delta, 0.0)
 	slow_t = maxf(slow_t - delta, 0.0)
+	claw_t = maxf(claw_t - delta, 0.0)
+	if wolf_t > 0 and not puppet:
+		wolf_t -= delta
+		if wolf_t <= 0:   # back to human: HP shrinks to the human size
+			wolf_t = 0.0
+			hp = clampi(ceili(hp * float(MAX_HP) / WOLF_HP), 1, MAX_HP)
 	jump_t = maxf(jump_t - delta, 0.0)
 	wind_t = maxf(wind_t - delta, 0.0)
 	dash_t = maxf(dash_t - delta, 0.0)
@@ -346,6 +368,13 @@ func _player_control() -> void:
 			elif ability == "nature":   # NAYAR: roots come out of the ground in front of her
 				skill_cd = a.cd
 				game.nayar_roots(self)
+			elif ability == "wolf":   # FENIR: blade lunge (human) / leap (wolf)
+				skill_cd = 6.0 if wolf_t > 0 else a.cd
+				dash_dir = aim_dir
+				dash_t = 0.32 if wolf_t > 0 else a.time
+				leaping = wolf_t > 0
+				lunge_hit = []
+				game.on_ability_used(self)
 			else:
 				if dir == Vector2.ZERO:
 					dash_dir = aim_dir
@@ -379,6 +408,10 @@ func _player_control() -> void:
 					game.on_ability_used(self)
 			elif ability == "eyes":   # ASSOX: place the camera eye, then Q opens / closes its view
 				game.assox_camera_key(self)
+			elif ability == "wolf":   # FENIR: howl, close enemies are slowed
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 15.0)
+					_howl()
 			elif ability == "nature":   # NAYAR: one toxic mushroom at a time
 				if skill2_cd <= 0 and not game.has_shroom(self):
 					skill2_cd = a.get("cd2", 7.0)
@@ -397,6 +430,13 @@ func _player_control() -> void:
 			elif ability == "nature":   # NAYAR: the ancient grove
 				ult_kills = 0
 				game.nayar_grove(self)
+			elif ability == "wolf":   # FENIR: turn into the apex wolf
+				if wolf_t <= 0:
+					ult_kills = 0
+					wolf_t = WOLF_TIME
+					hp = WOLF_HP
+					game.add_blast(global_position)
+					game.on_ability_used(self)
 			elif ability == "rapid":
 				ult_kills = 0
 				beam_t = BEAM_TIME
@@ -407,8 +447,18 @@ func _player_control() -> void:
 		keys_was["x"] = x_now
 	elif inp.get("skill", false) and ability != "" and skill_cd <= 0:
 		_use_ability()
+	if wolf_t > 0:
+		velocity *= WOLF_SPEED
 	if dash_t > 0:
-		velocity = dash_dir * speed * 4.5
+		velocity = dash_dir * speed * (3.2 if leaping else 4.5)
+		if ability == "wolf" and not leaping:
+			_lunge_hits(LUNGE_DMG, 50.0)
+	elif leaping:   # FENIR wolf landed: everyone close takes damage
+		leaping = false
+		game.add_blast(global_position)
+		for u in game.units:
+			if u.team != team and u.alive and u.global_position.distance_to(global_position) < 95.0:
+				u.take_hit(LEAP_DMG, self)
 	if tp_t > 0:   # SHADE's X: standing still while the shadow step charges
 		velocity = Vector2.ZERO
 	if sub_t > 0:   # KIFF swims a little faster under the ground
@@ -417,7 +467,16 @@ func _player_control() -> void:
 	if aim != Vector2.ZERO:
 		aim_dir = aim.normalized()
 	aim_pitch = inp.get("pitch", 0.0)
-	if inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
+	if wolf_t > 0:   # FENIR's wolf: claws, no gun
+		if inp.get("fire", false) and fire_cd <= 0 and lock_t <= 0:
+			fire_cd = 0.5
+			claw_t = 0.25
+			for u in game.units:
+				var to: Vector2 = u.global_position - global_position
+				if u.team != team and u.alive and to.length() < CLAW_RANGE and to.normalized().dot(aim_dir) > 0.35:
+					u.take_hit(CLAW_DMG, self)
+			game.hit_critter(global_position + aim_dir * 45.0, 0.6, team, CLAW_DMG)
+	elif inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 		var g: Dictionary = Guns.get_gun(cur_gun)
 		var spread: float = g.spread
 		if g.get("scope", false) and not inp.get("scope", false):
@@ -425,6 +484,26 @@ func _player_control() -> void:
 		for i in int(g.pellets):
 			_shoot(aim_dir.rotated(randf_range(-spread, spread)), g)
 		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0)
+
+
+var claw_t := 0.0   # FENIR's wolf: a claw swipe is showing
+
+
+## FENIR's blade lunge: enemies he passes through take damage once.
+func _lunge_hits(dmg: int, r: float) -> void:
+	for u in game.units:
+		if u.team != team and u.alive and not lunge_hit.has(u) and u.global_position.distance_to(global_position) < r:
+			lunge_hit.append(u)
+			u.take_hit(dmg, self)
+
+
+## FENIR's Q: a howl; enemies close to him are slowed for 3 s.
+func _howl() -> void:
+	game.add_blast(global_position)
+	for u in game.units:
+		if u.team != team and u.alive and u.global_position.distance_to(global_position) < HOWL_RANGE:
+			u.slow_t = maxf(u.slow_t, 3.0)
+	game.on_ability_used(self)
 
 
 ## F: use my ability, then wait for the cooldown.
@@ -439,7 +518,7 @@ func _use_ability() -> void:
 		"shield":
 			shield_t = a.time
 		"heal":
-			hp = mini(MAX_HP, hp + 40)
+			hp = mini(max_hp(), hp + 40)
 		"rapid":
 			rapid_t = a.time
 		"ghost":
@@ -783,6 +862,8 @@ func _respawn() -> void:
 	if gone:
 		return
 	alive = true
+	wolf_t = 0.0
+	leaping = false
 	hp = MAX_HP
 	energy = 1.0
 	tired = false
@@ -877,7 +958,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(-tw / 2, -RADIUS - 14), pname, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 	var w := 26.0
 	draw_rect(Rect2(-w / 2, -RADIUS - 10, w, 4), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(-w / 2, -RADIUS - 10, w * hp / MAX_HP, 4), Color(0.3, 1, 0.3))
+	draw_rect(Rect2(-w / 2, -RADIUS - 10, w * hp / max_hp(), 4), Color(0.3, 1, 0.3))
 	if is_player:   # energy bar under the soldier (Shift = run)
 		var ec := Color(0.55, 0.55, 0.6) if tired else Color(1, 0.8, 0.15)
 		draw_rect(Rect2(-w / 2, RADIUS + 5, w, 4), Color(0, 0, 0, 0.6))

@@ -57,6 +57,8 @@ func setup(g) -> void:
 		"Jungle": [Color(0.55, 0.75, 0.7), Color(0.75, 0.9, 0.7), 0.55, Color(0.45, 0.62, 0.5), 0.022, 1.0, Color(1.0, 0.95, 0.8)],
 		"Underground Station": [Color(0.04, 0.05, 0.07), Color(0.85, 0.92, 1.0), 0.75, Color(0.12, 0.14, 0.18), 0.02, 0.25, Color(0.9, 0.95, 1.0)],
 		"Crystal Cave": [Color(0.02, 0.02, 0.04), Color(0.6, 0.65, 0.9), 0.75, Color(0.06, 0.06, 0.12), 0.025, 0.15, Color(0.6, 0.7, 1.0)],
+		"Japan Town": [Color(0.98, 0.68, 0.6), Color(1.0, 0.86, 0.84), 0.62, Color(0.95, 0.74, 0.7), 0.013, 1.0, Color(1.0, 0.85, 0.7)],
+		"Floating Island City": [Color(0.55, 0.78, 1.0), Color(0.9, 0.95, 1.0), 0.7, Color(0.78, 0.88, 1.0), 0.008, 1.2, Color(1.0, 0.98, 0.92)],
 		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
 	}
 	var lk: Array = looks.get(game.map_name, looks["Lunar New Year"])
@@ -162,6 +164,11 @@ func _build_map() -> void:
 		_port_floor(img, cols, rows)
 	elif game.map_name == "Crystal Cave":
 		_cave_floor(img, cols, rows)
+	elif game.map_name == "Japan Town":
+		_japan_floor(img, cols, rows)
+	elif game.map_name == "Floating Island City":
+		img.convert(Image.FORMAT_RGBA8)
+		_sky_floor(img, cols, rows)
 	else:
 		img.fill(Color(0.36, 0.14, 0.1))
 		for y in rows * 8:
@@ -173,6 +180,8 @@ func _build_map() -> void:
 	var floor_m := _mat(Color.WHITE)
 	floor_m.albedo_texture = ImageTexture.create_from_image(img)
 	floor_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	if game.map_name == "Floating Island City":
+		floor_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR   # holes where the island ends
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(cols, rows)
@@ -194,6 +203,10 @@ func _build_map() -> void:
 		_build_port()
 	elif game.map_name == "Crystal Cave":
 		_build_cave()
+	elif game.map_name == "Japan Town":
+		_build_japan()
+	elif game.map_name == "Floating Island City":
+		_build_sky()
 	else:
 		_build_festival(walls)
 	_lighten(world, 45.0)
@@ -2162,3 +2175,291 @@ func _make_xray() -> Node3D:
 	root.add_child(head)
 	world.add_child(root)
 	return root
+
+
+# ---------- JAPAN TOWN and FLOATING ISLAND CITY (person's ask) ----------
+
+func _japan_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col: Color
+			if (t.x <= 10 or t.x >= cols - 11) and t.y >= 14 and t.y <= rows - 15:
+				col = Color(0.55, 0.38, 0.22) if y % 4 != 0 else Color(0.4, 0.27, 0.15)   # wooden deck in the bases
+			else:
+				col = Color(0.52, 0.5, 0.48).darkened(rng.randf() * 0.12)   # stone paving
+				if (x + (y / 6) * 3) % 12 == 0 or y % 6 == 0:
+					col = col.darkened(0.25)
+				if rng.randf() < 0.004:
+					col = Color(1.0, 0.72, 0.8)   # cherry petals on the ground
+			img.set_pixel(x, y, col)
+
+
+func _build_japan() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	var solid := []
+	var roof := []
+	var glow := []
+	var red := []
+	var blossom := []
+	var house_cols := [Color(0.93, 0.9, 0.82), Color(0.9, 0.85, 0.75), Color(0.86, 0.8, 0.7)]
+	var torii := {}
+	for g in _deco_groups("WFHPTKLV"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		match ch:
+			"W":
+				solid.append(_rect_item(r, 2.4, Color(0.92, 0.9, 0.84)))
+				solid.append(_rect_item(r, 0.4, Color(0.35, 0.25, 0.18)))
+				roof.append(_rect_item(r, 0.25, Color(0.2, 0.22, 0.26), 2.4, -0.3))
+			"F":
+				for i in range(0, max(r.size.x, r.size.y)):
+					var cell := r.position + (Vector2i(i, 0) if r.size.x >= r.size.y else Vector2i(0, i))
+					solid.append(_rect_item(Rect2i(cell, Vector2i.ONE), 2.0, Color(0.42, 0.28, 0.16), 0.0, 0.55))
+				solid.append(_rect_item(r, 0.18, Color(0.45, 0.3, 0.17), 0.6, 0.6))
+				solid.append(_rect_item(r, 0.18, Color(0.45, 0.3, 0.17), 1.5, 0.6))
+				roof.append(_rect_item(r, 0.2, Color(0.2, 0.22, 0.26), 2.0, 0.3))
+			"H":
+				var h := 3.0 if rng.randf() < 0.5 else 4.8
+				var c: Color = house_cols[rng.randi() % house_cols.size()]
+				solid.append(_rect_item(r, h, c))
+				# dark wooden frame: corner posts and a band under the roof
+				for cx in [r.position.x, r.end.x]:
+					for cz in [r.position.y, r.end.y]:
+						solid.append([Transform3D(Basis().scaled(Vector3(0.22, h, 0.22)), Vector3(cx, h / 2.0, cz)), Color(0.3, 0.2, 0.12)])
+				solid.append(_rect_item(r, 0.22, Color(0.3, 0.2, 0.12), h - 0.25, -0.04))
+				solid.append(_rect_item(r, 0.5, Color(0.3, 0.2, 0.12), 0.0, -0.04))
+				# shoji windows that glow warm, one per tile on every side
+				var floors := [1.15] if h < 4.0 else [1.15, 3.35]
+				for wy in floors:
+					for i in r.size.x:
+						for zf in [r.position.y - 0.02, r.end.y + 0.02]:
+							glow.append([Transform3D(Basis().scaled(Vector3(0.6, 0.7, 0.04)), Vector3(r.position.x + i + 0.5, wy + 0.35, zf)), Color(1.0, 0.72, 0.38)])
+					for i in r.size.y:
+						for xf in [r.position.x - 0.02, r.end.x + 0.02]:
+							glow.append([Transform3D(Basis().scaled(Vector3(0.04, 0.7, 0.6)), Vector3(xf, wy + 0.35, r.position.y + i + 0.5)), Color(1.0, 0.72, 0.38)])
+				if h > 4.0:
+					roof.append(_rect_item(r, 0.15, Color(0.22, 0.24, 0.3), 2.6, -0.6))   # skirt roof between floors
+				# wide tiled roof in three steps, a little curved up at the edge
+				roof.append(_rect_item(r, 0.16, Color(0.2, 0.22, 0.28), h, -0.6))
+				roof.append(_rect_item(r, 0.3, Color(0.24, 0.26, 0.32), h + 0.14, -0.2))
+				roof.append(_rect_item(r, 0.35, Color(0.22, 0.24, 0.3), h + 0.42, 0.5))
+				roof.append(_rect_item(r, 0.35, Color(0.24, 0.26, 0.32), h + 0.75, 1.2))
+				roof.append(_rect_item(r, 0.15, Color(0.14, 0.15, 0.18), h + 1.08, 1.7))
+				# a red lantern by the door
+				if rng.randf() < 0.6:
+					glow.append([Transform3D(Basis().scaled(Vector3(0.35, 0.5, 0.35)), Vector3(r.position.x + 0.3, 2.3, r.end.y + 0.25)), Color(1.0, 0.25, 0.15)])
+			"P":
+				var mid := Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0)
+				var w := float(r.size.x)
+				var y0 := 0.0
+				for tier in 5:
+					var bw := w * (0.82 - tier * 0.1)
+					var th := 2.0 if tier == 0 else 1.5
+					solid.append([Transform3D(Basis().scaled(Vector3(bw, th, bw)), mid + Vector3(0, y0 + th / 2.0, 0)), Color(0.62, 0.16, 0.12)])
+					glow.append([Transform3D(Basis().scaled(Vector3(bw + 0.03, 0.4, bw + 0.03)), mid + Vector3(0, y0 + th * 0.55, 0)), Color(1.0, 0.8, 0.5)])
+					y0 += th
+					var rw := bw + 1.6 - tier * 0.1
+					roof.append([Transform3D(Basis().scaled(Vector3(rw, 0.22, rw)), mid + Vector3(0, y0 + 0.1, 0)), Color(0.18, 0.2, 0.24)])
+					roof.append([Transform3D(Basis().scaled(Vector3(rw - 0.8, 0.3, rw - 0.8)), mid + Vector3(0, y0 + 0.35, 0)), Color(0.22, 0.24, 0.28)])
+					y0 += 0.5
+				solid.append([Transform3D(Basis().scaled(Vector3(0.15, 2.4, 0.15)), mid + Vector3(0, y0 + 1.2, 0)), Color(0.75, 0.6, 0.2)])
+				for k in 5:
+					solid.append([Transform3D(Basis().scaled(Vector3(0.4, 0.08, 0.4)), mid + Vector3(0, y0 + 0.4 + k * 0.38, 0)), Color(0.8, 0.65, 0.22)])
+			"T":
+				torii[r.position] = true
+				red.append([Transform3D(Basis().scaled(Vector3(0.32, 3.3, 0.32)), Vector3(r.position.x + 0.5, 1.65, r.position.y + 0.5)), Color(0.85, 0.15, 0.1)])
+				solid.append([Transform3D(Basis().scaled(Vector3(0.42, 0.35, 0.42)), Vector3(r.position.x + 0.5, 0.17, r.position.y + 0.5)), Color(0.1, 0.1, 0.1)])
+			"K":
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				solid.append([Transform3D(Basis().scaled(Vector3(0.3, 2.2, 0.3)), p + Vector3(0, 1.1, 0)), Color(0.33, 0.22, 0.16)])
+				for k in 7:
+					var off := Vector3(rng.randf_range(-1.1, 1.1), rng.randf_range(2.2, 3.4), rng.randf_range(-1.1, 1.1))
+					var sz := rng.randf_range(1.0, 1.6)
+					blossom.append([Transform3D(Basis().scaled(Vector3(sz, sz * 0.8, sz)), p + off), Color(1.0, 0.72, 0.82).lerp(Color(1, 0.9, 0.95), rng.randf() * 0.6)])
+			"L":
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				solid.append([Transform3D(Basis().scaled(Vector3(0.7, 0.25, 0.7)), p + Vector3(0, 0.12, 0)), Color(0.55, 0.55, 0.52)])
+				solid.append([Transform3D(Basis().scaled(Vector3(0.25, 0.9, 0.25)), p + Vector3(0, 0.7, 0)), Color(0.58, 0.58, 0.55)])
+				glow.append([Transform3D(Basis().scaled(Vector3(0.45, 0.4, 0.45)), p + Vector3(0, 1.35, 0)), Color(1.0, 0.85, 0.5)])
+				solid.append([Transform3D(Basis().scaled(Vector3(0.85, 0.18, 0.85)), p + Vector3(0, 1.65, 0)), Color(0.5, 0.5, 0.48)])
+			"V":
+				solid.append(_rect_item(r, 1.9, Color(0.85, 0.15, 0.15), 0.0, 0.15))
+				glow.append(_rect_item(r, 0.9, Color(0.8, 0.95, 1.0), 0.8, 0.12))
+	# torii gates: two legs 2 tiles apart, joined by a black top beam and a red bar
+	for pos in torii.keys():
+		if torii.has(pos + Vector2i(2, 0)):
+			var mid := Vector3(pos.x + 1.5, 0, pos.y + 0.5)
+			red.append([Transform3D(Basis().scaled(Vector3(3.0, 0.22, 0.25)), mid + Vector3(0, 2.75, 0)), Color(0.85, 0.15, 0.1)])
+			roof.append([Transform3D(Basis().scaled(Vector3(3.8, 0.3, 0.42)), mid + Vector3(0, 3.35, 0)), Color(0.1, 0.1, 0.1)])
+			red.append([Transform3D(Basis().scaled(Vector3(3.4, 0.2, 0.35)), mid + Vector3(0, 3.12, 0)), Color(0.85, 0.15, 0.1)])
+	# strings of paper lanterns over the open streets
+	for z in [7.5, 20.0, float(rows) - 20.0, float(rows) - 7.5]:
+		for x in range(12, cols - 12, 2):
+			if game.grid[int(z)][x] == "#":
+				continue
+			glow.append([Transform3D(Basis().scaled(Vector3(0.3, 0.42, 0.3)), Vector3(x + 0.5, 3.4 - absf(sin(x * 0.4)) * 0.2, z)), Color(1.0, 0.3, 0.18) if x % 4 == 0 else Color(1.0, 0.85, 0.55)])
+	# a snowy mountain far behind the town
+	var mtn := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 6.0
+	cone.bottom_radius = 70.0
+	cone.height = 42.0
+	cone.radial_segments = 16
+	mtn.mesh = cone
+	mtn.material_override = _mat(Color(0.45, 0.42, 0.6))
+	mtn.position = Vector3(cols / 2.0, 14.0, -95.0)
+	world.add_child(mtn)
+	var cap := MeshInstance3D.new()
+	var cc := CylinderMesh.new()
+	cc.top_radius = 6.2
+	cc.bottom_radius = 17.0
+	cc.height = 10.0
+	cc.radial_segments = 16
+	cap.mesh = cc
+	cap.material_override = _mat(Color(0.97, 0.95, 1.0))
+	cap.position = Vector3(cols / 2.0, 30.0, -95.0)
+	world.add_child(cap)
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.8))
+	_multi(_box(Vector3.ONE), roof, _vc_mat(0.5))
+	_multi(_box(Vector3.ONE), red, _vc_mat(0.4))
+	_multi(_sphere(0.5, 0.5), blossom, _vc_mat(0.9))
+	var gm := _glow(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.emission_enabled = false
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)
+
+
+func _sky_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 51
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			if _deco(t.x, t.y) == "O":
+				img.set_pixel(x, y, Color(0, 0, 0, 0))   # open sky: no floor
+				continue
+			var col := Color(0.86, 0.87, 0.9) if (x / 16 + y / 16) % 2 == 0 else Color(0.8, 0.82, 0.86)
+			if x % 16 == 0 or y % 16 == 0:
+				col = Color(0.65, 0.68, 0.74)
+			var bridge := (t.x >= 12 and t.x <= 15) or (t.x >= 29 and t.x <= 32) or (t.x >= cols - 16 and t.x <= cols - 13) or (t.x >= cols - 33 and t.x <= cols - 30)
+			if bridge:
+				col = Color(0.45, 0.5, 0.58) if y % 4 != 0 else Color(0.35, 0.4, 0.48)   # metal bridge
+				if y % 8 == 3 and x % 3 == 0:
+					col = Color(0.3, 0.9, 1.0)
+			elif (t.x <= 10 or t.x >= cols - 11) and t.y >= 14 and t.y <= rows - 15:
+				col = Color(0.75, 0.82, 0.92) if (x / 8 + y / 8) % 2 == 0 else Color(0.7, 0.77, 0.88)
+			elif _deco(t.x, t.y) == "." and rng.randf() < 0.0 :
+				pass
+			img.set_pixel(x, y, Color(col, 1.0))
+
+
+func _build_sky() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 29
+	var solid := []
+	var glass := []
+	var glow := []
+	var rock := []
+	var green := []
+	var water := []
+	for g in _deco_groups("OBGFK"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		match ch:
+			"O":
+				# the island's edge: rock cliffs under the floor and a glass railing around the hole
+				var edges := [
+					[Vector3(r.size.x, 1, 0.3), Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y)],
+					[Vector3(r.size.x, 1, 0.3), Vector3(r.position.x + r.size.x / 2.0, 0, r.end.y)],
+					[Vector3(0.3, 1, r.size.y), Vector3(r.position.x, 0, r.position.y + r.size.y / 2.0)],
+					[Vector3(0.3, 1, r.size.y), Vector3(r.end.x, 0, r.position.y + r.size.y / 2.0)],
+				]
+				for e in edges:
+					var sz: Vector3 = e[0]
+					var at: Vector3 = e[1]
+					if at.x <= 0.01 or at.z <= 0.01 or at.x >= cols - 0.01 or at.z >= rows - 0.01:
+						continue   # outer edge of the map: no railing on the far side
+					rock.append([Transform3D(Basis().scaled(Vector3(sz.x, 3.5, sz.z)), at + Vector3(0, -1.76, 0)), Color(0.5, 0.42, 0.34)])
+					glass.append([Transform3D(Basis().scaled(Vector3(maxf(sz.x, 0.06), 0.65, maxf(sz.z, 0.06))), at + Vector3(0, 0.33, 0)), Color(0.7, 0.9, 1.0, 0.3)])
+					glow.append([Transform3D(Basis().scaled(Vector3(maxf(sz.x, 0.08), 0.05, maxf(sz.z, 0.08))), at + Vector3(0, 0.67, 0)), Color(0.3, 0.9, 1.0)])
+			"B":
+				var h := rng.randf_range(7.0, 14.0)
+				solid.append(_rect_item(r, 0.6, Color(0.9, 0.92, 0.95)))
+				glass.append(_rect_item(r, h, Color(0.35, 0.6, 0.9, 0.85), 0.6, 0.15))
+				for k in range(1, int(h / 1.6)):
+					solid.append(_rect_item(r, 0.12, Color(0.92, 0.94, 0.97), 0.6 + k * 1.6, 0.05))
+				glow.append(_rect_item(r, 0.25, Color(0.4, 0.95, 1.0), h + 0.6, 0.0))
+				solid.append(_rect_item(r, 0.6, Color(0.9, 0.92, 0.95), h + 0.85, 0.4))
+				if rng.randf() < 0.5:
+					solid.append([Transform3D(Basis().scaled(Vector3(0.08, 2.0, 0.08)), Vector3(r.position.x + r.size.x / 2.0, h + 2.4, r.position.y + r.size.y / 2.0)), Color(0.8, 0.82, 0.86)])
+			"G":
+				solid.append(_rect_item(r, 2.2, Color(0.88, 0.9, 0.94)))
+				glow.append(_rect_item(r, 0.12, Color(0.3, 0.9, 1.0), 1.6, -0.03))
+				solid.append(_rect_item(r, 0.15, Color(0.6, 0.65, 0.72), 2.2, -0.1))
+			"F":
+				solid.append(_rect_item(r, 0.7, Color(0.85, 0.86, 0.9), 0.0, 0.1))
+				water.append(_rect_item(r, 0.1, Color(0.3, 0.7, 1.0, 0.8), 0.62, 0.4))
+				var mid := Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0)
+				solid.append([Transform3D(Basis().scaled(Vector3(0.5, 1.6, 0.5)), mid + Vector3(0, 0.8, 0)), Color(0.85, 0.86, 0.9)])
+				water.append([Transform3D(Basis().scaled(Vector3(0.25, 1.4, 0.25)), mid + Vector3(0, 2.2, 0)), Color(0.6, 0.85, 1.0, 0.6)])
+			"K":
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				solid.append([Transform3D(Basis().scaled(Vector3(0.9, 0.5, 0.9)), p + Vector3(0, 0.25, 0)), Color(0.9, 0.9, 0.93)])
+				solid.append([Transform3D(Basis().scaled(Vector3(0.2, 1.6, 0.2)), p + Vector3(0, 1.1, 0)), Color(0.4, 0.28, 0.2)])
+				for k in 4:
+					green.append([Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.9, 1.3)), p + Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(1.9, 2.6), rng.randf_range(-0.5, 0.5))), Color(0.35, 0.7, 0.35).lerp(Color(0.5, 0.85, 0.4), rng.randf())])
+	# cliffs under the whole map's outer edge
+	for side in 2:
+		rock.append([Transform3D(Basis().scaled(Vector3(cols, 6.0, 1.0)), Vector3(cols / 2.0, -3.2, 0.5 if side == 0 else rows - 0.5)), Color(0.45, 0.38, 0.3)])
+		rock.append([Transform3D(Basis().scaled(Vector3(1.0, 6.0, rows)), Vector3(0.5 if side == 0 else cols - 0.5, -3.2, rows / 2.0)), Color(0.45, 0.38, 0.3)])
+	# far away floating islands with towers, and clouds below
+	for i in 14:
+		var ang := TAU * i / 14.0 + rng.randf_range(-0.2, 0.2)
+		var dist := rng.randf_range(60.0, 110.0)
+		var c := Vector3(cols / 2.0 + cos(ang) * dist, rng.randf_range(-6.0, 14.0), rows / 2.0 + sin(ang) * dist * 0.8)
+		var s := rng.randf_range(5.0, 12.0)
+		green.append([Transform3D(Basis().scaled(Vector3(s * 2.0, 1.2, s * 2.0)), c), Color(0.4, 0.72, 0.38)])
+		rock.append([Transform3D(Basis().scaled(Vector3(s * 1.7, s * 0.9, s * 1.7)), c + Vector3(0, -s * 0.5, 0)), Color(0.5, 0.42, 0.33)])
+		for k in 3:
+			var h := rng.randf_range(4.0, s * 2.0)
+			glass.append([Transform3D(Basis().scaled(Vector3(s * 0.3, h, s * 0.3)), c + Vector3(rng.randf_range(-s, s) * 0.5, h / 2.0, rng.randf_range(-s, s) * 0.5)), Color(0.4, 0.65, 0.95, 0.9)])
+	var clouds := []
+	for i in 60:
+		var c := Vector3(rng.randf_range(-80, cols + 80), rng.randf_range(-22.0, -12.0), rng.randf_range(-80, rows + 80))
+		var s := rng.randf_range(8.0, 20.0)
+		clouds.append([Transform3D(Basis().scaled(Vector3(s * 1.6, s * 0.4, s)), c), Color(1, 1, 1)])
+	var sea := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(600, 600)
+	sea.mesh = pm
+	sea.material_override = _mat(Color(0.82, 0.9, 1.0))
+	sea.position = Vector3(cols / 2.0, -26.0, rows / 2.0)
+	world.add_child(sea)
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.4))
+	_multi(_box(Vector3.ONE), rock, _vc_mat(0.95))
+	_multi(_sphere(0.5, 0.5), green, _vc_mat(0.9))
+	var cm := _vc_mat(1.0)
+	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_sphere(0.5, 0.5), clouds, cm)
+	var glm := _mat(Color(1, 1, 1, 0.5))
+	glm.vertex_color_use_as_albedo = true
+	glm.metallic = 0.3
+	glm.roughness = 0.1
+	_multi(_box(Vector3.ONE), glass, glm)
+	var wm := _mat(Color(1, 1, 1, 0.7))
+	wm.vertex_color_use_as_albedo = true
+	_multi(_box(Vector3.ONE), water, wm)
+	var gm := _glow(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.emission_enabled = false
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)

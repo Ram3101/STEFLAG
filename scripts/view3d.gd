@@ -14,6 +14,7 @@ const KiffModel = preload("res://scripts/kiff_model.gd")
 const NayarModel = preload("res://scripts/nayar_model.gd")
 const AssoxModel = preload("res://scripts/assox_model.gd")
 const FenirModel = preload("res://scripts/fenir_model.gd")
+const AnnieModel = preload("res://scripts/annie_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
 
@@ -681,6 +682,11 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(r, 1.3, r)
 			cloud.position.y = 0.9
 			cm.albedo_color = Color(0.3, 0.06, 0.5, 0.6 * a)
+		elif z[1] == "darkstep":   # ANNIE's dark step: black-purple smoke behind her
+			var k3: float = clampf(z[3] / 1.2, 0.0, 1.0)
+			cloud.scale = Vector3(r * (1.3 - k3 * 0.3), 0.9 * k3 + 0.1, r * (1.3 - k3 * 0.3))
+			cloud.position.y = 0.4
+			cm.albedo_color = Color(0.07, 0.04, 0.16, 0.55 * k3)
 		elif z[1] == "trail":   # KIFF under the ground: bubbling water on the surface
 			var k2: float = clampf(z[3] / 1.6, 0.0, 1.0)
 			cloud.scale = Vector3(r * (1.4 - k2 * 0.4), 0.05, r * (1.4 - k2 * 0.4))
@@ -923,6 +929,12 @@ func _make_critter(kind: String) -> Node3D:
 	var eye := _mat(Color(0.05, 0.05, 0.05))
 	var glow := _nglow(Color(0.45, 1.0, 0.4), 0.6)
 	match kind:
+		"clone":   # ANNIE's clone: looks just like her
+			var am = AnnieModel.new()
+			am.scale = Vector3.ONE * 0.55
+			am.rotation_degrees.y = 90   # the model faces +Z, the game faces +X
+			body.add_child(am)
+			am.animate(0.016, 0.0, false)
 		"siphon":
 			_eye_ball(body, 0.32).position.y = 1.5
 			var lamp := OmniLight3D.new()
@@ -1020,6 +1032,10 @@ func _refresh_critters() -> void:
 		n.set_meta("last", np)
 		n.position = np
 		var body: Node3D = n.get_node("Body")
+		if c[1] == "clone":   # stands still, looking where Annie looked
+			n.get_child(1).visible = false
+			body.rotation.y = -float(c[7])
+			continue
 		if c[1] == "siphon" or c[1] == "camera":   # ASSOX's eyes: float and look around
 			n.get_child(1).visible = false   # no ring on the ground
 			body.position.y = 0.06 * sin(t * 2.0 + i)
@@ -1071,7 +1087,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

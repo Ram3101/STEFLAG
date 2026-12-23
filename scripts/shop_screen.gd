@@ -5,7 +5,7 @@ extends Control
 const Background = preload("res://scripts/background.gd")
 const Abilities = preload("res://scripts/abilities.gd")
 
-const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png", "ghost": "res://shade_face.png", "water": "res://kiff_face.png", "nature": "res://nayar_face.png", "eyes": "res://assox_face.png", "wolf": "res://fenir_face.png"}   # characters that have a 3D model
+const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png", "ghost": "res://shade_face.png", "water": "res://kiff_face.png", "nature": "res://nayar_face.png", "eyes": "res://assox_face.png", "wolf": "res://fenir_face.png", "ninja": "res://annie_face.png"}   # characters that have a 3D model
 var msg: Label
 var row: HBoxContainer
 var coins_lbl: Label
@@ -174,6 +174,10 @@ static func draw_ability_icon(ci: CanvasItem, id: String, c: Vector2, col: Color
 			ci.draw_circle(c + Vector2(-6, 0) * s, 3 * s, Color(1, 0.3, 0.1))
 			ci.draw_circle(c + Vector2(6, 0) * s, 3 * s, Color(1, 0.3, 0.1))
 			ci.draw_circle(c + Vector2(0, 10) * s, 4 * s, Color(0.1, 0.1, 0.1))
+		"ninja":   # ANNIE: a kunai
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -26) * s, c + Vector2(9, -4) * s, c + Vector2(0, 2) * s, c + Vector2(-9, -4) * s]), col)
+			ci.draw_rect(Rect2(c + Vector2(-3, 2) * s, Vector2(6, 14) * s), col.darkened(0.4))
+			ci.draw_arc(c + Vector2(0, 21) * s, 5 * s, 0, TAU, 12, col, 2.5 * s)
 		"nature":   # NAYAR: a leaf
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -24) * s, c + Vector2(16, -4) * s, c + Vector2(10, 14) * s, c + Vector2(0, 22) * s, c + Vector2(-10, 14) * s, c + Vector2(-16, -4) * s]), col)
 			ci.draw_line(c + Vector2(0, -18) * s, c + Vector2(0, 24) * s, Color(0.1, 0.3, 0.1), 3 * s)

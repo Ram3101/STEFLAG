@@ -1072,7 +1072,13 @@ func _draw_skill_box() -> void:
 		var nayar: bool = u.ability == "nature"
 		var assox: bool = u.ability == "eyes"
 		var fenir: bool = u.ability == "wolf"
+		var annie: bool = u.ability == "ninja"
 		var tw := skill_box.size.x / 3.0 - 4
+		if annie and u.step_t > 0:   # ANNIE: dark step time left
+			var stx := "DARK STEP %ds   (Q: stop)" % ceili(u.step_t)
+			var sfn := ThemeDB.fallback_font
+			skill_box.draw_string_outline(sfn, Vector2(0, -76), stx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(sfn, Vector2(0, -76), stx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.65, 0.6, 1.0))
 		if fenir and (u.wolf_t > 0 or u.frenzy_t > 0 or u.scent_t > 0):   # FENIR: wolf form / frenzy / scent status
 			var parts := []
 			if u.wolf_t > 0:
@@ -1086,8 +1092,8 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), u.skill_cd, Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else Color(0.7, 0.95, 1.0))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else "wind"))))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else Color(0.7, 0.95, 1.0)))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else "wind")))))))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
@@ -1214,6 +1220,10 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	elif icon == "leap":   # FENIR wolf leap: an arc with an arrow
 		skill_box.draw_arc(ic + Vector2(0, 6), 10, PI, TAU, 10, ic_col, 2.5)
 		skill_box.draw_line(ic + Vector2(10, 6), ic + Vector2(6, 1), ic_col, 2.5)
+	elif icon == "darkstep":   # ANNIE's dark step: speed lines and a shadow
+		skill_box.draw_circle(ic + Vector2(5, 0), 6, ic_col)
+		for i in 3:
+			skill_box.draw_line(ic + Vector2(-12, -6 + i * 6), ic + Vector2(-2, -6 + i * 6), ic_col, 2.5)
 	elif icon == "rend":   # FENIR wolf: three claw marks
 		for i in 3:
 			skill_box.draw_line(ic + Vector2(-8 + i * 6, -9), ic + Vector2(-4 + i * 6, 9), ic_col, 2.5)
@@ -2108,7 +2118,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2179,6 +2189,8 @@ func net_state(st: Array) -> void:
 		if d.size() > 38:
 			u.bleed_t = d[37]
 			u.leap_t = d[38]
+			if d.size() > 39:
+				u.step_t = d[39]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -2401,6 +2413,8 @@ func add_zone(kind: String, p: Vector2, team: int) -> void:
 func zone_radius(kind: String) -> float:
 	if kind == "trail":
 		return 14.0
+	if kind == "darkstep":
+		return 22.0
 	if kind == "tide":
 		return TIDE_LEN / 2.0
 	if kind == "roots":
@@ -2448,7 +2462,7 @@ func _update_zones(delta: float) -> void:
 		for z in zones:
 			z[3] -= delta
 			z[4] -= delta
-			if z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove" or z[1] == "domain":
+			if z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove" or z[1] == "domain" or z[1] == "darkstep":
 				_nayar_zone(z)
 				continue
 			if z[4] <= 0:
@@ -2503,6 +2517,8 @@ func _draw_zones() -> void:
 				fx_layer.draw_arc(z[0], r - 6 - i * 8, sa, sa + 2.4, 14, Color(0.7, 0.4, 1.0, 0.9 * a), 3)
 		elif z[1] == "trail":
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.75, 1.0, 0.5 * clampf(z[3], 0.0, 1.0)))
+		elif z[1] == "darkstep":
+			fx_layer.draw_circle(z[0], r, Color(0.08, 0.05, 0.2, 0.6 * clampf(z[3], 0.0, 1.0)))
 		elif z[1] == "tide":
 			var wd := Vector2.from_angle(z[5]) * TIDE_LEN / 2.0
 			fx_layer.draw_line(z[0] - wd, z[0] + wd, Color(0.3, 0.7, 1.0, 0.7 * a), TIDE_THICK * 2.0)
@@ -2622,6 +2638,13 @@ func _nayar_zone(z: Array) -> void:
 				z[4] = 0.5
 				for u in _enemies_in(z[0], z[2], SPORE_R):
 					u.take_hit(SPORE_DAMAGE, _owner_of(z))
+		"darkstep":   # ANNIE's shadow trail: an enemy who touches it loses 25 HP (once each dark step)
+			var who = _owner_of(z)
+			if who:
+				for u in _enemies_in(z[0], z[2], zone_radius("darkstep")):
+					if not u in who.step_hit:
+						who.step_hit.append(u)
+						u.take_hit(Unit.STEP_DMG, who)
 		"domain":   # ASSOX: the eyes blind everyone inside, again and again
 			if z[4] <= 0:
 				z[4] = DOMAIN_BLIND_EVERY
@@ -2645,7 +2668,7 @@ func _update_critters(delta: float) -> void:
 	for c in critters:
 		c[5] = maxf(c[5] - delta, 0.0)
 		c[6] -= delta
-		if c[1] == "siphon" or c[1] == "camera":   # ASSOX's eyes stay where they are
+		if c[1] == "siphon" or c[1] == "camera" or c[1] == "clone":   # ASSOX's eyes and ANNIE's clones stay where they are
 			_eye_tick(c)
 			continue
 		var best = null
@@ -2682,6 +2705,9 @@ func _update_critters(delta: float) -> void:
 					best.take_hit(3, owner)
 					best.stun_t = maxf(best.stun_t, 1.2)
 					c[5] = 2.5
+	for c in critters:   # ANNIE's clone was shot: it explodes and blinds the enemies around it
+		if c[1] == "clone" and c[3] <= 0:
+			_clone_burst(c)
 	for c in critters:   # a destroyed camera: Assox waits 10 s for a new one
 		if c[1] == "camera" and c[3] <= 0 and c[4] >= 0 and c[4] < units.size():
 			units[c[4]].skill2_cd = CAM_CD
@@ -2689,19 +2715,58 @@ func _update_critters(delta: float) -> void:
 
 
 ## Host: did this bullet hit one of the animals? (They can be shot, 50 HP.)
-func hit_critter(p: Vector2, h: float, team: int, dmg: int) -> bool:
+func hit_critter(p: Vector2, h: float, team: int, dmg: int, shooter = null) -> bool:
 	if together and not is_host:
 		return false
 	for c in critters:
 		if c[1] == "camera" and not c[7]:
 			continue   # a closed camera is hidden
-		var top := 2.2 if (c[1] == "siphon" or c[1] == "camera") else 1.0
+		var top := 2.2 if (c[1] == "siphon" or c[1] == "camera" or c[1] == "clone") else 1.0
 		if h > top:
 			continue
 		if c[2] != team and c[3] > 0 and p.distance_to(c[0]) < 16.0:
 			c[3] -= dmg
+			if c[1] == "clone" and shooter != null:
+				c[8] = units.find(shooter)   # who shot it: blinded too, wherever they are
 			return true
 	return false
+
+
+# ---------- ANNIE: clone (F), dark step (Q) ----------
+const CLONE_MAX := 3          # at most 3 clones of one Annie; a new one replaces the oldest
+const CLONE_BLIND_R := 170.0  # enemies this close to the clone when it explodes are blinded
+const CLONE_BLIND := 2.5
+## A clone lives in the critters list (so it syncs and can be shot):
+## [position, "clone", team, hp, owner index, tick, life, look angle, shooter index]
+
+
+func annie_clone(u) -> void:
+	if together and not is_host:
+		return
+	var i := units.find(u)
+	var mine := critters.filter(func(c): return c[1] == "clone" and c[4] == i)
+	if mine.size() >= CLONE_MAX:
+		critters.erase(mine[0])
+	critters.append([ahead_spot(u, 40.0), "clone", u.team, 1, i, 0.0, 99999.0, u.aim_dir.angle(), -1])
+	on_ability_used(u)
+
+
+func _clone_burst(c: Array) -> void:
+	zones.append([c[0], "flash", c[2], 0.35, 99.0])
+	var shooter: int = c[8]
+	for k in units.size():
+		var u = units[k]
+		if u.team == c[2] or not u.alive or u.gone:
+			continue
+		if k == shooter or u.global_position.distance_to(c[0]) < CLONE_BLIND_R:
+			u.blind_t = maxf(u.blind_t, CLONE_BLIND)
+
+
+## ANNIE's Q: a piece of the shadow trail. [position, "darkstep", team, life, tick, owner index]
+func add_dark_step(p: Vector2, team: int, owner: int) -> void:
+	if together and not is_host:
+		return
+	zones.append([p, "darkstep", team, 1.2, 0.0, owner])
 
 
 # ---------- ASSOX: draining eye (F), camera eye (Q), ocular domain (X) ----------

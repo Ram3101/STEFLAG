@@ -74,6 +74,12 @@ const HOWL_RANGE := 260.0
 var frenzy_t := 0.0     # FENIR's F: blood frenzy time left
 var frenzy_cost := 0    # HP he paid (given back on a kill or assist)
 var scent_t := 0.0      # FENIR's Q: blood scent time left
+var step_t := 0.0       # ANNIE's Q: dark step time left (fast, shadow trail)
+var step_tick := 0.0
+var step_hit := []      # enemies the shadow trail already hurt this time
+const STEP_TIME := 5.0
+const STEP_SPEED := 1.6
+const STEP_DMG := 25
 const FRENZY_COST := 18
 const FRENZY_SPEED := 1.35
 const FRENZY_FIRE := 0.6   # time between shots x0.6
@@ -282,6 +288,12 @@ func _physics_process(delta: float) -> void:
 	dash_t = maxf(dash_t - delta, 0.0)
 	shield_t = maxf(shield_t - delta, 0.0)
 	ghost_t = maxf(ghost_t - delta, 0.0)
+	if step_t > 0:   # ANNIE's dark step: a trail of shadows behind her
+		step_t -= delta
+		step_tick -= delta
+		if step_tick <= 0:
+			step_tick = 0.06
+			game.add_dark_step(global_position, team, game.units.find(self))
 	if sub_t > 0:   # KIFF under the ground: leave a water trail, come up when time runs out
 		sub_t -= delta
 		trail_t -= delta
@@ -474,6 +486,9 @@ func _player_control() -> void:
 			elif ability == "nature":   # NAYAR: roots come out of the ground in front of her
 				skill_cd = a.cd
 				game.nayar_roots(self)
+			elif ability == "ninja":   # ANNIE: a clone of her
+				skill_cd = a.cd
+				game.annie_clone(self)
 			elif ability == "wolf" and wolf_t > 0:   # FENIR wolf: feral leap
 				skill_cd = LEAP_CD
 				_feral_leap()
@@ -527,6 +542,15 @@ func _player_control() -> void:
 					else:
 						scent_t = SCENT_TIME
 						game.on_ability_used(self)
+			elif ability == "ninja":   # ANNIE: dark step (Q again stops it early)
+				if step_t > 0:
+					step_t = 0.0
+				elif skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 12.0)
+					step_t = STEP_TIME
+					step_tick = 0.0
+					step_hit = []
+					game.on_ability_used(self)
 			elif ability == "nature":   # NAYAR: one toxic mushroom at a time
 				if skill2_cd <= 0 and not game.has_shroom(self):
 					skill2_cd = a.get("cd2", 7.0)
@@ -534,7 +558,7 @@ func _player_control() -> void:
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water" and ability != "ninja":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -573,6 +597,8 @@ func _player_control() -> void:
 		velocity *= FRENZY_SPEED
 	if scent_t > 0:
 		velocity *= SCENT_SPEED
+	if step_t > 0:
+		velocity *= STEP_SPEED
 	if dash_t > 0:
 		velocity = dash_dir * speed * (3.2 if leaping else 4.5)
 		if ability == "wolf" and not leaping:
@@ -1014,6 +1040,7 @@ func _respawn() -> void:
 	frenzy_t = 0.0
 	frenzy_cost = 0
 	scent_t = 0.0
+	step_t = 0.0
 	hp = MAX_HP
 	energy = 1.0
 	tired = false

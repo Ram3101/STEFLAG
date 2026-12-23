@@ -371,6 +371,7 @@ var sfx: Node
 var banner: Control
 var end_step := 0   # 0 = VICTORY/DEFEAT, 1 = MVP / SMVP, 2 = kill board
 var next_btn: Button
+var leave_btn: Button   # after the match: LEAVE (or L) goes back to the menu
 var energy_bar: Control   # Shift = run: big energy bar at the bottom
 var health_bar: Control   # your HP, bottom left of the energy bar
 var hp_shown := 100.0     # the white "damage" part that drains after a hit
@@ -848,6 +849,7 @@ func _show_end() -> void:
 	msg_timer = 0.0
 	end_step = 0
 	next_btn.visible = true
+	leave_btn.visible = true
 	_record_stats(word)
 
 
@@ -870,7 +872,7 @@ func _on_next() -> void:
 	banner.queue_redraw()
 	if end_step >= 2:
 		next_btn.visible = false
-		show_msg("R = find a new match   Esc = menu", 9999.0)
+		show_msg("R = find a new match   L = leave   Esc = menu", 9999.0)
 
 
 ## [mvp, smvp]: best player on the winning (or leading) team, best on the other team.
@@ -929,7 +931,7 @@ func _draw_banner() -> void:
 		var a := clampf((end_t - 0.35) / 0.3, 0.0, 1.0) * fade
 		banner.draw_string(f, Vector2(0, cy + 34), word, HORIZONTAL_ALIGNMENT_CENTER, w, 96, Color(c.lightened(0.5), a))
 		banner.draw_string(f, Vector2(0, cy + 115), "BLUE  %d  -  %d  RED" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
-		banner.draw_string(f, Vector2(0, cy + 160), "NEXT = see MVP     R = find a new match     Esc = menu", HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.7 * a))
+		banner.draw_string(f, Vector2(0, cy + 160), "NEXT = see MVP     R = find a new match     L = leave     Esc = menu", HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.7 * a))
 
 
 
@@ -1753,6 +1755,12 @@ func _build_hud() -> void:
 	next_btn.pressed.connect(_on_next)
 	layer.add_child(next_btn)
 	layer.move_child(next_btn, settings.get_index())   # under the Esc menu
+	leave_btn = _menu_button("LEAVE (L)", Color(1, 0.45, 0.4))
+	leave_btn.position = Vector2(COLS * TILE - 230, ROWS * TILE - 120)
+	leave_btn.visible = false
+	leave_btn.pressed.connect(_leave_match)
+	layer.add_child(leave_btn)
+	layer.move_child(leave_btn, settings.get_index())
 	sfx = Sfx.new()
 	add_child(sfx)
 
@@ -1896,6 +1904,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				multiplayer.multiplayer_peer.close()
 				multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 				get_tree().change_scene_to_file("res://lobby.tscn")
+		elif event.physical_keycode == KEY_L and game_over:
+			_leave_match()
 		elif event.physical_keycode == KEY_ESCAPE:
 			_toggle_settings()
 
@@ -2043,6 +2053,19 @@ func _toggle_settings() -> void:
 	if settings.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		crosshair.visible = false
+
+
+## L (or the LEAVE button) after the match: leave the room and go back to the main menu.
+func _leave_match() -> void:
+	if not game_over:
+		return
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if together:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		Engine.set_meta("menu_msg", "")
+	get_tree().change_scene_to_file("res://menu.tscn")
 
 
 func _exit_game() -> void:

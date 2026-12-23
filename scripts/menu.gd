@@ -24,12 +24,14 @@ func _ready() -> void:
 			Engine.set_meta("auto_invite", n)
 			Engine.set_meta("mode", "together")
 			Engine.set_meta("ranked", true)
+			Engine.set_meta("normal", false)
 			get_tree().change_scene_to_file("res://party.tscn")
 		# A friend invited us: go to their party or room.
 		friends.accepted.connect(func(c: int, kind: String):
 			Engine.set_meta("auto_join", c)
 			Engine.set_meta("mode", "together")
 			Engine.set_meta("ranked", kind == "party")
+			Engine.set_meta("normal", false)
 			get_tree().change_scene_to_file("res://party.tscn" if kind == "party" else "res://lobby.tscn"))
 		add_child(friends)
 	friend_msg = Label.new()
@@ -169,33 +171,96 @@ func _make_button(text: String, color: Color) -> Button:
 	return b
 
 
-## MORE: the game modes. Capture the Flag is the one we have now; new modes will be added to this list.
+## MORE: the board of other game modes. New modes get a card here.
 const MODES := [
-	["Capture the Flag (5 vs 5)", true],
-	["More modes coming soon...", false],
+	{"name": "NORMAL", "color": Color(0.3, 0.85, 0.9), "ready": true,
+		"desc": "Just like Ranked: make a party with friends,\nfind a match against other players, 5 vs 5.\nNo rank points, no ranking board, no ban."},
+	{"name": "COMING SOON", "color": Color(0.55, 0.55, 0.6), "ready": false,
+		"desc": "More modes will be added here."},
 ]
-var modes_menu: PopupMenu = null
-func _show_modes(btn: Button) -> void:
-	if modes_menu == null:
-		modes_menu = PopupMenu.new()
-		modes_menu.add_theme_font_size_override("font_size", 24)
-		modes_menu.id_pressed.connect(_pick_mode)
-		add_child(modes_menu)
-	modes_menu.clear()
-	for i in MODES.size():
-		modes_menu.add_radio_check_item(MODES[i][0], i)
-		modes_menu.set_item_checked(i, i == 0)
-		modes_menu.set_item_disabled(i, not MODES[i][1])
-	modes_menu.popup(Rect2i(Vector2i(btn.global_position + Vector2(0, btn.size.y + 4)), Vector2i(360, 0)))
+var modes_board: Control = null
+func _show_modes(_btn: Button) -> void:
+	if modes_board:
+		modes_board.visible = true
+		return
+	modes_board = Control.new()
+	modes_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(modes_board)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modes_board.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(140, 90)
+	panel.custom_minimum_size = Vector2(760, 520)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.07, 0.09, 0.14, 0.97)
+	st.border_color = Color(0.3, 0.85, 0.9)
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(12)
+	st.set_content_margin_all(24)
+	panel.add_theme_stylebox_override("panel", st)
+	modes_board.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	panel.add_child(col)
+	var title := Label.new()
+	title.text = "MORE MODES"
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
+	col.add_child(title)
+	for m in MODES:
+		var card := PanelContainer.new()
+		var cs := StyleBoxFlat.new()
+		cs.bg_color = Color(m.color, 0.18)
+		cs.border_color = m.color
+		cs.set_border_width_all(2)
+		cs.set_corner_radius_all(10)
+		cs.set_content_margin_all(16)
+		card.add_theme_stylebox_override("panel", cs)
+		col.add_child(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 20)
+		card.add_child(row)
+		var txt := VBoxContainer.new()
+		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(txt)
+		var name := Label.new()
+		name.text = m.name
+		name.add_theme_font_size_override("font_size", 32)
+		name.add_theme_color_override("font_color", m.color)
+		txt.add_child(name)
+		var d := Label.new()
+		d.text = m.desc
+		d.add_theme_font_size_override("font_size", 18)
+		d.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+		txt.add_child(d)
+		if m.ready:
+			var play := _make_button("PLAY", m.color)
+			play.custom_minimum_size = Vector2(160, 68)
+			play.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			play.disabled = OS.has_feature("web")   # online modes need the PC version
+			play.pressed.connect(_play_normal)
+			row.add_child(play)
+	var close := _make_button("Back", Color(0.6, 0.6, 0.6))
+	close.custom_minimum_size = Vector2(200, 56)
+	close.add_theme_font_size_override("font_size", 26)
+	close.pressed.connect(func(): modes_board.visible = false)
+	col.add_child(close)
 
 
-func _pick_mode(i: int) -> void:
-	if MODES[i][1]:
-		_start("single")
+## NORMAL: the Ranked party screen, without rank points.
+func _play_normal() -> void:
+	Engine.set_meta("mode", "together")
+	Engine.set_meta("ranked", false)
+	Engine.set_meta("normal", true)
+	get_tree().change_scene_to_file("res://party.tscn")
 
 
 func _start(mode: String) -> void:
 	Engine.set_meta("mode", mode)
 	Engine.set_meta("ranked", false)
+	Engine.set_meta("normal", false)
 	# Together goes to the team board first.
 	get_tree().change_scene_to_file("res://lobby.tscn" if mode == "together" else "res://main.tscn")

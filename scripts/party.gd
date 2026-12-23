@@ -37,10 +37,17 @@ var join_btn: Button
 var friends: PanelContainer   # the FRIENDS box on the right
 
 
+var normal := false   # NORMAL mode (MORE in the menu): like Ranked, but no rank points
+
+func _tag() -> String:
+	return "NORMAL" if normal else "RANKED"
+
+
 func _ready() -> void:
 	preload("res://scripts/music.gd").play(get_tree())   # lobby song
+	normal = Engine.get_meta("normal", false)
 	Ranks.check_unfinished()
-	if Ranks.ban_left() != 0:   # banned: back to the Ranking screen
+	if not normal and Ranks.ban_left() != 0:   # banned: back to the Ranking screen
 		get_tree().change_scene_to_file.call_deferred("res://ranking.tscn")
 		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -51,7 +58,7 @@ func _ready() -> void:
 	back.pressed.connect(_back)
 	add_child(back)
 
-	var title := _label("RANKED", 30, Color(1, 0.95, 0.5))
+	var title := _label(_tag(), 30, Color(1, 0.95, 0.5))
 	title.position = Vector2(0, 18)
 	title.size = Vector2(MID * 2, 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -329,7 +336,7 @@ func _on_start() -> void:
 		return
 	searching = true
 	search_time = 0.0
-	asking = "RANKED? %d %d %d" % [_party_rank(), _team_count(0), code]
+	asking = _tag() + "? %d %d %d" % [_party_rank(), _team_count(0), code]
 	ask_t = 0.0
 	ask_left = 1e9
 	set_searching.rpc(true)
@@ -355,10 +362,11 @@ func move_to(ip: String, party_size: int) -> void:
 
 
 @rpc("authority", "reliable", "call_local")
-func start_game(p: Dictionary, map: String) -> void:
+func start_game(p: Dictionary, map: String, is_normal := false) -> void:
 	Engine.set_meta("map_name", map)   # the host picked a random map
 	Engine.set_meta("mode", "together")
-	Engine.set_meta("ranked", true)
+	Engine.set_meta("ranked", not is_normal)   # NORMAL: no rank points, no ban
+	Engine.set_meta("normal", is_normal)
 	Engine.set_meta("match_team", 0)
 	Engine.set_meta("net_players", p)
 	get_tree().change_scene_to_file("res://main.tscn")
@@ -385,7 +393,7 @@ func _process(delta: float) -> void:
 	if start_t > 0:
 		start_t -= delta
 		if start_t <= 0:
-			start_game.rpc(players, preload("res://scripts/main.gd").MAPS.keys().pick_random())
+			start_game.rpc(players, preload("res://scripts/main.gd").MAPS.keys().pick_random(), normal)
 			return
 
 	# Answer other computers.
@@ -396,17 +404,18 @@ func _process(delta: float) -> void:
 		var w := msg.split(" ")
 		if code != 0 and msg == "ROOM? %d" % code:
 			_reply(ip, port, "ROOM! %d" % code)
-		elif searching and w[0] == "RANKED?" and w.size() == 4:
+		elif searching and w[0] == _tag() + "?" and w.size() == 4:
 			# Another party is searching. Match if ranks are at most 1 apart.
 			# The party with the bigger code hosts, so only one side answers.
-			if absi(w[1].to_int() - _party_rank()) <= 1 and code > w[3].to_int():
-				_reply(ip, port, "RANKED! %d %d" % [_party_rank(), code])
+			# (NORMAL: any rank can play together.)
+			if (normal or absi(w[1].to_int() - _party_rank()) <= 1) and code > w[3].to_int():
+				_reply(ip, port, _tag() + "! %d %d" % [_party_rank(), code])
 		elif asking.begins_with("ROOM?") and msg == "ROOM! " + asking.substr(6):
 			asking = ""
 			finder.close()
 			_connect_to(ip)
 			return
-		elif asking.begins_with("RANKED?") and w[0] == "RANKED!" and searching:
+		elif asking.begins_with(_tag() + "?") and w[0] == _tag() + "!" and searching:
 			# A match host answered: our whole party moves there as RED.
 			searching = false
 			asking = ""
@@ -553,7 +562,7 @@ func _card(id: int, middle: bool) -> Control:
 func _back() -> void:
 	_close()
 	Engine.set_meta("match_team", 0)
-	get_tree().change_scene_to_file("res://ranking.tscn")
+	get_tree().change_scene_to_file("res://menu.tscn" if normal else "res://ranking.tscn")
 
 
 func _label(text: String, size: int, color: Color) -> Label:

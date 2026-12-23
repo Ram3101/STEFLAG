@@ -1893,8 +1893,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_R and game_over:
 			if not together:
 				get_tree().reload_current_scene()   # new match: new map, new bots
-			elif Engine.get_meta("ranked", false):
-				# Ranked: look for a NEW match with new enemies.
+			elif Engine.get_meta("ranked", false) or Engine.get_meta("normal", false):
+				# Ranked / Normal: look for a NEW match with new enemies.
 				Engine.set_meta("auto_search", true)
 				multiplayer.multiplayer_peer.close()
 				multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()

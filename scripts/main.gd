@@ -1635,6 +1635,53 @@ func _draw_minimap() -> void:
 			minimap.draw_circle(p, 3, TEAM_COLORS[mine])
 		else:
 			minimap.draw_circle(p, 3, TEAM_COLORS[mine].lightened(0.3))
+	_draw_spotted(k, mine)
+
+
+# ---------- MINI-MAP VISION ----------
+# An enemy shows on the mini-map only while someone on my team can see them.
+# When they are lost, a "?" stays where they were last seen for a few seconds.
+const SPOT_RANGE := 800.0
+const LOST_TIME := 3.0
+var last_seen := {}   # enemy unit -> [last seen position, seconds since lost]
+
+
+func _team_sees(e, team: int) -> bool:
+	if not e.alive or e.gone or e.ghost_t > 0 or e.sub_t > 0:
+		return false
+	var space := get_world_2d().direct_space_state
+	for u in units:
+		if u.team != team or not u.alive or u.gone or u.blind_t > 0:
+			continue
+		if u.global_position.distance_to(e.global_position) > SPOT_RANGE:
+			continue
+		var q := PhysicsRayQueryParameters2D.create(u.global_position, e.global_position, 2)
+		if space.intersect_ray(q).is_empty():
+			return true
+	return false
+
+
+func _draw_spotted(k: float, mine: int) -> void:
+	var dt := get_process_delta_time()
+	var f := ThemeDB.fallback_font
+	var red: Color = TEAM_COLORS[1 - mine].lightened(0.25)
+	for e in units:
+		if e.team == mine:
+			continue
+		if _team_sees(e, mine):
+			last_seen[e] = [e.global_position, 0.0]
+			var p: Vector2 = e.global_position * k
+			minimap.draw_circle(p, 4, Color.BLACK)
+			minimap.draw_circle(p, 3, red)
+		elif last_seen.has(e):
+			last_seen[e][1] += dt
+			if last_seen[e][1] > LOST_TIME or not e.alive:
+				last_seen.erase(e)
+				continue
+			var a: float = 1.0 - float(last_seen[e][1]) / LOST_TIME * 0.6
+			var lp: Vector2 = last_seen[e][0] * k
+			minimap.draw_string_outline(f, lp + Vector2(-4, 5), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color(0, 0, 0, a))
+			minimap.draw_string(f, lp + Vector2(-4, 5), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(red, a))
 
 
 # ---------- HUD ----------

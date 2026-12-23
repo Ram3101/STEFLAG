@@ -71,6 +71,7 @@ func _ready() -> void:
 		Engine.set_meta("mode", "together")
 		Engine.set_meta("ranked", true)
 		Engine.set_meta("normal", false)
+		Engine.set_meta("oam", false)
 		get_tree().change_scene_to_file("res://party.tscn"))
 	box.add_child(find)
 	ban_find = find

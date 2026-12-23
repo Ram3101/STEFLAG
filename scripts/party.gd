@@ -39,13 +39,25 @@ var friends: PanelContainer   # the FRIENDS box on the right
 
 var normal := false   # NORMAL mode (MORE in the menu): like Ranked, but no rank points
 
+var oam := false      # ONE AND MANY (MORE in the menu): BOTS ON = start at once, OFF = find players
+var bots := true
+var bots_btn: Button
+
 func _tag() -> String:
+	if oam:
+		return "ONE AND MANY"
 	return "NORMAL" if normal else "RANKED"
+
+
+## The word used in the search messages (no spaces).
+func _proto() -> String:
+	return "OAM" if oam else _tag()
 
 
 func _ready() -> void:
 	preload("res://scripts/music.gd").play(get_tree())   # lobby song
 	normal = Engine.get_meta("normal", false)
+	oam = Engine.get_meta("oam", false)
 	Ranks.check_unfinished()
 	if not normal and Ranks.ban_left() != 0:   # banned: back to the Ranking screen
 		get_tree().change_scene_to_file.call_deferred("res://ranking.tscn")
@@ -87,6 +99,14 @@ func _ready() -> void:
 	start_btn.position = Vector2(MID - 150, 590)
 	start_btn.pressed.connect(_on_start)
 	add_child(start_btn)
+
+	# ONE AND MANY: bots on (start at once) or off (find other players)
+	bots_btn = _button("BOTS: ON", Color(1.0, 0.6, 0.3), Vector2(200, 56), 22)
+	bots_btn.position = Vector2(MID - 150 - 220, 595)
+	bots_btn.tooltip_text = "ON: start a match with bots right away.  OFF: find other players."
+	bots_btn.pressed.connect(func(): set_bots.rpc(not bots))
+	bots_btn.visible = false
+	add_child(bots_btn)
 
 	# Join a friend's party.
 	var jbox := HBoxContainer.new()
@@ -299,6 +319,13 @@ func set_role(r: String) -> void:
 
 func _sync_all() -> void:
 	sync_players.rpc(players)
+	set_bots.rpc(bots)
+
+
+@rpc("authority", "reliable", "call_local")
+func set_bots(on: bool) -> void:
+	bots = on
+	bots_btn.text = "BOTS: ON" if on else "BOTS: OFF"
 
 
 @rpc("authority", "reliable", "call_local")
@@ -329,6 +356,9 @@ func _team_count(team: int) -> int:
 func _on_start() -> void:
 	if not multiplayer.is_server():
 		return
+	if oam and bots and not searching:   # bots fill the places: start right away
+		start_game.rpc(players, preload("res://scripts/main.gd").MAPS.keys().pick_random(), true, true, true)
+		return
 	if searching:
 		searching = false
 		asking = ""
@@ -336,7 +366,7 @@ func _on_start() -> void:
 		return
 	searching = true
 	search_time = 0.0
-	asking = _tag() + "? %d %d %d" % [_party_rank(), _team_count(0), code]
+	asking = _proto() + "? %d %d %d" % [_party_rank(), _team_count(0), code]
 	ask_t = 0.0
 	ask_left = 1e9
 	set_searching.rpc(true)
@@ -345,6 +375,7 @@ func _on_start() -> void:
 @rpc("authority", "reliable", "call_local")
 func set_searching(on: bool) -> void:
 	start_btn.text = "CANCEL" if on else "START"
+	bots_btn.disabled = on
 	status.text = "Finding a match ..." if on else ""
 
 
@@ -362,7 +393,9 @@ func move_to(ip: String, party_size: int) -> void:
 
 
 @rpc("authority", "reliable", "call_local")
-func start_game(p: Dictionary, map: String, is_normal := false) -> void:
+func start_game(p: Dictionary, map: String, is_normal := false, is_oam := false, with_bots := false) -> void:
+	Engine.set_meta("oam", is_oam)
+	Engine.set_meta("fill_bots", with_bots)
 	Engine.set_meta("map_name", map)   # the host picked a random map
 	Engine.set_meta("mode", "together")
 	Engine.set_meta("ranked", not is_normal)   # NORMAL: no rank points, no ban
@@ -393,7 +426,7 @@ func _process(delta: float) -> void:
 	if start_t > 0:
 		start_t -= delta
 		if start_t <= 0:
-			start_game.rpc(players, preload("res://scripts/main.gd").MAPS.keys().pick_random(), normal)
+			start_game.rpc(players, preload("res://scripts/main.gd").MAPS.keys().pick_random(), normal, oam, false)
 			return
 
 	# Answer other computers.
@@ -404,18 +437,18 @@ func _process(delta: float) -> void:
 		var w := msg.split(" ")
 		if code != 0 and msg == "ROOM? %d" % code:
 			_reply(ip, port, "ROOM! %d" % code)
-		elif searching and w[0] == _tag() + "?" and w.size() == 4:
+		elif searching and w[0] == _proto() + "?" and w.size() == 4:
 			# Another party is searching. Match if ranks are at most 1 apart.
 			# The party with the bigger code hosts, so only one side answers.
 			# (NORMAL: any rank can play together.)
 			if (normal or absi(w[1].to_int() - _party_rank()) <= 1) and code > w[3].to_int():
-				_reply(ip, port, _tag() + "! %d %d" % [_party_rank(), code])
+				_reply(ip, port, _proto() + "! %d %d" % [_party_rank(), code])
 		elif asking.begins_with("ROOM?") and msg == "ROOM! " + asking.substr(6):
 			asking = ""
 			finder.close()
 			_connect_to(ip)
 			return
-		elif asking.begins_with(_tag() + "?") and w[0] == _tag() + "!" and searching:
+		elif asking.begins_with(_proto() + "?") and w[0] == _proto() + "!" and searching:
 			# A match host answered: our whole party moves there as RED.
 			searching = false
 			asking = ""
@@ -478,6 +511,7 @@ func _rebuild() -> void:
 		else:
 			cards.add_child(_card(friends[k] if friends.size() > k else 0, false))
 	start_btn.visible = multiplayer.is_server() and my_team == 0
+	bots_btn.visible = oam and start_btn.visible
 	if not start_btn.visible and code_label.text != "":
 		code_label.text = ""
 

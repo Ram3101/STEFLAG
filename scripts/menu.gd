@@ -25,6 +25,7 @@ func _ready() -> void:
 			Engine.set_meta("mode", "together")
 			Engine.set_meta("ranked", true)
 			Engine.set_meta("normal", false)
+			Engine.set_meta("oam", false)
 			get_tree().change_scene_to_file("res://party.tscn")
 		# A friend invited us: go to their party or room.
 		friends.accepted.connect(func(c: int, kind: String):
@@ -32,6 +33,7 @@ func _ready() -> void:
 			Engine.set_meta("mode", "together")
 			Engine.set_meta("ranked", kind == "party")
 			Engine.set_meta("normal", false)
+			Engine.set_meta("oam", false)
 			get_tree().change_scene_to_file("res://party.tscn" if kind == "party" else "res://lobby.tscn"))
 		add_child(friends)
 	friend_msg = Label.new()
@@ -175,8 +177,8 @@ func _make_button(text: String, color: Color) -> Button:
 const MODES := [
 	{"name": "NORMAL", "color": Color(0.3, 0.85, 0.9), "ready": true,
 		"desc": "Just like Ranked: make a party with friends,\nfind a match against other players, 5 vs 5.\nNo rank points, no ranking board, no ban."},
-	{"name": "COMING SOON", "color": Color(0.55, 0.55, 0.6), "ready": false,
-		"desc": "More modes will be added here."},
+	{"name": "ONE AND MANY", "color": Color(1.0, 0.6, 0.3), "ready": true, "id": "oam",
+		"desc": "Bots ON: start at once. Bots OFF: find other players.\nYour team votes a captain, and the captain picks\none Snatcher that the whole team plays."},
 ]
 var modes_board: Control = null
 func _show_modes(_btn: Button) -> void:
@@ -241,7 +243,7 @@ func _show_modes(_btn: Button) -> void:
 			play.alignment = HORIZONTAL_ALIGNMENT_CENTER
 			play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			play.disabled = OS.has_feature("web")   # online modes need the PC version
-			play.pressed.connect(_play_normal)
+			play.pressed.connect(_play_normal.bind(m.get("id", "") == "oam"))
 			row.add_child(play)
 	var close := _make_button("Back", Color(0.6, 0.6, 0.6))
 	close.custom_minimum_size = Vector2(200, 56)
@@ -251,10 +253,11 @@ func _show_modes(_btn: Button) -> void:
 
 
 ## NORMAL: the Ranked party screen, without rank points.
-func _play_normal() -> void:
+func _play_normal(oam := false) -> void:
 	Engine.set_meta("mode", "together")
 	Engine.set_meta("ranked", false)
 	Engine.set_meta("normal", true)
+	Engine.set_meta("oam", oam)   # ONE AND MANY: same party screen, with a BOTS button
 	get_tree().change_scene_to_file("res://party.tscn")
 
 
@@ -262,5 +265,6 @@ func _start(mode: String) -> void:
 	Engine.set_meta("mode", mode)
 	Engine.set_meta("ranked", false)
 	Engine.set_meta("normal", false)
+	Engine.set_meta("oam", false)
 	# Together goes to the team board first.
 	get_tree().change_scene_to_file("res://lobby.tscn" if mode == "together" else "res://main.tscn")

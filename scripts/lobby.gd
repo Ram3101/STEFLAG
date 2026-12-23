@@ -491,6 +491,7 @@ func sync_players(p: Dictionary) -> void:
 func start_game(p: Dictionary, map: String, bots := false) -> void:
 	Engine.set_meta("fill_bots", bots)
 	Engine.set_meta("normal", false)   # fill the empty places with bots
+	Engine.set_meta("oam", false)
 	Engine.set_meta("map_name", map)   # the map the host picked (or a random one)
 	Engine.set_meta("mode", "together")
 	Engine.set_meta("net_players", p)

@@ -123,6 +123,8 @@ const LOCK_RECT := Rect2(520, 600, 240, 58)
 
 ## Who on my team locked this character ("" if nobody).
 func _taken_by(id: String) -> String:
+	if game.oam:
+		return ""   # ONE AND MANY: the whole team plays the same Snatcher
 	var me = game._local_unit()
 	for j in game.units.size():
 		var u = game.units[j]
@@ -133,6 +135,23 @@ func _taken_by(id: String) -> String:
 
 func _on_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if game.oam and game.cap_phase:   # vote: click a teammate's row
+		var me = game._local_unit()
+		var y := 352.0
+		for j in game.units.size():
+			if game.units[j].team != me.team:
+				continue
+			if Rect2(20, y, 330, 50).has_point(e.position):
+				if game.units[j] == me:
+					_say("You can't vote for yourself.")
+				else:
+					game.request_cap_vote(j)
+				return
+			y += 56
+		return
+	if game.oam and not _i_am_captain():
+		_say("Only your captain picks the Snatcher.")
 		return
 	var mine := _my_pick()
 	if mine[1]:
@@ -157,7 +176,14 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		_lock()
 
 
+func _i_am_captain() -> bool:
+	var me = game._local_unit()
+	return me != null and game.captains[me.team] == _me_index()
+
+
 func _lock() -> void:
+	if game.oam and (game.cap_phase or not _i_am_captain()):
+		return
 	var mine := _my_pick()
 	if mine[1]:
 		return
@@ -206,6 +232,10 @@ func _draw_ui() -> void:
 	ui.draw_rect(Rect2(20, 18, 330, 60), Color(1, 1, 1, 0.25), false, 2)
 	_text(Vector2(34, 46), game.map_name.to_upper(), 22, GOLD)
 	var mode := "RANKED" if Engine.get_meta("ranked", false) and game.together else ("TOGETHER" if game.together else "SINGLE")
+	if game.oam:
+		mode = "ONE AND MANY"
+	elif Engine.get_meta("normal", false) and game.together:
+		mode = "NORMAL"
 	_text(Vector2(34, 68), "STANDARD  -  " + mode, 14, Color(1, 1, 1, 0.7))
 	# character cards
 	var ids := Abilities.LIST.keys()
@@ -240,6 +270,15 @@ func _draw_ui() -> void:
 		else:
 			ui.draw_rect(Rect2(24, y + 4, 42, 42), Color(0, 0, 0, 0.4))
 		_text(Vector2(76, y + 22), u.board_name, 17, Color.WHITE)
+		if game.oam:
+			if game.cap_phase:
+				var nv: int = game.cap_vote.count(j)
+				_text(Vector2(250, y + 22), "%d vote%s" % [nv, "" if nv == 1 else "s"], 15, GOLD)
+				var mi := _me_index()
+				if mi >= 0 and mi < game.cap_vote.size() and game.cap_vote[mi] == j:
+					ui.draw_rect(row, GOLD, false, 3)
+			elif game.captains[me.team] == j:
+				_text(Vector2(250, y + 22), "CAPTAIN", 15, GOLD)
 		var st: String = (Abilities.LIST[p[0]].char + "  LOCKED") if p[1] else ("Picking..." if p[0] == "" else Abilities.LIST[p[0]].char + "  ...")
 		_text(Vector2(76, y + 42), st, 14, GOLD if p[1] else Color(1, 1, 1, 0.6))
 		y += 56
@@ -252,6 +291,23 @@ func _draw_ui() -> void:
 			en += 1 if game.picks[j][1] else 0
 	_text(Vector2(1040, 690), "ENEMY TEAM  %d/%d LOCKED IN" % [en, et], 15, Color(1, 0.6, 0.55))
 	# right: role, name, skills
+	if game.oam and game.cap_phase:
+		_text(Vector2(390, 250), "VOTE FOR YOUR CAPTAIN", 34, GOLD, 500, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(390, 300), "Click a teammate on the left (not yourself).", 18, Color(1, 1, 1, 0.8), 500, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(390, 330), "The captain picks one Snatcher for the whole team.", 18, Color(1, 1, 1, 0.8), 500, HORIZONTAL_ALIGNMENT_CENTER)
+		var mi := _me_index()
+		var mv: int = game.cap_vote[mi] if mi >= 0 and mi < game.cap_vote.size() else -1
+		if mv >= 0:
+			_text(Vector2(390, 380), "You voted for %s" % game.units[mv].board_name, 20, Color(0.6, 1.0, 0.7), 500, HORIZONTAL_ALIGNMENT_CENTER)
+		var cl := maxi(0, ceili(game.cap_left))
+		ui.draw_colored_polygon(PackedVector2Array([Vector2(600, 556), Vector2(640, 528), Vector2(680, 556), Vector2(640, 594)]), Color(0, 0, 0, 0.6))
+		_text(Vector2(600, 572), str(cl), 28, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	if game.oam and not _i_am_captain() and mine[0] == "":
+		var c: int = game.captains[me.team]
+		var cn: String = game.units[c].board_name if c >= 0 and c < game.units.size() else "?"
+		_text(Vector2(390, 280), "Captain %s is picking" % cn, 30, GOLD, 500, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(390, 320), "for your whole team...", 22, Color(1, 1, 1, 0.8), 500, HORIZONTAL_ALIGNMENT_CENTER)
 	if mine[0] != "":
 		var a: Dictionary = Abilities.LIST[mine[0]]
 		var ri: Dictionary = Abilities.role_of(a.role)
@@ -278,13 +334,13 @@ func _draw_ui() -> void:
 		if not MODELS.has(mine[0]):
 			ShopScreen.draw_ability_icon(ui, mine[0], Vector2(640, 300), Color(a.color, 0.8), 3.5)
 			_text(Vector2(440, 460), "3D model coming soon", 18, Color(1, 1, 1, 0.6), 400, HORIZONTAL_ALIGNMENT_CENTER)
-	else:
-		_text(Vector2(440, 300), "Pick your Snatcher", 30, Color(1, 1, 1, 0.8), 400, HORIZONTAL_ALIGNMENT_CENTER)
+	elif not game.oam or _i_am_captain():
+		_text(Vector2(440, 300), "Pick the team's Snatcher" if game.oam else "Pick your Snatcher", 30, Color(1, 1, 1, 0.8), 400, HORIZONTAL_ALIGNMENT_CENTER)
 	# timer + LOCK IN
 	var left := maxi(0, ceili(game.pick_left))
 	ui.draw_colored_polygon(PackedVector2Array([Vector2(600, 556), Vector2(640, 528), Vector2(680, 556), Vector2(640, 594)]), Color(0, 0, 0, 0.6))
 	_text(Vector2(600, 572), str(left), 28, Color.WHITE, 80, HORIZONTAL_ALIGNMENT_CENTER)
-	var can: bool = mine[0] != "" and not mine[1]
+	var can: bool = mine[0] != "" and not mine[1] and (not game.oam or _i_am_captain())
 	var lc := Color(0.95, 0.3, 0.32) if can else Color(0.35, 0.35, 0.4)
 	if mine[1]:
 		lc = Color(0.2, 0.55, 0.35)
@@ -295,6 +351,10 @@ func _draw_ui() -> void:
 		_text(Vector2(390, 680), "MATCH STARTING...", 22, GOLD, 500, HORIZONTAL_ALIGNMENT_CENTER)
 	elif msg_t > 0:
 		_text(Vector2(390, 680), msg, 18, Color(1, 0.75, 0.6), 500, HORIZONTAL_ALIGNMENT_CENTER)
+	elif game.oam and not _i_am_captain():
+		_text(Vector2(390, 680), "Your captain picks the Snatcher for everyone.", 16, Color(1, 1, 1, 0.6), 500, HORIZONTAL_ALIGNMENT_CENTER)
+	elif game.oam:
+		_text(Vector2(390, 680), "You are the CAPTAIN: click a Snatcher, then LOCK IN", 16, GOLD, 500, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		_text(Vector2(390, 680), "Click a Snatcher, then LOCK IN (Enter)", 16, Color(1, 1, 1, 0.6), 500, HORIZONTAL_ALIGNMENT_CENTER)
 

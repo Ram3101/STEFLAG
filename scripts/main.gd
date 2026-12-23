@@ -390,6 +390,14 @@ var pick_elapsed := 0.0
 var pick_send_t := 0.0
 var bot_pick_t := {}
 var pick_screen = null
+# ONE AND MANY: first the team votes a captain, then the captain picks one Snatcher for everyone.
+const CAP_TIME := 15.0
+const OAM_PICK_TIME := 25.0
+var oam := false
+var cap_phase := false
+var cap_left := 0.0
+var cap_vote := []         # per unit: the teammate it voted for (-1 = not yet)
+var captains := [-1, -1]   # unit index of each team's captain
 var help_label: Label
 
 
@@ -400,6 +408,7 @@ func _ready() -> void:
 	# The menu picks the mode: "single" (you vs bots) or "together" (friends online).
 	together = Engine.get_meta("mode", "single") == "together" and multiplayer.has_multiplayer_peer() \
 			and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	oam = together and Engine.get_meta("oam", false)
 	if together:
 		is_host = multiplayer.is_server()
 		multiplayer.peer_disconnected.connect(_on_friend_left)
@@ -3588,6 +3597,17 @@ func _start_picks() -> void:
 	for j in units.size():
 		if not units[j].is_player:
 			bot_pick_t[j] = randf_range(1.0, 3.0) if units[j].team == 0 else randf_range(2.0, 12.0)
+	if oam:
+		cap_phase = true
+		cap_left = CAP_TIME
+		pick_left = OAM_PICK_TIME
+		captains = [-1, -1]
+		cap_vote = []
+		for j in units.size():
+			cap_vote.append(-1)
+			picks[j] = ["", false]
+			if not units[j].is_player:
+				bot_pick_t[j] = randf_range(1.0, 5.0)   # when this bot votes
 	pick_screen = PickScreen.new()
 	pick_screen.game = self
 	add_child(pick_screen)
@@ -3596,6 +3616,8 @@ func _start_picks() -> void:
 
 ## Is this character locked by someone else on unit i's team?
 func _pick_taken(i: int, ch: String) -> bool:
+	if oam:
+		return false   # ONE AND MANY: the whole team plays the same Snatcher
 	for j in units.size():
 		if j != i and units[j].team == units[i].team and picks[j][1] and picks[j][0] == ch:
 			return true
@@ -3620,6 +3642,12 @@ func request_pick(ch: String, lock: bool) -> void:
 
 
 func _apply_pick(i: int, ch: String, lock: bool) -> void:
+	if oam:   # only the captain picks, for the whole team
+		if cap_phase or i < 0 or i >= units.size() or i != captains[units[i].team] or picks[i][1] or not Abilities.LIST.has(ch):
+			return
+		_oam_set(units[i].team, ch, lock)
+		pick_send_t = 0.0
+		return
 	if i < 0 or i >= picks.size() or picks[i][1] or not Abilities.LIST.has(ch) or _pick_taken(i, ch):
 		return
 	picks[i] = [ch, lock]
@@ -3637,7 +3665,16 @@ func net_pick(ch: String, lock: bool) -> void:
 
 
 @rpc("authority", "reliable")
-func net_picks(p: Array, left: float, end_t: float) -> void:
+func net_picks(p: Array, left: float, end_t: float, cap := []) -> void:
+	if cap.size() == 4:
+		var me_i := units.find(_local_unit())
+		var my_vote: int = cap_vote[me_i] if me_i >= 0 and me_i < cap_vote.size() else -1
+		cap_phase = cap[0]
+		cap_vote = cap[1]
+		captains = cap[2]
+		cap_left = cap[3]
+		if cap_phase and me_i >= 0 and me_i < cap_vote.size() and cap_vote[me_i] == -1:
+			cap_vote[me_i] = my_vote   # keep my click until the host hears it
 	var i := units.find(_local_unit())
 	var hover: String = picks[i][0] if i >= 0 and i < picks.size() else ""
 	picks = p
@@ -3654,7 +3691,13 @@ func net_pick_done(p: Array) -> void:
 
 func _pick_tick(delta: float) -> void:
 	if together and not is_host:
-		pick_left -= delta
+		if cap_phase:
+			cap_left -= delta
+		else:
+			pick_left -= delta
+		return
+	if oam:
+		_oam_tick(delta)
 		return
 	pick_left -= delta
 	pick_elapsed += delta
@@ -3836,3 +3879,122 @@ func _give_sf(result: String) -> void:
 		rp_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
 	else:
 		rp_label.text += "\n" + line
+
+
+# ---------------- ONE AND MANY: captain vote + team pick ----------------
+
+func _oam_set(team: int, ch: String, lock: bool) -> void:
+	for j in units.size():
+		if units[j].team == team:
+			picks[j] = [ch, lock]
+
+
+## You clicked a teammate on the pick screen: vote them as captain (not yourself).
+func request_cap_vote(target: int) -> void:
+	var i := units.find(_local_unit())
+	if together and not is_host:
+		if cap_phase and i >= 0 and target != i and cap_vote[i] == -1:
+			cap_vote[i] = target   # show it right away
+		net_cap_vote.rpc_id(1, target)
+		return
+	_apply_cap_vote(i, target)
+
+
+@rpc("any_peer", "reliable")
+func net_cap_vote(target: int) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for j in units.size():
+		if units[j].peer_id == id and units[j].is_player:
+			_apply_cap_vote(j, target)
+
+
+func _apply_cap_vote(i: int, target: int) -> void:
+	if not cap_phase or i < 0 or i >= units.size() or target < 0 or target >= units.size():
+		return
+	if target == i or units[target].team != units[i].team or cap_vote[i] != -1:
+		return
+	cap_vote[i] = target
+	pick_send_t = 0.0
+
+
+## Votes counted: the most votes wins (a tie: one of them at random).
+func _choose_captains() -> void:
+	cap_phase = false
+	for t in 2:
+		var count := {}
+		var team := []
+		for j in units.size():
+			if units[j].team == t:
+				team.append(j)
+				var v: int = cap_vote[j]
+				if v >= 0:
+					count[v] = count.get(v, 0) + 1
+		if team.is_empty():
+			continue
+		var best := -1
+		var best_n := 0
+		var tied := []
+		for j in team:
+			var n: int = count.get(j, 0)
+			if n > best_n:
+				best_n = n
+				tied = [j]
+			elif n == best_n:
+				tied.append(j)
+		best = tied.pick_random()
+		captains[t] = best
+		if not units[best].is_player:
+			bot_pick_t[best] = randf_range(2.0, 5.0)
+		show_msg("%s team captain: %s" % [TEAM_NAMES[t], units[best].board_name], 3.0)
+	pick_left = OAM_PICK_TIME
+	pick_send_t = 0.0
+
+
+func _oam_tick(delta: float) -> void:
+	pick_elapsed += delta
+	if cap_phase:
+		cap_left -= delta
+		for j in units.size():   # bots vote for a teammate (never themselves)
+			if units[j].is_player or cap_vote[j] != -1:
+				continue
+			bot_pick_t[j] = bot_pick_t.get(j, 1.0) - delta
+			if bot_pick_t[j] <= 0:
+				var mates := []
+				for k in units.size():
+					if k != j and units[k].team == units[j].team:
+						mates.append(k)
+				if not mates.is_empty():
+					cap_vote[j] = mates.pick_random()
+		if cap_left <= 0 or not cap_vote.has(-1):
+			_choose_captains()
+	else:
+		pick_left -= delta
+		for t in 2:
+			var c: int = captains[t]
+			if c < 0 or picks[c][1]:
+				continue
+			if not units[c].is_player:   # a bot captain picks any Snatcher
+				bot_pick_t[c] = bot_pick_t.get(c, 2.0) - delta
+				if bot_pick_t[c] <= 0:
+					_oam_set(t, Abilities.LIST.keys().pick_random(), true)
+			if pick_left <= 0 and not picks[c][1]:   # time up: what the captain is on, or a random one
+				var ch: String = picks[c][0]
+				if not Abilities.LIST.has(ch):
+					ch = Abilities.LIST.keys().pick_random()
+				_oam_set(t, ch, true)
+		if picks.all(func(p): return p[1]) and pick_end < 0:
+			pick_end = 1.5
+	if together:
+		pick_send_t -= delta
+		if pick_send_t <= 0:
+			pick_send_t = 0.2
+			net_picks.rpc(picks, pick_left, pick_end, [cap_phase, cap_vote, captains, cap_left])
+	if pick_end >= 0:
+		pick_end -= delta
+		if pick_end <= 0:
+			if together:
+				net_pick_done.rpc(picks)
+			else:
+				_finish_picks(picks)

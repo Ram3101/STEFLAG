@@ -162,7 +162,7 @@ func _lock() -> void:
 	if mine[1]:
 		return
 	if mine[0] == "":
-		_say("Click a character first.")
+		_say("Click a Snatcher first.")
 	elif _taken_by(mine[0]) != "":
 		_say("A teammate already locked that one.")
 	else:
@@ -279,7 +279,7 @@ func _draw_ui() -> void:
 			ShopScreen.draw_ability_icon(ui, mine[0], Vector2(640, 300), Color(a.color, 0.8), 3.5)
 			_text(Vector2(440, 460), "3D model coming soon", 18, Color(1, 1, 1, 0.6), 400, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		_text(Vector2(440, 300), "Pick your character", 30, Color(1, 1, 1, 0.8), 400, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(440, 300), "Pick your Snatcher", 30, Color(1, 1, 1, 0.8), 400, HORIZONTAL_ALIGNMENT_CENTER)
 	# timer + LOCK IN
 	var left := maxi(0, ceili(game.pick_left))
 	ui.draw_colored_polygon(PackedVector2Array([Vector2(600, 556), Vector2(640, 528), Vector2(680, 556), Vector2(640, 594)]), Color(0, 0, 0, 0.6))
@@ -296,7 +296,7 @@ func _draw_ui() -> void:
 	elif msg_t > 0:
 		_text(Vector2(390, 680), msg, 18, Color(1, 0.75, 0.6), 500, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		_text(Vector2(390, 680), "Click a character, then LOCK IN (Enter)", 16, Color(1, 1, 1, 0.6), 500, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(390, 680), "Click a Snatcher, then LOCK IN (Enter)", 16, Color(1, 1, 1, 0.6), 500, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _wrap(s: String, n: int) -> Array:

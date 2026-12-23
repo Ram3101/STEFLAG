@@ -122,7 +122,7 @@ func _ready() -> void:
 	# CHARACTER SHOP at the top: buy characters with coins (you pick one before each match).
 	var shop := Button.new()
 	shop.text = "SHOP"
-	shop.tooltip_text = "Character shop"
+	shop.tooltip_text = "Snatcher shop"
 	shop.position = Vector2(330, 34)
 	shop.custom_minimum_size = Vector2(220, 56)
 	shop.add_theme_font_size_override("font_size", 22)

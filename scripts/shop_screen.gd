@@ -20,7 +20,7 @@ func _ready() -> void:
 	title.position = Vector2(90, 30)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)
-	var sub := _label("The 5 starter characters are free for everyone. New characters will come here. Pick who you play before each match.", 18)
+	var sub := _label("SNATCHERS: the 5 starter Snatchers are free for everyone. New Snatchers will come here. Pick your Snatcher before each match.", 18)
 	sub.position = Vector2(92, 98)
 	add_child(sub)
 	coins_lbl = _label("", 30)

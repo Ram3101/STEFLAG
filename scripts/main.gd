@@ -457,6 +457,35 @@ func _ready() -> void:
 			var ab: String = players[id].get("ability", "dash")
 			u.ability = ab if Abilities.LIST.has(ab) else "dash"
 			u.puppet = not is_host
+		# BOTS: ON in the room: bots take the empty places, up to 5 a team.
+		# Every computer adds the same bots in the same order; the host moves them.
+		if Engine.get_meta("fill_bots", false):
+			for t in 2:
+				var used := {}
+				var roles: Array = Abilities.TEAM_ROLES.duplicate()
+				for u in units:
+					if u.team == t:
+						used[u.ability] = true
+						roles.erase(u.role)
+				var n := 0
+				for id in ids:
+					if players[id].team == t:
+						n += 1
+				var i := 0
+				while n < 5:
+					var r: String = roles[i] if i < roles.size() else Abilities.TEAM_ROLES[i % Abilities.TEAM_ROLES.size()]
+					var ch := Abilities.char_for_role(r, 0)
+					for k in 8:   # a character nobody on the team has yet
+						ch = Abilities.char_for_role(r, k)
+						if not used.has(ch):
+							break
+					used[ch] = true
+					var b = _spawn(t, false, r)
+					b.ability = ch
+					b.puppet = not is_host
+					b.peer_id = -1   # nobody's keys: the host's AI plays it
+					n += 1
+					i += 1
 		if not is_host:
 			bullet_layer = Node2D.new()
 			bullet_layer.z_index = 4

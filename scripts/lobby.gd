@@ -34,6 +34,8 @@ var look_t := 0.0                      # friend: time until we ask again
 var look_left := 0.0                   # friend: time before we give up
 var map_choice := "Random"            # Together: the host picks the map (MAP button)
 var map_btn: Button
+var bots_on := false                   # Together: the host can fill empty places with bots (BOTS button)
+var bots_btn: Button
 var ranked := false                    # Ranking mode: find a room near your rank
 var room_rank := 0                     # ranked host: the rank of this room
 var top: HBoxContainer
@@ -93,6 +95,14 @@ func _ready() -> void:
 	map_btn.pressed.connect(_next_map)
 	add_child(map_btn)
 
+	# BOTS: the host can fill the empty places (up to 5 a team) with bots.
+	bots_btn = _button("BOTS: OFF", Color(0.6, 0.6, 0.65), Vector2(240, 56))
+	bots_btn.position = Vector2(470, 630)
+	bots_btn.add_theme_font_size_override("font_size", 18)
+	bots_btn.tooltip_text = "Click to add bots when you don't have 5 players a team (the host chooses)"
+	bots_btn.pressed.connect(_toggle_bots)
+	add_child(bots_btn)
+
 	board = HBoxContainer.new()
 	board.position = Vector2(30, 154)
 	board.add_theme_constant_override("separation", 4)
@@ -118,6 +128,7 @@ func _ready() -> void:
 	_show_map()
 	if ranked:
 		map_btn.visible = false   # ranked: always a random map
+		bots_btn.visible = false  # ranked: real players only
 		top.visible = false   # no Room ID in ranked: the game finds a match
 		_find_ranked()
 
@@ -440,7 +451,30 @@ func set_map(m: String) -> void:
 	_show_map()
 
 
+func _toggle_bots() -> void:
+	var in_room := multiplayer.multiplayer_peer != null and not players.is_empty()
+	if in_room and not multiplayer.is_server():
+		status.text = "Only the host can add bots."
+		return
+	if in_room:
+		set_bots.rpc(not bots_on)
+	else:
+		bots_on = not bots_on
+		_show_map()
+
+
+@rpc("authority", "reliable", "call_local")
+func set_bots(on: bool) -> void:
+	bots_on = on
+	_show_map()
+
+
 func _show_map() -> void:
+	if bots_btn:
+		bots_btn.text = "BOTS: ON" if bots_on else "BOTS: OFF"
+		bots_btn.modulate = Color(0.55, 1.0, 0.6) if bots_on else Color(1, 1, 1)
+		var cl: bool = multiplayer.multiplayer_peer != null and not multiplayer.is_server() and not players.is_empty()
+		bots_btn.modulate.a = 0.75 if cl else 1.0
 	if map_btn:
 		map_btn.text = "MAP: " + map_choice
 		var client: bool = multiplayer.multiplayer_peer != null and not multiplayer.is_server() and not players.is_empty()
@@ -454,7 +488,8 @@ func sync_players(p: Dictionary) -> void:
 
 
 @rpc("authority", "reliable", "call_local")
-func start_game(p: Dictionary, map: String) -> void:
+func start_game(p: Dictionary, map: String, bots := false) -> void:
+	Engine.set_meta("fill_bots", bots)   # fill the empty places with bots
 	Engine.set_meta("map_name", map)   # the map the host picked (or a random one)
 	Engine.set_meta("mode", "together")
 	Engine.set_meta("net_players", p)
@@ -467,7 +502,7 @@ func _start() -> void:
 		var m := map_choice
 		if m == "Random" or ranked:
 			m = preload("res://scripts/main.gd").MAPS.keys().pick_random()
-		start_game.rpc(players, m)
+		start_game.rpc(players, m, bots_on and not ranked)
 
 
 func _leave_room() -> void:
@@ -529,7 +564,7 @@ func _rebuild() -> void:
 		c.queue_free()
 	board.add_child(_column(RED))
 	board.add_child(_column(BLUE))
-	# Only the host can start. They can start any time, even alone. No bots in Together.
+	# Only the host can start. They can start any time, even alone (BOTS: ON fills the empty places).
 	start_btn.visible = multiplayer.is_server() and players.size() > 0
 	start_btn.disabled = false
 

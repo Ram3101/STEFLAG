@@ -2686,6 +2686,9 @@ func _update_critters(delta: float) -> void:
 	for c in critters:
 		c[5] = maxf(c[5] - delta, 0.0)
 		c[6] -= delta
+		if c[1] == "decoy":   # ANNIE's ghostly decoys: stand, then dart a little
+			_decoy_tick(c, delta)
+			continue
 		if c[1] == "siphon" or c[1] == "camera" or c[1] == "clone":   # ASSOX's eyes and ANNIE's clones stay where they are
 			_eye_tick(c)
 			continue
@@ -2739,7 +2742,7 @@ func hit_critter(p: Vector2, h: float, team: int, dmg: int, shooter = null) -> b
 	for c in critters:
 		if c[1] == "camera" and not c[7]:
 			continue   # a closed camera is hidden
-		var top := 2.2 if (c[1] == "siphon" or c[1] == "camera" or c[1] == "clone") else 1.0
+		var top := 2.2 if (c[1] == "siphon" or c[1] == "camera" or c[1] == "clone" or c[1] == "decoy") else 1.0
 		if h > top:
 			continue
 		if c[2] != team and c[3] > 0 and p.distance_to(c[0]) < 16.0:
@@ -2778,6 +2781,63 @@ func _clone_burst(c: Array) -> void:
 			continue
 		if k == shooter or u.global_position.distance_to(c[0]) < CLONE_BLIND_R:
 			u.blind_t = maxf(u.blind_t, CLONE_BLIND)
+
+
+## ANNIE's X: ghostly decoys appear around her to bait fire.
+## [position, "decoy", team, hp, owner index, next move timer, life, look angle, dart time left]
+const DECOY_COUNT := 6
+const DECOY_LIFE := 10.0
+const DECOY_DART := 320.0     # px/s when a decoy darts
+
+
+func annie_decoys(u) -> void:
+	if together and not is_host:
+		return
+	var i := units.find(u)
+	critters = critters.filter(func(c): return not (c[1] == "decoy" and c[4] == i))
+	var made := 0
+	var tries := 0
+	while made < DECOY_COUNT and tries < 60:
+		tries += 1
+		var p: Vector2 = u.global_position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(70.0, 230.0)
+		if not is_free(p):
+			continue
+		critters.append([p, "decoy", u.team, 1, i, randf_range(0.3, 1.5), DECOY_LIFE, u.aim_dir.angle() + randf_range(-0.8, 0.8), 0.0])
+		made += 1
+	zones.append([u.global_position, "flash", u.team, 0.3, 99.0])
+	on_ability_used(u)
+
+
+func _decoy_tick(c: Array, delta: float) -> void:
+	if c[8] > 0:   # darting
+		c[8] -= delta
+		var step: Vector2 = Vector2.RIGHT.rotated(c[7]) * DECOY_DART * delta
+		if is_free(c[0] + step):
+			c[0] += step
+		else:
+			c[8] = 0.0
+	elif c[5] <= 0:   # pick the next move: dart across, or stand still and look around
+		if randf() < 0.55:
+			c[7] = randf() * TAU
+			c[8] = randf_range(0.3, 0.6)
+		else:
+			c[7] += randf_range(-1.2, 1.2)
+		c[5] = randf_range(0.8, 1.8)
+
+
+## Bots: the closest clone or decoy of the other team they would shoot at (or null).
+func nearest_decoy(u, max_dist: float):
+	if u.blind_t > 0:
+		return null
+	var best = null
+	var bd := max_dist
+	for c in critters:
+		if (c[1] == "clone" or c[1] == "decoy") and c[2] != u.team and c[3] > 0:
+			var d: float = u.global_position.distance_to(c[0])
+			if d < bd and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(u.global_position, c[0], 2)).is_empty():
+				bd = d
+				best = c[0]
+	return best
 
 
 ## ANNIE's Q: a piece of the shadow trail. [position, "darkstep", team, life, tick, owner index]

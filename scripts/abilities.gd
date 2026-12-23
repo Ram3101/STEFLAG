@@ -30,9 +30,9 @@ const LIST := {
 	"wolf":   {"char": "FENIR", "role": "attack", "name": "FRENZY + SCENT", "price": 1850, "cd": 10.0, "time": 5.0, "color": Color(0.9, 0.25, 0.25),
 			"keys": true, "cd2": 10.0, "f_name": "BLOOD FRENZY", "q_name": "BLOOD SCENT", "x_name": "WOLF FORM", "x_short": "WOLF",
 			"desc": "F: pay 18 HP, much faster moving and shooting for 5 s, a kill or assist gives the HP back (10 s).  Q: track enemy footprints, see them through walls every 2 s, faster in pursuit (10 s).  X: become the wolf until its 250 HP are gone: claws, F feral leap over walls, Q savage rend with bleeding (8 kills)."},
-	"ninja":  {"char": "ANNIE", "role": "help", "name": "CLONE + DARK STEP", "price": 1850, "cd": 10.0, "time": 0.0, "color": Color(0.45, 0.5, 0.95),
-			"keys": true, "cd2": 12.0, "f_name": "CLONE", "q_name": "DARK STEP", "x_name": "SOON", "x_short": "SOON",
-			"desc": "F: a clone of you stays until an enemy shoots it, then it explodes and blinds them (10 s).  Q: dark step, very fast for 5 s with a shadow trail, enemies it touches lose 25 HP, Q again to stop (12 s).  X: coming soon."},
+	"ninja":  {"char": "ANNIE", "role": "help", "name": "CLONE + DARK STEP + DECOYS", "price": 1850, "cd": 10.0, "time": 0.0, "color": Color(0.45, 0.5, 0.95),
+			"keys": true, "cd2": 12.0, "f_name": "CLONE", "q_name": "DARK STEP", "x_name": "GHOST DECOYS", "x_short": "DECOYS",
+			"desc": "F: a clone of you stays until an enemy shoots it, then it explodes and blinds them (10 s).  Q: dark step, very fast for 5 s with a shadow trail, enemies it touches lose 25 HP, Q again to stop (12 s).  X: 6 ghostly decoys of you appear around you for 10 s, standing or darting, to bait enemy fire (8 kills)."},
 }
 const START_COINS := 300
 ## Free for every player (newbies too). New characters added later go to the shop.

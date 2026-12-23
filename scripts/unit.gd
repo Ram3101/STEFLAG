@@ -558,7 +558,7 @@ func _player_control() -> void:
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water" and ability != "ninja":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -566,6 +566,9 @@ func _player_control() -> void:
 			elif ability == "eyes":   # ASSOX: the ocular arena (only if enemies are close)
 				if game.assox_domain(self):
 					ult_kills = 0
+			elif ability == "ninja":   # ANNIE: ghostly decoys
+				ult_kills = 0
+				game.annie_decoys(self)
 			elif ability == "nature":   # NAYAR: the ancient grove
 				ult_kills = 0
 				game.nayar_grove(self)
@@ -877,7 +880,13 @@ func _bot_control(delta: float) -> void:
 	velocity = to.normalized() * speed if to.length() > 4 else Vector2.ZERO
 
 	var enemy = game.nearest_visible_enemy(self, 380.0)
-	if enemy:
+	var bait = game.nearest_decoy(self, 380.0)   # ANNIE's clones and decoys fool the bots
+	if bait != null and (enemy == null or global_position.distance_to(bait) < global_position.distance_to(enemy.global_position)):
+		aim_dir = (bait - global_position).normalized()
+		if fire_cd <= 0:
+			_shoot(aim_dir.rotated(randf_range(-0.12, 0.12)))
+			fire_cd = randf_range(0.45, 0.75)
+	elif enemy:
 		var dist := global_position.distance_to(enemy.global_position)
 		var lead: Vector2 = enemy.velocity * (dist / BulletScript.SPEED) * 0.6
 		aim_dir = (enemy.global_position + lead - global_position).normalized()

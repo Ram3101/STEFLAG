@@ -929,11 +929,13 @@ func _make_critter(kind: String) -> Node3D:
 	var eye := _mat(Color(0.05, 0.05, 0.05))
 	var glow := _nglow(Color(0.45, 1.0, 0.4), 0.6)
 	match kind:
-		"clone":   # ANNIE's clone: looks just like her
+		"clone", "decoy":   # ANNIE's clone and ghostly decoys: look just like her
 			var am = AnnieModel.new()
 			am.scale = Vector3.ONE * 0.55
 			am.rotation_degrees.y = 90   # the model faces +Z, the game faces +X
 			body.add_child(am)
+			_lighten(am, 0.0)
+			_merge_parts(am)
 			am.animate(0.016, 0.0, false)
 		"siphon":
 			_eye_ball(body, 0.32).position.y = 1.5
@@ -1035,6 +1037,14 @@ func _refresh_critters() -> void:
 		if c[1] == "clone":   # stands still, looking where Annie looked
 			n.get_child(1).visible = false
 			body.rotation.y = -float(c[7])
+			continue
+		if c[1] == "decoy":   # ANNIE's decoys: run when they dart, stand and look around otherwise
+			n.get_child(1).visible = false
+			n.rotation.y = 0.0
+			body.rotation.y = -float(c[7])
+			var am: Node3D = body.get_child(0)
+			if am.has_method("animate"):
+				am.animate(get_process_delta_time(), 10.0 if float(c[8]) > 0 else 0.0, false)
 			continue
 		if c[1] == "siphon" or c[1] == "camera":   # ASSOX's eyes: float and look around
 			n.get_child(1).visible = false   # no ring on the ground

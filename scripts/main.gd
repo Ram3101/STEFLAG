@@ -726,11 +726,14 @@ func _physics_process(delta: float) -> void:
 		_send_state()
 	if game_over:
 		return
-	match_time -= delta
+	match_time = maxf(match_time - delta, 0.0)
 	if match_time <= 0:
-		match_time = 0
-		_end_match(-1)   # time is up and nobody reached 10: DRAW
-		return
+		# time is up and nobody reached 10: everyone votes DRAW or CONTINUE
+		if vote_t <= 0:
+			_start_vote()
+		_update_vote(delta)
+		if game_over:
+			return
 	_update_potions(delta)
 	for f in flags:
 		if f.state == "dropped":
@@ -860,6 +863,7 @@ func _record_stats(word: String) -> void:
 			var pair := _mvp_pair()
 			var result: String = {"VICTORY": "win", "DEFEAT": "loss"}.get(word, "draw")
 			Profile.record_match(result, u.kills, u.deaths, u.assists, u.caps, pair[0] == u, pair[1] == u)
+			_give_sf(result)
 			return
 
 
@@ -1436,6 +1440,8 @@ func _draw_top_bar() -> void:
 	top_bar.draw_string(f, Vector2(box.end.x - 58, 38), str(score[1]), HORIZONTAL_ALIGNMENT_CENTER, 50, 30, TEAM_COLORS[1].lightened(0.3))
 	top_bar.draw_string(f, Vector2(cx - 50, 30), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, 100, 24, Color.WHITE)
 	top_bar.draw_string(f, Vector2(cx - 50, 46), "first to %d" % WIN_SCORE, HORIZONTAL_ALIGNMENT_CENTER, 100, 11, Color(1, 1, 1, 0.6))
+	if vote_t > 0 and not game_over:
+		_draw_vote_panel(cx)
 	for team in 2:
 		var list := units.filter(func(u): return u.team == team and not u.gone)
 		for i in list.size():
@@ -1898,6 +1904,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and _recall_key(event.physical_keycode):
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and vote_t > 0 and my_vote == 0 and not game_over \
+			and (event.physical_keycode == KEY_Y or event.physical_keycode == KEY_N):
+		_cast_vote(event.physical_keycode == KEY_Y)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		# R works only when the game is over.
 		if event.physical_keycode == KEY_R and game_over:
@@ -2131,7 +2142,7 @@ func _send_state() -> void:
 	var wv := []
 	for w in waves:
 		wv.append([w[0], w[1], w[2], w[3]])
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round]])
 
 
 ## Friend: draw what the host sent.
@@ -2205,6 +2216,13 @@ func net_state(st: Array) -> void:
 		waves = st[10]
 	if st.size() > 11:
 		critters = st[11]
+	if st.size() > 12:
+		vote_t = st[12][0]
+		vote_draw = st[12][1]
+		vote_cont = st[12][2]
+		if st[12][3] != vote_round:   # a new vote started: I can vote again
+			vote_round = st[12][3]
+			my_vote = 0
 	for i in mini(potions.size(), st[5].size()):
 		potions[i].wait = st[5][i]
 	queue_redraw()
@@ -3597,3 +3615,117 @@ func _finish_picks(p: Array) -> void:
 	if pick_screen:
 		pick_screen.queue_free()
 		pick_screen = null
+
+
+# ---------------- DRAW VOTE ----------------
+# At 10:00 with no winner, every player (and bot) votes DRAW or CONTINUE.
+# 3 or more DRAW votes = the match ends as a draw. Otherwise 3 more minutes, then vote again.
+const VOTE_TIME := 15.0
+const DRAW_VOTES := 3
+const EXTRA_TIME := 180.0
+var vote_t := 0.0        # > 0 while the vote is open (synced to friends)
+var vote_draw := 0
+var vote_cont := 0
+var vote_round := 0      # goes up each new vote, so friends can vote again
+var votes := {}          # host: unit index -> true (draw) / false (continue)
+var my_vote := 0         # this computer: 0 not voted, 1 DRAW, 2 CONTINUE
+
+
+func _start_vote() -> void:
+	vote_t = VOTE_TIME
+	vote_round += 1
+	votes = {}
+	vote_draw = 0
+	vote_cont = 0
+	my_vote = 0
+	for i in units.size():
+		var u = units[i]
+		if not u.is_player and not u.gone:   # bots vote by themselves
+			votes[i] = randf() < 0.5
+	_count_votes()
+	show_msg("TIME UP!  Vote:  Y = DRAW   N = CONTINUE", 4.0)
+
+
+func _count_votes() -> void:
+	vote_draw = 0
+	vote_cont = 0
+	for k in votes:
+		if votes[k]:
+			vote_draw += 1
+		else:
+			vote_cont += 1
+
+
+func _update_vote(delta: float) -> void:
+	vote_t -= delta
+	var voters := units.filter(func(u): return not u.gone).size()
+	if vote_draw >= DRAW_VOTES and (vote_t <= 0 or vote_draw + vote_cont >= voters):
+		vote_t = 0.0
+		_end_match(-1)   # DRAW
+	elif vote_t <= 0 or vote_draw + vote_cont >= voters:
+		vote_t = 0.0
+		match_time = EXTRA_TIME
+		show_msg("Not enough DRAW votes (%d/%d): 3 more minutes!" % [vote_draw, DRAW_VOTES], 4.0)
+
+
+## Y / N on this computer.
+func _cast_vote(draw: bool) -> void:
+	my_vote = 1 if draw else 2
+	if is_host:
+		var me = _local_unit()
+		if me != null:
+			_host_vote(units.find(me), draw)
+	else:
+		net_vote.rpc_id(1, draw)
+
+
+@rpc("any_peer", "reliable")
+func net_vote(draw: bool) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for i in units.size():
+		if units[i].is_player and units[i].peer_id == id:
+			_host_vote(i, draw)
+			return
+
+
+func _host_vote(i: int, draw: bool) -> void:
+	if vote_t <= 0 or i < 0 or votes.has(i):
+		return
+	votes[i] = draw
+	_count_votes()
+
+
+func _draw_vote_panel(cx: float) -> void:
+	var f := ThemeDB.fallback_font
+	var box := Rect2(cx - 210, 80, 420, 92)
+	top_bar.draw_rect(box, Color(0.04, 0.05, 0.09, 0.9))
+	top_bar.draw_rect(box, Color(1.0, 0.82, 0.3), false, 2.0)
+	top_bar.draw_string(f, Vector2(box.position.x, 104), "TIME UP!  DRAW OR CONTINUE?   %ds" % ceili(vote_t), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 18, Color(1.0, 0.85, 0.35))
+	top_bar.draw_string(f, Vector2(box.position.x, 130), "DRAW  %d / %d          CONTINUE  %d" % [vote_draw, DRAW_VOTES, vote_cont], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 17, Color.WHITE)
+	var hint := "Y = DRAW      N = CONTINUE"
+	if my_vote == 1:
+		hint = "You voted DRAW"
+	elif my_vote == 2:
+		hint = "You voted CONTINUE"
+	top_bar.draw_string(f, Vector2(box.position.x, 158), hint, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 16, Color(0.7, 0.9, 1.0))
+
+
+## SF after a match: Normal win 50 / draw 25 / loss 10, Ranked win 100 / draw 50 / loss 25.
+func _give_sf(result: String) -> void:
+	var table := {}
+	if together and Engine.get_meta("ranked", false):
+		table = {"win": 100, "draw": 50, "loss": 25}
+	elif Engine.get_meta("normal", false):
+		table = {"win": 50, "draw": 25, "loss": 10}
+	if table.is_empty():
+		return
+	var sf: int = table[result]
+	Abilities.add_coins(sf)
+	var line := "+%d SF   (you have %d SF)" % [sf, Abilities.my_coins()]
+	if rp_label.text == "":
+		rp_label.text = line
+		rp_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	else:
+		rp_label.text += "\n" + line

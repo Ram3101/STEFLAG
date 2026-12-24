@@ -60,6 +60,7 @@ func setup(g) -> void:
 		"Jungle": [Color(0.55, 0.75, 0.7), Color(0.75, 0.9, 0.7), 0.55, Color(0.45, 0.62, 0.5), 0.022, 1.0, Color(1.0, 0.95, 0.8)],
 		"Underground Station": [Color(0.04, 0.05, 0.07), Color(0.85, 0.92, 1.0), 0.75, Color(0.12, 0.14, 0.18), 0.02, 0.25, Color(0.9, 0.95, 1.0)],
 		"Crystal Cave": [Color(0.02, 0.02, 0.04), Color(0.6, 0.65, 0.9), 0.75, Color(0.06, 0.06, 0.12), 0.025, 0.15, Color(0.6, 0.7, 1.0)],
+		"Village": [Color(0.62, 0.78, 0.95), Color(0.95, 0.9, 0.8), 0.6, Color(0.75, 0.82, 0.85), 0.01, 1.15, Color(1.0, 0.92, 0.78)],
 		"Japan Town": [Color(0.98, 0.68, 0.6), Color(1.0, 0.86, 0.84), 0.62, Color(0.95, 0.74, 0.7), 0.013, 1.0, Color(1.0, 0.85, 0.7)],
 		"Floating Island City": [Color(0.55, 0.78, 1.0), Color(0.9, 0.95, 1.0), 0.7, Color(0.78, 0.88, 1.0), 0.008, 1.2, Color(1.0, 0.98, 0.92)],
 		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
@@ -169,6 +170,8 @@ func _build_map() -> void:
 		_cave_floor(img, cols, rows)
 	elif game.map_name == "Japan Town":
 		_japan_floor(img, cols, rows)
+	elif game.map_name == "Village":
+		_village_floor(img, cols, rows)
 	elif game.map_name == "Floating Island City":
 		img.convert(Image.FORMAT_RGBA8)
 		_sky_floor(img, cols, rows)
@@ -208,6 +211,8 @@ func _build_map() -> void:
 		_build_cave()
 	elif game.map_name == "Japan Town":
 		_build_japan()
+	elif game.map_name == "Village":
+		_build_village()
 	elif game.map_name == "Floating Island City":
 		_build_sky()
 	else:
@@ -2319,6 +2324,254 @@ func _japan_floor(img: Image, cols: int, rows: int) -> void:
 				if rng.randf() < 0.004:
 					col = Color(1.0, 0.72, 0.8)   # cherry petals on the ground
 			img.set_pixel(x, y, col)
+
+
+# ---------- VILLAGE: grass, dirt roads, timber houses and a blacksmith's workshop ----------
+func _village_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 52
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col: Color
+			var road: bool = t.y in [1, 2, 8, 12, 13, 20, 21, 22, 23, 30, 31, 35, 41, 42] or t.x in [11, 12, 19, 24, 25, 31, 32, 39, 40, 47, 48, 54, 55, 60, 67, 68]
+			if (t.x <= 10 or t.x >= cols - 11) and t.y >= 14 and t.y <= rows - 15:
+				col = Color(0.5, 0.35, 0.2) if y % 4 != 0 else Color(0.36, 0.24, 0.13)   # wooden floor in the camps
+			elif t.x >= 33 and t.x <= cols - 34 and t.y >= 15 and t.y <= rows - 16:
+				col = Color(0.42, 0.4, 0.38).darkened(rng.randf() * 0.15)   # cobbles in the workshop
+				if x % 5 == 0 or y % 5 == 0:
+					col = col.darkened(0.3)
+				if rng.randf() < 0.01:
+					col = Color(0.1, 0.09, 0.08)   # soot
+			elif road:
+				col = Color(0.55, 0.43, 0.3).darkened(rng.randf() * 0.12)   # dirt road
+				if rng.randf() < 0.02:
+					col = Color(0.45, 0.42, 0.38)   # pebbles
+			else:
+				col = Color(0.36, 0.55, 0.24).darkened(rng.randf() * 0.18)   # grass
+				if rng.randf() < 0.006:
+					col = [Color(1, 0.9, 0.3), Color(1, 1, 1), Color(0.85, 0.4, 0.8)][rng.randi() % 3]   # flowers
+			img.set_pixel(x, y, col)
+
+
+func _build_village() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var solid := []
+	var roof := []
+	var glow := []
+	var leaves := []
+	var round := []   # barrels, well, wheels, logs (cylinders)
+	var plaster := [Color(0.93, 0.88, 0.76), Color(0.9, 0.84, 0.7), Color(0.95, 0.92, 0.84)]
+	var roofs := [Color(0.55, 0.25, 0.16), Color(0.45, 0.3, 0.2), Color(0.62, 0.5, 0.3)]
+	var beam := Color(0.3, 0.2, 0.12)
+	var posts := []
+	var forges := []
+	for g in _deco_groups("WFHKYQCROXNPT"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		var mid := Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0)
+		match ch:
+			"W":   # stone wall with a wooden walk on top
+				solid.append(_rect_item(r, 2.2, Color(0.55, 0.53, 0.5)))
+				solid.append(_rect_item(r, 0.25, Color(0.42, 0.4, 0.38), 2.2, -0.15))
+				roof.append(_rect_item(r, 0.12, Color(0.4, 0.28, 0.16), 2.45, -0.1))
+			"F":   # pointed log palisade around the camps
+				for i in range(0, max(r.size.x, r.size.y)):
+					var cell := r.position + (Vector2i(i, 0) if r.size.x >= r.size.y else Vector2i(0, i))
+					var lp := Vector3(cell.x + 0.5, 0, cell.y + 0.5)
+					round.append([Transform3D(Basis().scaled(Vector3(0.8, 2.4, 0.8)), lp + Vector3(0, 1.2, 0)), Color(0.45, 0.3, 0.17)])
+					roof.append([Transform3D(Basis(Vector3.UP, 0.78) * Basis.from_scale(Vector3(0.45, 0.4, 0.45)), lp + Vector3(0, 2.55, 0)), Color(0.38, 0.25, 0.14)])
+				solid.append(_rect_item(r, 0.16, Color(0.35, 0.22, 0.12), 1.6, 0.55))
+			"H":   # timber-frame house: plaster walls, dark beams, pitched roof, warm windows
+				var h := 2.8 if rng.randf() < 0.55 else 4.4
+				var c: Color = plaster[rng.randi() % plaster.size()]
+				solid.append(_rect_item(r, h, c))
+				solid.append(_rect_item(r, 0.6, Color(0.5, 0.48, 0.45), 0.0, -0.06))   # stone footing
+				for cx in [r.position.x, r.end.x]:
+					for cz in [r.position.y, r.end.y]:
+						solid.append([Transform3D(Basis().scaled(Vector3(0.22, h, 0.22)), Vector3(cx, h / 2.0, cz)), beam])
+				solid.append(_rect_item(r, 0.2, beam, h - 0.2, -0.05))
+				if h > 3.0:
+					solid.append(_rect_item(r, 0.18, beam, 2.2, -0.05))
+				# diagonal braces on the long sides
+				for zf in [r.position.y - 0.03, r.end.y + 0.03]:
+					for i in range(0, r.size.x, 2):
+						solid.append([Transform3D(Basis(Vector3.FORWARD, 0.8) * Basis.from_scale(Vector3(0.14, 1.5, 0.05)), Vector3(r.position.x + i + 0.7, 1.4, zf)), beam])
+				var floors := [1.3] if h < 3.0 else [1.3, 3.2]
+				for wy in floors:
+					for i in r.size.x:
+						if i % 2 == 0:
+							for zf in [r.position.y - 0.03, r.end.y + 0.03]:
+								glow.append([Transform3D(Basis().scaled(Vector3(0.5, 0.55, 0.04)), Vector3(r.position.x + i + 0.5, wy + 0.3, zf)), Color(1.0, 0.8, 0.45)])
+				# pitched roof: steps getting narrower, with overhang
+				var along_x: bool = r.size.x >= r.size.y
+				var span: float = float(r.size.y if along_x else r.size.x) + 0.8
+				var length: float = float(r.size.x if along_x else r.size.y) + 0.8
+				var rc: Color = roofs[rng.randi() % roofs.size()]
+				for k in 6:
+					var w := span * (1.0 - k / 6.0)
+					var sz := Vector3(length, 0.32, w) if along_x else Vector3(w, 0.32, length)
+					roof.append([Transform3D(Basis().scaled(sz), mid + Vector3(0, h + 0.16 + k * 0.3, 0)), rc.darkened(k * 0.03)])
+				if rng.randf() < 0.6:   # chimney
+					solid.append([Transform3D(Basis().scaled(Vector3(0.5, 2.2, 0.5)), mid + Vector3(r.size.x * 0.25, h + 1.1, 0)), Color(0.5, 0.35, 0.28)])
+				# door
+				solid.append([Transform3D(Basis().scaled(Vector3(0.8, 1.7, 0.06)), Vector3(mid.x, 0.85, r.end.y + 0.04)), Color(0.35, 0.22, 0.12)])
+			"K":   # leafy tree
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				round.append([Transform3D(Basis().scaled(Vector3(0.5, 2.6, 0.5)), p + Vector3(0, 1.3, 0)), Color(0.38, 0.26, 0.17)])
+				for k in 6:
+					var off := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(2.6, 4.0), rng.randf_range(-1.0, 1.0))
+					var sz := rng.randf_range(1.4, 2.1)
+					leaves.append([Transform3D(Basis().scaled(Vector3(sz, sz * 0.85, sz)), p + off), Color(0.25, 0.5, 0.2).lerp(Color(0.45, 0.65, 0.25), rng.randf())])
+			"Y":   # haystack
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				leaves.append([Transform3D(Basis().scaled(Vector3(1.3, 1.5, 1.3)), p + Vector3(0, 0.6, 0)), Color(0.88, 0.75, 0.38)])
+				leaves.append([Transform3D(Basis().scaled(Vector3(0.9, 1.0, 0.9)), p + Vector3(0, 1.2, 0)), Color(0.92, 0.8, 0.42)])
+			"Q":   # stone well with a little roof
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				round.append([Transform3D(Basis().scaled(Vector3(1.0, 0.9, 1.0)), p + Vector3(0, 0.45, 0)), Color(0.55, 0.55, 0.52)])
+				round.append([Transform3D(Basis().scaled(Vector3(0.75, 0.05, 0.75)), p + Vector3(0, 0.88, 0)), Color(0.2, 0.35, 0.5)])
+				for s in [-1, 1]:
+					solid.append([Transform3D(Basis().scaled(Vector3(0.1, 1.9, 0.1)), p + Vector3(s * 0.45, 1.3, 0)), beam])
+				roof.append([Transform3D(Basis().scaled(Vector3(1.3, 0.12, 1.1)), p + Vector3(0, 2.3, 0)), Color(0.55, 0.25, 0.16)])
+				round.append([Transform3D(Basis().scaled(Vector3(0.22, 0.25, 0.22)), p + Vector3(0, 1.4, 0)), Color(0.45, 0.32, 0.2)])
+			"C":   # wooden hand cart
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				solid.append([Transform3D(Basis().scaled(Vector3(1.0, 0.35, 0.8)), p + Vector3(0, 0.6, 0)), Color(0.5, 0.34, 0.2)])
+				solid.append([Transform3D(Basis().scaled(Vector3(0.05, 0.05, 1.6)), p + Vector3(0.2, 0.5, -1.0)), Color(0.45, 0.3, 0.18)])
+				for s in [-1, 1]:
+					round.append([Transform3D(Basis(Vector3.FORWARD, PI / 2) * Basis.from_scale(Vector3(0.75, 0.08, 0.75)), p + Vector3(s * 0.55, 0.38, 0)), Color(0.32, 0.22, 0.13)])
+				leaves.append([Transform3D(Basis().scaled(Vector3(0.8, 0.4, 0.6)), p + Vector3(0, 0.85, 0)), Color(0.85, 0.5, 0.2)])   # pumpkins
+			"R":   # barrels
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				for o in [Vector3(-0.22, 0, -0.2), Vector3(0.24, 0, 0.1), Vector3(-0.1, 0, 0.3)]:
+					round.append([Transform3D(Basis().scaled(Vector3(0.5, 0.85, 0.5)), p + o + Vector3(0, 0.42, 0)), Color(0.5, 0.33, 0.18)])
+					round.append([Transform3D(Basis().scaled(Vector3(0.52, 0.05, 0.52)), p + o + Vector3(0, 0.65, 0)), Color(0.25, 0.25, 0.27)])
+			"T":   # torch on a post
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				solid.append([Transform3D(Basis().scaled(Vector3(0.15, 1.9, 0.15)), p + Vector3(0, 0.95, 0)), beam])
+				glow.append([Transform3D(Basis().scaled(Vector3(0.25, 0.35, 0.25)), p + Vector3(0, 2.05, 0)), Color(1.0, 0.6, 0.2)])
+			"O":   # blacksmith's forge: stone hearth, glowing coals, tall chimney
+				forges.append(r)
+				solid.append(_rect_item(r, 1.0, Color(0.42, 0.38, 0.35)))
+				solid.append(_rect_item(r, 0.15, Color(0.3, 0.28, 0.27), 1.0, -0.1))
+				glow.append(_rect_item(r, 0.08, Color(1.0, 0.45, 0.1), 1.05, 0.35))
+			"X":   # quenching trough with water
+				solid.append(_rect_item(r, 0.7, Color(0.42, 0.28, 0.16), 0.0, 0.15))
+				glow.append(_rect_item(r, 0.04, Color(0.25, 0.45, 0.6), 0.68, 0.3))
+			"N":   # anvil on a tree stump
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				round.append([Transform3D(Basis().scaled(Vector3(0.7, 0.55, 0.7)), p + Vector3(0, 0.27, 0)), Color(0.45, 0.32, 0.2)])
+				solid.append([Transform3D(Basis().scaled(Vector3(0.35, 0.22, 0.3)), p + Vector3(0, 0.66, 0)), Color(0.16, 0.16, 0.18)])
+				solid.append([Transform3D(Basis().scaled(Vector3(0.75, 0.16, 0.32)), p + Vector3(0, 0.85, 0)), Color(0.2, 0.2, 0.22)])
+				solid.append([Transform3D(Basis(Vector3.UP, 0.4) * Basis.from_scale(Vector3(0.08, 0.08, 0.45)), p + Vector3(0.1, 0.97, 0)), Color(0.4, 0.28, 0.18)])   # hammer
+			"P":
+				posts.append(r.position)
+	# the workshop: one big open shed over the forges, on 4 thick posts
+	if posts.size() >= 2:
+		var lo := Vector2(posts[0])
+		var hi := Vector2(posts[0])
+		for p in posts:
+			lo = lo.min(Vector2(p))
+			hi = hi.max(Vector2(p))
+		var a := Vector3(lo.x + 0.5, 0, lo.y + 0.5)
+		var b := Vector3(hi.x + 0.5, 0, hi.y + 0.5)
+		for p in posts:
+			solid.append([Transform3D(Basis().scaled(Vector3(0.6, 4.0, 0.6)), Vector3(p.x + 0.5, 2.0, p.y + 0.5)), beam])
+		var c := (a + b) / 2.0
+		var sw := b.x - a.x + 1.6
+		var sd := b.z - a.z + 1.6
+		solid.append([Transform3D(Basis().scaled(Vector3(sw, 0.3, 0.3)), Vector3(c.x, 4.0, a.z)), beam])
+		solid.append([Transform3D(Basis().scaled(Vector3(sw, 0.3, 0.3)), Vector3(c.x, 4.0, b.z)), beam])
+		solid.append([Transform3D(Basis().scaled(Vector3(0.3, 0.3, sd)), Vector3(a.x, 4.0, c.z)), beam])
+		solid.append([Transform3D(Basis().scaled(Vector3(0.3, 0.3, sd)), Vector3(b.x, 4.0, c.z)), beam])
+		for k in 5:   # roof planks rising to the middle
+			var w := sw * (1.0 - k / 5.0)
+			roof.append([Transform3D(Basis().scaled(Vector3(w, 0.3, sd)), Vector3(c.x, 4.3 + k * 0.32, c.z)), Color(0.38, 0.27, 0.18).darkened(k * 0.04)])
+		# sign over the street side
+		solid.append([Transform3D(Basis().scaled(Vector3(2.4, 0.7, 0.08)), Vector3(c.x, 3.3, a.z - 0.1)), Color(0.42, 0.28, 0.15)])
+		glow.append([Transform3D(Basis().scaled(Vector3(1.2, 0.3, 0.02)), Vector3(c.x, 3.3, a.z - 0.15)), Color(0.95, 0.75, 0.35)])
+		# weapon racks along the open sides: swords, axes, a grindstone
+		for z in [a.z + 1.2, b.z - 1.2]:
+			for s in [-1, 1]:
+				var rx: float = c.x + s * (sw / 2.0 - 1.3)
+				solid.append([Transform3D(Basis().scaled(Vector3(1.6, 0.1, 0.12)), Vector3(rx, 1.2, z)), beam])
+				solid.append([Transform3D(Basis().scaled(Vector3(1.6, 0.1, 0.12)), Vector3(rx, 0.3, z)), beam])
+				for k in 4:
+					solid.append([Transform3D(Basis().scaled(Vector3(0.06, 1.3, 0.03)), Vector3(rx - 0.6 + k * 0.4, 0.95, z)), Color(0.78, 0.8, 0.84)])
+					solid.append([Transform3D(Basis().scaled(Vector3(0.22, 0.05, 0.06)), Vector3(rx - 0.6 + k * 0.4, 0.5, z)), Color(0.45, 0.35, 0.15)])
+		round.append([Transform3D(Basis(Vector3.FORWARD, PI / 2) * Basis.from_scale(Vector3(0.9, 0.18, 0.9)), Vector3(c.x, 0.55, a.z + 2.2)), Color(0.6, 0.58, 0.55)])   # grindstone
+	# each forge: a tall stone chimney with smoke, a bellows and a warm fire light
+	for r in forges:
+		var fm := Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0)
+		solid.append([Transform3D(Basis().scaled(Vector3(1.4, 7.5, 1.2)), fm + Vector3(0, 4.7, 0)), Color(0.45, 0.4, 0.37)])
+		solid.append([Transform3D(Basis().scaled(Vector3(1.6, 0.3, 1.4)), fm + Vector3(0, 8.4, 0)), Color(0.35, 0.32, 0.3)])
+		solid.append([Transform3D(Basis().scaled(Vector3(1.0, 0.45, 0.7)), fm + Vector3(r.size.x / 2.0 + 0.1, 0.7, 0)), Color(0.4, 0.25, 0.15)])   # bellows
+		glow.append([Transform3D(Basis().scaled(Vector3(0.9, 0.6, 0.05)), fm + Vector3(0, 1.4, r.size.y / 2.0 + 0.02)), Color(1.0, 0.55, 0.15)])   # fire mouth
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color(1.0, 0.55, 0.2)
+		lamp.light_energy = 2.2
+		lamp.omni_range = 7.0
+		lamp.position = fm + Vector3(0, 1.6, 0)
+		world.add_child(lamp)
+		var smoke := CPUParticles3D.new()
+		smoke.amount = 14
+		smoke.lifetime = 4.0
+		smoke.position = fm + Vector3(0, 8.7, 0)
+		smoke.direction = Vector3(0.3, 1, 0)
+		smoke.spread = 15.0
+		smoke.initial_velocity_min = 0.6
+		smoke.initial_velocity_max = 1.0
+		smoke.gravity = Vector3(0.2, 0.2, 0)
+		smoke.scale_amount_min = 0.8
+		smoke.scale_amount_max = 1.8
+		var sm := _sphere(0.5, 0.5)
+		var smm := _mat(Color(0.35, 0.35, 0.37, 0.45))
+		smm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.material = smm
+		smoke.mesh = sm
+		world.add_child(smoke)
+		var sparks := CPUParticles3D.new()
+		sparks.amount = 10
+		sparks.lifetime = 0.8
+		sparks.position = fm + Vector3(0, 1.15, 0)
+		sparks.direction = Vector3.UP
+		sparks.spread = 40.0
+		sparks.initial_velocity_min = 1.0
+		sparks.initial_velocity_max = 2.5
+		var spm := _box(Vector3(0.05, 0.05, 0.05))
+		spm.material = _glow(Color(1.0, 0.6, 0.15))
+		sparks.mesh = spm
+		world.add_child(sparks)
+	# green hills far around the village
+	for i in 7:
+		var hill := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 30.0
+		hm.height = 24.0
+		hill.mesh = hm
+		hill.material_override = _mat(Color(0.35, 0.5, 0.3).lerp(Color(0.45, 0.58, 0.4), i / 7.0))
+		var ang := i * TAU / 7.0
+		hill.position = Vector3(cols / 2.0 + cos(ang) * 95.0, -3.0, rows / 2.0 + sin(ang) * 70.0)
+		world.add_child(hill)
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.8))
+	_multi(_box(Vector3.ONE), roof, _vc_mat(0.7))
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.5
+	cyl.bottom_radius = 0.5
+	cyl.height = 1.0
+	cyl.radial_segments = 10
+	_multi(cyl, round, _vc_mat(0.75))
+	_multi(_sphere(0.5, 0.5), leaves, _vc_mat(0.9))
+	var gm := _glow(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.emission_enabled = false
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)
 
 
 func _build_japan() -> void:

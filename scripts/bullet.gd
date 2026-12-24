@@ -283,6 +283,10 @@ static func draw_lob(ci: CanvasItem, c: Vector2, kind: String) -> void:
 		ci.draw_circle(c, 11, Color(1.0, 0.95, 0.6, 0.35))
 		ci.draw_circle(c, 6, Color(1.0, 1.0, 0.85))
 		return
+	if kind == "ping":   # VEX's ping disc
+		ci.draw_circle(c, 7, Color(0.2, 0.25, 0.3))
+		ci.draw_arc(c, 7, 0, TAU, 14, Color(0.3, 1.0, 1.0), 2)
+		return
 	if kind == "potion":
 		ci.draw_circle(c, 6, Color(0.35, 1.0, 0.5))
 		ci.draw_rect(Rect2(c + Vector2(-2, -10), Vector2(4, 5)), Color(0.85, 0.85, 0.85))

@@ -1087,7 +1087,13 @@ func _draw_skill_box() -> void:
 		var fenir: bool = u.ability == "wolf"
 		var annie: bool = u.ability == "ninja"
 		var bastion: bool = u.ability == "steel"
+		var vex: bool = u.ability == "scan"
 		var tw := skill_box.size.x / 3.0 - 4
+		if u.mute_t > 0:   # VEX's mute wave hit me
+			var mtx := "SKILLS MUTED  %ds" % ceili(u.mute_t)
+			var mfn := ThemeDB.fallback_font
+			skill_box.draw_string_outline(mfn, Vector2(0, -100), mtx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(mfn, Vector2(0, -100), mtx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.85, 0.5, 1.0))
 		if bastion and u.charge_t > 0:   # BASTION: charging the blast
 			var ctx := "CHARGING STEEL-FIST BLAST..."
 			var cfn := ThemeDB.fallback_font
@@ -1111,12 +1117,12 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), u.skill_cd, Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else Color(0.7, 0.95, 1.0))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else "wind"))))))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else Color(0.7, 0.95, 1.0)))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else "wind")))))))))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else Color(0.6, 1.0, 1.0))))))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else Color(0.6, 1.0, 1.0)))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -1132,6 +1138,11 @@ func _draw_skill_box() -> void:
 			var dcol := xc if xready else Color(0.6, 0.6, 0.6)
 			skill_box.draw_arc(dcn, 11, 0, TAU, 20, dcol, 2)
 			ShopScreen.draw_ability_icon(skill_box, "eyes", dcn, dcol, 0.3)
+		elif vex:   # glitch wave: broken bars
+			var gc2 := xr.position + Vector2(16, xr.size.y / 2)
+			var gcol2 := xc if xready else Color(0.6, 0.6, 0.6)
+			for k in 4:
+				skill_box.draw_rect(Rect2(gc2 + Vector2(-10 + (k % 2) * 4, -9 + k * 5), Vector2(16, 3)), gcol2 if k % 2 == 0 else Color(0.3, 1.0, 1.0) if xready else gcol2)
 		elif bastion:   # steel-fist blast: a fist with a blast line
 			var bc2 := xr.position + Vector2(16, xr.size.y / 2)
 			var bcol2 := xc if xready else Color(0.6, 0.6, 0.6)
@@ -1246,6 +1257,11 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	elif icon == "leap":   # FENIR wolf leap: an arc with an arrow
 		skill_box.draw_arc(ic + Vector2(0, 6), 10, PI, TAU, 10, ic_col, 2.5)
 		skill_box.draw_line(ic + Vector2(10, 6), ic + Vector2(6, 1), ic_col, 2.5)
+	elif icon == "ping":   # VEX's ping disc: a disc with scan rings
+		skill_box.draw_circle(ic, 4, ic_col)
+		skill_box.draw_arc(ic, 8, 0, TAU, 14, ic_col, 1.5)
+		skill_box.draw_arc(ic, 12, -0.8, 0.8, 8, ic_col, 1.5)
+		skill_box.draw_arc(ic, 12, PI - 0.8, PI + 0.8, 8, ic_col, 1.5)
 	elif icon == "slam":   # BASTION's leap-slam: a fist hitting the ground
 		skill_box.draw_rect(Rect2(ic + Vector2(-6, -12), Vector2(12, 12)), ic_col)
 		skill_box.draw_line(ic + Vector2(-12, 6), ic + Vector2(12, 6), ic_col, 3)
@@ -1676,6 +1692,8 @@ var last_seen := {}   # enemy unit -> [last seen position, seconds since lost]
 func _team_sees(e, team: int) -> bool:
 	if not e.alive or e.gone or e.ghost_t > 0 or e.sub_t > 0:
 		return false
+	if e.reveal_t > 0 and e.team != team:   # VEX's ping disc found them
+		return true
 	var space := get_world_2d().direct_space_state
 	for u in units:
 		if u.team != team or not u.alive or u.gone or u.blind_t > 0:
@@ -2203,7 +2221,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2276,6 +2294,10 @@ func net_state(st: Array) -> void:
 			u.leap_t = d[38]
 			if d.size() > 39:
 				u.step_t = d[39]
+			if d.size() > 42:
+				u.reveal_t = d[40]
+				u.mute_t = d[41]
+				u.glitch_t = d[42]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -2499,6 +2521,9 @@ var pollen_fog: ColorRect = null
 
 
 func add_zone(kind: String, p: Vector2, team: int) -> void:
+	if kind == "ping":   # VEX's disc: sweeps now and again after 1.6 s
+		zones.append([p, kind, team, PING_TIME, 0.0])
+		return
 	zones.append([p, kind, team, 5.0 if kind == "pollen" else 2.0, 0.0])
 
 
@@ -2511,6 +2536,12 @@ func zone_radius(kind: String) -> float:
 		return TIDE_LEN / 2.0
 	if kind == "steel":
 		return STEEL_LEN / 2.0
+	if kind == "ping":
+		return PING_R
+	if kind == "mute":
+		return MUTE_RANGE
+	if kind == "glitch":
+		return GLITCH_R
 	if kind == "roots":
 		return ROOT_R
 	if kind == "shroom":
@@ -2559,6 +2590,13 @@ func _update_zones(delta: float) -> void:
 			if z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove" or z[1] == "domain" or z[1] == "darkstep":
 				_nayar_zone(z)
 				continue
+			if z[1] == "ping":
+				if z[4] <= 0:
+					z[4] = PING_EVERY
+					_ping_sweep(z[0], z[2])
+				continue
+			if z[1] == "mute" or z[1] == "glitch":
+				continue
 			if z[4] <= 0:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
 				z[4] = 1.0 if z[1] == "pollen" else 0.5
@@ -2585,6 +2623,7 @@ func _update_zones(delta: float) -> void:
 	pollen_fog.visible = pt != -1 or blind > 0 or tp > 0
 	var sub: float = me.sub_t if me and me.alive else 0.0
 	pollen_fog.visible = pollen_fog.visible or sub > 0
+	_update_glitch(me)
 	if sub > 0:   # KIFF under the ground: deep blue water screen
 		pollen_fog.color = Color(0.02, 0.25, 0.45, 0.5 + 0.05 * sin(Time.get_ticks_msec() / 250.0))
 	elif tp > 0:   # SHADE's shadow step: the screen goes dark purple, then you are there
@@ -2614,6 +2653,8 @@ func _draw_zones() -> void:
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.75, 1.0, 0.5 * clampf(z[3], 0.0, 1.0)))
 		elif z[1] == "darkstep":
 			fx_layer.draw_circle(z[0], r, Color(0.08, 0.05, 0.2, 0.6 * clampf(z[3], 0.0, 1.0)))
+		elif z[1] == "ping" or z[1] == "mute" or z[1] == "glitch":
+			pass   # drawn in 3D
 		elif z[1] == "steel":
 			var sd := Vector2.from_angle(z[5]) * STEEL_LEN / 2.0
 			fx_layer.draw_line(z[0] - sd, z[0] + sd, Color(0.55, 0.57, 0.6, a), STEEL_THICK)
@@ -3213,6 +3254,103 @@ func add_trail(p: Vector2, team: int) -> void:
 	if together and not is_host:
 		return
 	zones.append([p, "trail", team, 1.6, 99.0])
+
+
+# ---------- VEX: mute wave (F), ping disc (Q), glitch wave (X) ----------
+const PING_R := 420.0
+const PING_TIME := 3.2
+const PING_EVERY := 1.6
+const PING_SHOW := 2.0      # how long a found enemy stays visible
+const MUTE_RANGE := 420.0
+const MUTE_TIME := 5.0
+const GLITCH_R := 450.0
+const GLITCH_TIME := 5.5
+var glitch_rect: Control = null
+
+
+## The disc sweeps: enemies it can see (no wall between) are shown to the whole team.
+func _ping_sweep(p: Vector2, team: int) -> void:
+	var space := get_world_2d().direct_space_state
+	for e in units:
+		if e.team == team or not e.alive or e.gone or e.sub_t > 0:
+			continue
+		if e.global_position.distance_to(p) > PING_R:
+			continue
+		var q := PhysicsRayQueryParameters2D.create(p, e.global_position, 2)
+		if space.intersect_ray(q).is_empty():
+			e.reveal_t = maxf(e.reveal_t, PING_SHOW)
+
+
+## Sound wave in front of VEX: enemies in it (no wall between) can't use skills for 5 s.
+func vex_mute(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([u.global_position, "mute", u.team, 0.6, 99.0, u.aim_dir.angle()])
+	var space := get_world_2d().direct_space_state
+	for e in units:
+		if e.team == u.team or not e.alive or e.gone or e.sub_t > 0:
+			continue
+		var to: Vector2 = e.global_position - u.global_position
+		if to.length() > MUTE_RANGE or (to.length() > 60 and u.aim_dir.dot(to.normalized()) < 0.5):
+			continue
+		var q := PhysicsRayQueryParameters2D.create(u.global_position, e.global_position, 2)
+		if space.intersect_ray(q).is_empty():
+			e.mute_t = MUTE_TIME
+			e.beam_t = 0.0   # stops what they are doing
+			e.step_t = 0.0
+			e.rend_t = 0.0
+	on_ability_used(u)
+
+
+## Glitch wave around VEX (through walls): enemies' screens break up. Bots lose sight for a while.
+func vex_glitch(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([u.global_position, "glitch", u.team, 0.8, 99.0])
+	for e in units:
+		if e.team == u.team or not e.alive or e.gone or e.sub_t > 0:
+			continue
+		if e.global_position.distance_to(u.global_position) < GLITCH_R:
+			e.glitch_t = GLITCH_TIME
+			if not e.is_player:
+				e.blind_t = maxf(e.blind_t, 3.0)
+	on_ability_used(u)
+
+
+## My screen when a glitch wave hit me: torn colour bars, static and dark patches.
+func _update_glitch(me) -> void:
+	if glitch_rect == null:
+		glitch_rect = Control.new()
+		glitch_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glitch_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glitch_rect.draw.connect(_draw_glitch)
+		pollen_fog.get_parent().add_child(glitch_rect)
+	var on: bool = me != null and me.alive and me.glitch_t > 0
+	glitch_rect.visible = on
+	if on:
+		glitch_rect.queue_redraw()
+
+
+func _draw_glitch() -> void:
+	var me = _local_unit()
+	if me == null:
+		return
+	var sz := glitch_rect.size
+	var k: float = clampf(me.glitch_t / 0.6, 0.0, 1.0)   # fades in the last moment
+	glitch_rect.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.0, 0.02, 0.05, 0.55 * k))
+	for i in 26:
+		var y := randf() * sz.y
+		var h := randf_range(4, 40)
+		var x := randf_range(-200, sz.x * 0.6)
+		var w := randf_range(120, sz.x * 0.7)
+		var c: Color = [Color(0.1, 1.0, 1.0), Color(1.0, 0.15, 0.85), Color(0.05, 0.05, 0.08), Color(0.9, 0.9, 1.0)][i % 4]
+		glitch_rect.draw_rect(Rect2(x, y, w, h), Color(c, randf_range(0.35, 0.85) * k))
+	for i in 160:
+		glitch_rect.draw_rect(Rect2(randf() * sz.x, randf() * sz.y, 3, 3), Color(1, 1, 1, 0.6 * k))
+	var f := ThemeDB.fallback_font
+	var t := "SIGNAL LOST  %ds" % ceili(me.glitch_t)
+	glitch_rect.draw_string_outline(f, Vector2(sz.x / 2 - 110, sz.y / 2 + 70), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color.BLACK)
+	glitch_rect.draw_string(f, Vector2(sz.x / 2 - 110, sz.y / 2 + 70), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(0.3, 1.0, 1.0, k))
 
 
 # ---------- BASTION: steel wall (F), leap-slam (Q), steel-fist blast (X) ----------

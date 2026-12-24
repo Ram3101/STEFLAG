@@ -76,6 +76,9 @@ var frenzy_cost := 0    # HP he paid (given back on a kill or assist)
 var scent_t := 0.0      # FENIR's Q: blood scent time left
 var step_t := 0.0       # ANNIE's Q: dark step time left (fast, shadow trail)
 var step_tick := 0.0
+var reveal_t := 0.0     # VEX's ping disc found me: the enemy team sees me
+var mute_t := 0.0       # VEX's mute wave: can't use skills
+var glitch_t := 0.0     # VEX's glitch wave: my screen is broken
 var slam_t := 0.0       # BASTION's Q: in the air, slams down when it reaches 0
 var charge_t := 0.0     # BASTION's X: charging the steel-fist blast
 const CHARGE_TIME := 0.7
@@ -273,6 +276,9 @@ func _physics_process(delta: float) -> void:
 	lock_t = maxf(lock_t - delta, 0.0)
 	stun_t = maxf(stun_t - delta, 0.0)
 	slow_t = maxf(slow_t - delta, 0.0)
+	reveal_t = maxf(reveal_t - delta, 0.0)
+	mute_t = maxf(mute_t - delta, 0.0)
+	glitch_t = maxf(glitch_t - delta, 0.0)
 	claw_t = maxf(claw_t - delta, 0.0)
 	frenzy_t = maxf(frenzy_t - delta, 0.0)
 	if frenzy_t <= 0:
@@ -469,8 +475,8 @@ func _player_control() -> void:
 	if a.get("keys", false):
 		# KAI: F = dash, Q = wind (X = air lock). E only takes the flag.
 		var f_now: bool = inp.get("skill", false)
-		var f_new: bool = f_now and not keys_was.get("f", false)
-		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false)
+		var f_new: bool = f_now and not keys_was.get("f", false) and mute_t <= 0
+		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false) and mute_t <= 0
 		keys_was = {"f": f_now, "q": inp.get("score", false), "x": keys_was.get("x", false)}
 		if f_new and skill_cd <= 0:
 			if ability == "heal":
@@ -500,6 +506,9 @@ func _player_control() -> void:
 			elif ability == "ninja":   # ANNIE: a clone of her
 				skill_cd = a.cd
 				game.annie_clone(self)
+			elif ability == "scan":   # VEX: mute wave
+				skill_cd = a.cd
+				game.vex_mute(self)
 			elif ability == "steel":   # BASTION: steel wall
 				skill_cd = a.cd
 				game.bastion_wall(self)
@@ -565,6 +574,10 @@ func _player_control() -> void:
 					step_tick = 0.0
 					step_hit = []
 					game.on_ability_used(self)
+			elif ability == "scan":   # VEX: throw the ping disc
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 10.0)
+					_throw_lob("ping")
 			elif ability == "steel":   # BASTION: leap up, slam down
 				if skill2_cd <= 0 and slam_t <= 0:
 					skill2_cd = a.get("cd2", 10.0)
@@ -578,7 +591,7 @@ func _player_control() -> void:
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and mute_t <= 0 and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -586,6 +599,9 @@ func _player_control() -> void:
 			elif ability == "eyes":   # ASSOX: the ocular arena (only if enemies are close)
 				if game.assox_domain(self):
 					ult_kills = 0
+			elif ability == "scan":   # VEX: glitch wave
+				ult_kills = 0
+				game.vex_glitch(self)
 			elif ability == "steel":   # BASTION: charge the steel-fist blast
 				if charge_t <= 0:
 					ult_kills = 0
@@ -1068,6 +1084,9 @@ func _respawn() -> void:
 	wolf_t = 0.0
 	slam_t = 0.0
 	charge_t = 0.0
+	mute_t = 0.0
+	glitch_t = 0.0
+	reveal_t = 0.0
 	leaping = false
 	leap_t = 0.0
 	rend_t = 0.0

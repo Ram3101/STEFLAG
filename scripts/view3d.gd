@@ -16,6 +16,7 @@ const AssoxModel = preload("res://scripts/assox_model.gd")
 const FenirModel = preload("res://scripts/fenir_model.gd")
 const AnnieModel = preload("res://scripts/annie_model.gd")
 const BastionModel = preload("res://scripts/bastion_model.gd")
+const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
 
@@ -481,7 +482,7 @@ func refresh() -> void:
 			var lob: String = list[i][4]   # MIA's potion / pollen ball, REX's flash
 			if lob != "":
 				if not lob_mats.has(lob):
-					lob_mats[lob] = _glow(Color(1.0, 1.0, 0.75)) if lob == "flash" else _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
+					lob_mats[lob] = _glow(Color(1.0, 1.0, 0.75)) if lob == "flash" else _glow(Color(0.2, 0.95, 0.95)) if lob == "ping" else _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
 				bullet_pool[i].scale = Vector3.ONE * 1.8
 				bullet_pool[i].material_override = lob_mats[lob]
 			if list[i][6]:   # SHADE's crows: drawn as a flock below
@@ -754,6 +755,24 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(r * (1.4 - k2 * 0.4), 0.05, r * (1.4 - k2 * 0.4))
 			cloud.position.y = 0.03
 			cm.albedo_color = Color(0.3, 0.75, 1.0, 0.7 * k2)
+		elif z[1] == "ping":   # VEX's disc: a teal scan ring spreads out on the ground
+			var ph: float = 1.0 - clampf(z[4] / game.PING_EVERY, 0.0, 1.0)
+			cloud.scale = Vector3(r * ph + 0.2, 0.04, r * ph + 0.2)
+			cloud.position.y = 0.05
+			cm.albedo_color = Color(0.2, 1.0, 1.0, 0.45 * (1.0 - ph) * a + 0.05)
+		elif z[1] == "mute":   # VEX's mute wave: a purple ripple in front of him
+			var mk: float = 1.0 - z[3] / 0.6
+			var fwd := Vector2.from_angle(z[5])
+			root.position = _to3(z[0] + fwd * game.MUTE_RANGE * 0.5 * mk, 0.0)
+			cloud.scale = Vector3(1.5 + mk * 4.0, 0.9, 1.5 + mk * 4.0)
+			cloud.position.y = 0.9
+			cm.albedo_color = Color(0.75, 0.4, 1.0, 0.4 * (1.0 - mk))
+		elif z[1] == "glitch":   # VEX's glitch wave: a flickering teal / pink dome
+			var gk: float = 1.0 - z[3] / 0.8
+			cloud.scale = Vector3.ONE * r * gk
+			cloud.position.y = 0.0
+			var flick: bool = (Time.get_ticks_msec() / 60) % 2 == 0
+			cm.albedo_color = Color(0.2, 1.0, 1.0, 0.35 * (1.0 - gk)) if flick else Color(1.0, 0.2, 0.85, 0.35 * (1.0 - gk))
 		elif z[1] == "steel":   # BASTION's steel wall: grey plates rising from the ground
 			if root.get_meta("deco", "") != "steel":
 				if root.get_child_count() > 1:
@@ -1172,7 +1191,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel}
 
 
 ## Swap the plain capsule for the character's model (and back).
@@ -2221,6 +2240,10 @@ func _refresh_scent() -> void:
 			ping_clock = 2.0
 			for e in near:
 				revealed[e] = 1.2
+	if me:   # VEX's ping disc: found enemies light up through walls for my team
+		for e in game.units:
+			if e.team != me.team and e.reveal_t > 0 and e.alive and not e.gone:
+				revealed[e] = maxf(revealed.get(e, 0.0), minf(e.reveal_t, 0.25))
 	for e in revealed.keys():
 		revealed[e] -= dt
 		var on: bool = revealed[e] > 0 and e.alive and not e.gone

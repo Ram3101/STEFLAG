@@ -350,7 +350,7 @@ func refresh() -> void:
 		var d := _unit_node(u)
 		var vis: bool = u.alive and not u.gone and (u != me or game.cam_view() != null) and u.modulate.a > 0.2
 		d.root.visible = vis
-		d.label.visible = vis and u != me
+		d.label.visible = vis and u != me and u.team == game._my_team()   # no name or health above enemies
 		if not vis:
 			continue
 		var ch: String = Abilities.char_of(u.ability, u.board_name)

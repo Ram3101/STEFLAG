@@ -17,6 +17,7 @@ const MODELS := {
 	"eyes": preload("res://scripts/assox_model.gd"),
 	"wolf": preload("res://scripts/fenir_model.gd"),
 	"ninja": preload("res://scripts/annie_model.gd"),
+	"steel": preload("res://scripts/bastion_model.gd"),
 }
 const CARD := 58.0   # 5 per row (10 characters fit)
 const GOLD := Color(1.0, 0.85, 0.45)

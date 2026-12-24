@@ -76,6 +76,9 @@ var frenzy_cost := 0    # HP he paid (given back on a kill or assist)
 var scent_t := 0.0      # FENIR's Q: blood scent time left
 var step_t := 0.0       # ANNIE's Q: dark step time left (fast, shadow trail)
 var step_tick := 0.0
+var slam_t := 0.0       # BASTION's Q: in the air, slams down when it reaches 0
+var charge_t := 0.0     # BASTION's X: charging the steel-fist blast
+const CHARGE_TIME := 0.7
 var step_hit := []      # enemies the shadow trail already hurt this time
 const STEP_TIME := 5.0
 const STEP_SPEED := 1.6
@@ -288,6 +291,14 @@ func _physics_process(delta: float) -> void:
 	dash_t = maxf(dash_t - delta, 0.0)
 	shield_t = maxf(shield_t - delta, 0.0)
 	ghost_t = maxf(ghost_t - delta, 0.0)
+	if slam_t > 0:   # BASTION's leap-slam: lands and hits the ground
+		slam_t -= delta
+		if slam_t <= 0 and alive:
+			game.bastion_slam(self)
+	if charge_t > 0:   # BASTION's blast: fires when charged
+		charge_t -= delta
+		if charge_t <= 0 and alive:
+			game.bastion_blast(self)
 	if step_t > 0:   # ANNIE's dark step: a trail of shadows behind her
 		step_t -= delta
 		step_tick -= delta
@@ -332,7 +343,7 @@ func _physics_process(delta: float) -> void:
 		_player_control()
 	else:
 		_bot_control(delta)
-	if stun_t > 0 or game.cam_open(self):   # KAI's air blast: frozen / ASSOX looking through his camera
+	if stun_t > 0 or charge_t > 0 or game.cam_open(self):   # KAI's air blast: frozen / ASSOX looking through his camera
 		velocity = Vector2.ZERO
 	elif game.in_tide(global_position, team):   # KIFF's water wall: slow
 		velocity *= TIDE_SLOW
@@ -489,6 +500,9 @@ func _player_control() -> void:
 			elif ability == "ninja":   # ANNIE: a clone of her
 				skill_cd = a.cd
 				game.annie_clone(self)
+			elif ability == "steel":   # BASTION: steel wall
+				skill_cd = a.cd
+				game.bastion_wall(self)
 			elif ability == "wolf" and wolf_t > 0:   # FENIR wolf: feral leap
 				skill_cd = LEAP_CD
 				_feral_leap()
@@ -551,6 +565,12 @@ func _player_control() -> void:
 					step_tick = 0.0
 					step_hit = []
 					game.on_ability_used(self)
+			elif ability == "steel":   # BASTION: leap up, slam down
+				if skill2_cd <= 0 and slam_t <= 0:
+					skill2_cd = a.get("cd2", 10.0)
+					jump_t = JUMP_TIME
+					slam_t = JUMP_TIME
+					game.on_ability_used(self)
 			elif ability == "nature":   # NAYAR: one toxic mushroom at a time
 				if skill2_cd <= 0 and not game.has_shroom(self):
 					skill2_cd = a.get("cd2", 7.0)
@@ -566,6 +586,11 @@ func _player_control() -> void:
 			elif ability == "eyes":   # ASSOX: the ocular arena (only if enemies are close)
 				if game.assox_domain(self):
 					ult_kills = 0
+			elif ability == "steel":   # BASTION: charge the steel-fist blast
+				if charge_t <= 0:
+					ult_kills = 0
+					charge_t = CHARGE_TIME
+					game.on_ability_used(self)
 			elif ability == "ninja":   # ANNIE: ghostly decoys
 				ult_kills = 0
 				game.annie_decoys(self)
@@ -976,7 +1001,7 @@ func _random_spot_near(center: Vector2, r: float) -> Vector2:
 # ---------- shared ----------
 
 func _shoot(dir: Vector2, g := {}) -> void:
-	if lock_t > 0 or game.cam_open(self):
+	if lock_t > 0 or charge_t > 0 or game.cam_open(self):
 		return   # gun locked by an air blast (or looking through the camera eye)
 	var b = BulletScript.new()
 	if not g.is_empty():
@@ -1041,6 +1066,8 @@ func _respawn() -> void:
 		return
 	alive = true
 	wolf_t = 0.0
+	slam_t = 0.0
+	charge_t = 0.0
 	leaping = false
 	leap_t = 0.0
 	rend_t = 0.0

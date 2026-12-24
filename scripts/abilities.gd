@@ -33,6 +33,9 @@ const LIST := {
 	"ninja":  {"char": "ANNIE", "role": "help", "name": "CLONE + DARK STEP + DECOYS", "price": 1850, "cd": 10.0, "time": 0.0, "color": Color(0.45, 0.5, 0.95),
 			"keys": true, "cd2": 12.0, "f_name": "CLONE", "q_name": "DARK STEP", "x_name": "GHOST DECOYS", "x_short": "DECOYS",
 			"desc": "F: a clone of you stays until an enemy shoots it, then it explodes and blinds them (10 s).  Q: dark step, very fast for 5 s with a shadow trail, enemies it touches lose 25 HP, Q again to stop (12 s).  X: 6 ghostly decoys of you appear around you for 10 s, standing or darting, to bait enemy fire (8 kills)."},
+	"steel":  {"char": "BASTION", "role": "defend", "name": "WALL + SLAM + BLAST", "price": 1850, "cd": 15.0, "time": 0.0, "color": Color(1.0, 0.55, 0.15),
+			"keys": true, "cd2": 10.0, "f_name": "STEEL WALL", "q_name": "LEAP-SLAM", "x_name": "STEEL-FIST BLAST", "x_short": "BLAST",
+			"desc": "F: slam the ground, a thick steel wall rises in front of you for 10 s (15 s).  Q: leap up and slam both fists down, 35 damage around you and enemies are stunned 1.2 s (10 s).  X: charge, then fire a steel-fist blast through walls: 70 damage, stun 1.5 s and blind (8 kills)."},
 }
 const START_COINS := 300
 ## Free for every player (newbies too). New characters added later go to the shop.

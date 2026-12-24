@@ -15,6 +15,7 @@ const NayarModel = preload("res://scripts/nayar_model.gd")
 const AssoxModel = preload("res://scripts/assox_model.gd")
 const FenirModel = preload("res://scripts/fenir_model.gd")
 const AnnieModel = preload("res://scripts/annie_model.gd")
+const BastionModel = preload("res://scripts/bastion_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
 
@@ -491,10 +492,71 @@ func refresh() -> void:
 	_refresh_waves()
 
 
+## BASTION's steel wall: thick metal plates with orange lights.
+func _steel_wall() -> Node3D:
+	var n := Node3D.new()
+	var L: float = game.STEEL_LEN / TILE
+	var T: float = game.STEEL_THICK / TILE
+	var body := MeshInstance3D.new()
+	body.mesh = _box(Vector3(L, 2.4, T))
+	body.position.y = 1.2
+	var mm := _mat(Color(0.62, 0.64, 0.67))
+	mm.metallic = 0.25
+	mm.roughness = 0.45
+	body.material_override = mm
+	n.add_child(body)
+	for k in 5:
+		var rib := MeshInstance3D.new()
+		rib.mesh = _box(Vector3(0.12, 2.5, T + 0.08))
+		rib.position = Vector3(-L / 2.0 + 0.1 + k * (L - 0.2) / 4.0, 1.25, 0)
+		rib.material_override = _mat(Color(0.38, 0.4, 0.43))
+		n.add_child(rib)
+	for side in [-1, 1]:
+		var lt := MeshInstance3D.new()
+		lt.mesh = _box(Vector3(L * 0.8, 0.08, 0.04))
+		lt.position = Vector3(0, 2.1, side * (T / 2.0 + 0.02))
+		lt.material_override = _glow(Color(1.0, 0.5, 0.1))
+		n.add_child(lt)
+	return n
+
+
 ## KIFF's X: a tall wall of water rolling along its path, with white foam on top.
+## BASTION's X uses the same list: a glowing orange steel-fist blast.
 var wave_pool := []
+var fist_pool := []
 func _refresh_waves() -> void:
-	var ws: Array = game.waves
+	var all: Array = game.waves
+	var ws: Array = all.filter(func(w): return w[w.size() - 1] != "steel")
+	var bl: Array = all.filter(func(w): return w[w.size() - 1] == "steel")
+	while fist_pool.size() < bl.size():
+		var bn := Node3D.new()
+		var core := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.55
+		sm.height = 1.1
+		core.mesh = sm
+		core.material_override = _glow(Color(1.0, 0.55, 0.15))
+		core.position.y = 1.0
+		bn.add_child(core)
+		var halo := MeshInstance3D.new()
+		var hs := SphereMesh.new()
+		hs.radius = 1.3
+		hs.height = 2.0
+		halo.mesh = hs
+		halo.scale = Vector3(1, 1, 1.8)
+		var hm := _mat(Color(1.0, 0.45, 0.1, 0.35))
+		hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		halo.material_override = hm
+		halo.position.y = 1.0
+		bn.add_child(halo)
+		world.add_child(bn)
+		fist_pool.append(bn)
+	for i in fist_pool.size():
+		var bn: Node3D = fist_pool[i]
+		bn.visible = i < bl.size()
+		if i < bl.size():
+			bn.position = _to3(bl[i][0], 0.0)
+			bn.rotation.y = -bl[i][1].angle() - PI / 2.0
 	while wave_pool.size() < ws.size():
 		var root := Node3D.new()
 		var body := MeshInstance3D.new()
@@ -692,6 +754,19 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(r * (1.4 - k2 * 0.4), 0.05, r * (1.4 - k2 * 0.4))
 			cloud.position.y = 0.03
 			cm.albedo_color = Color(0.3, 0.75, 1.0, 0.7 * k2)
+		elif z[1] == "steel":   # BASTION's steel wall: grey plates rising from the ground
+			if root.get_meta("deco", "") != "steel":
+				if root.get_child_count() > 1:
+					root.get_child(1).queue_free()
+					root.remove_child(root.get_child(1))
+				root.add_child(_steel_wall())
+				root.set_meta("deco", "steel")
+			var sw: Node3D = root.get_child(1)
+			sw.visible = true
+			var rise: float = clampf((game.STEEL_TIME - z[3]) / 0.3, 0.05, 1.0) * clampf(z[3] / 0.4, 0.0, 1.0)
+			sw.scale = Vector3(1, maxf(rise, 0.02), 1)
+			root.rotation.y = -z[5]
+			cloud.scale = Vector3(0.01, 0.01, 0.01)
 		elif z[1] == "tide":   # KIFF's water wall
 			cloud.scale = Vector3(game.TIDE_LEN / 2.0 / TILE, 1.5, game.TIDE_THICK / TILE * 1.4)
 			cloud.position.y = 0.75
@@ -1097,7 +1172,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

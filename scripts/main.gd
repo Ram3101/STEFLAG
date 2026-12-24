@@ -1086,7 +1086,13 @@ func _draw_skill_box() -> void:
 		var assox: bool = u.ability == "eyes"
 		var fenir: bool = u.ability == "wolf"
 		var annie: bool = u.ability == "ninja"
+		var bastion: bool = u.ability == "steel"
 		var tw := skill_box.size.x / 3.0 - 4
+		if bastion and u.charge_t > 0:   # BASTION: charging the blast
+			var ctx := "CHARGING STEEL-FIST BLAST..."
+			var cfn := ThemeDB.fallback_font
+			skill_box.draw_string_outline(cfn, Vector2(0, -76), ctx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(cfn, Vector2(0, -76), ctx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.6, 0.2))
 		if annie and u.step_t > 0:   # ANNIE: dark step time left
 			var stx := "DARK STEP %ds   (Q: stop)" % ceili(u.step_t)
 			var sfn := ThemeDB.fallback_font
@@ -1105,12 +1111,12 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), u.skill_cd, Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else Color(0.7, 0.95, 1.0)))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else "wind")))))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else Color(0.7, 0.95, 1.0))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else "wind"))))))))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else Color(0.6, 1.0, 1.0)))))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else Color(0.6, 1.0, 1.0))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -1126,6 +1132,13 @@ func _draw_skill_box() -> void:
 			var dcol := xc if xready else Color(0.6, 0.6, 0.6)
 			skill_box.draw_arc(dcn, 11, 0, TAU, 20, dcol, 2)
 			ShopScreen.draw_ability_icon(skill_box, "eyes", dcn, dcol, 0.3)
+		elif bastion:   # steel-fist blast: a fist with a blast line
+			var bc2 := xr.position + Vector2(16, xr.size.y / 2)
+			var bcol2 := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_line(bc2, bc2 + Vector2(14, 0), Color(bcol2, 0.5), 8)
+			skill_box.draw_rect(Rect2(bc2 + Vector2(-9, -7), Vector2(12, 14)), bcol2)
+			for k in 3:
+				skill_box.draw_line(bc2 + Vector2(-9, -3 + k * 4), bc2 + Vector2(3, -3 + k * 4), Color(0.2, 0.2, 0.2), 1)
 		elif fenir:   # wolf form: a wolf head (ears + snout)
 			var fc := xr.position + Vector2(16, xr.size.y / 2)
 			var fcol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -1233,6 +1246,11 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 	elif icon == "leap":   # FENIR wolf leap: an arc with an arrow
 		skill_box.draw_arc(ic + Vector2(0, 6), 10, PI, TAU, 10, ic_col, 2.5)
 		skill_box.draw_line(ic + Vector2(10, 6), ic + Vector2(6, 1), ic_col, 2.5)
+	elif icon == "slam":   # BASTION's leap-slam: a fist hitting the ground
+		skill_box.draw_rect(Rect2(ic + Vector2(-6, -12), Vector2(12, 12)), ic_col)
+		skill_box.draw_line(ic + Vector2(-12, 6), ic + Vector2(12, 6), ic_col, 3)
+		for k in [-1, 1]:
+			skill_box.draw_line(ic + Vector2(k * 8, 2), ic + Vector2(k * 13, -4), ic_col, 2)
 	elif icon == "darkstep":   # ANNIE's dark step: speed lines and a shadow
 		skill_box.draw_circle(ic + Vector2(5, 0), 6, ic_col)
 		for i in 3:
@@ -2197,7 +2215,7 @@ func _send_state() -> void:
 		ps.append(p.wait)
 	var wv := []
 	for w in waves:
-		wv.append([w[0], w[1], w[2], w[3]])
+		wv.append([w[0], w[1], w[2], w[3], w[6]])
 	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round]])
 
 
@@ -2491,6 +2509,8 @@ func zone_radius(kind: String) -> float:
 		return 22.0
 	if kind == "tide":
 		return TIDE_LEN / 2.0
+	if kind == "steel":
+		return STEEL_LEN / 2.0
 	if kind == "roots":
 		return ROOT_R
 	if kind == "shroom":
@@ -2543,11 +2563,12 @@ func _update_zones(delta: float) -> void:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
 				z[4] = 1.0 if z[1] == "pollen" else 0.5
 				for u in units:
-					if z[1] == "flash" or z[1] == "shadow" or z[1] == "trail" or z[1] == "tide":
+					if z[1] == "flash" or z[1] == "shadow" or z[1] == "trail" or z[1] == "tide" or z[1] == "steel":
 						break
 					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < zone_radius(z[1]):
 						u.hp = mini(u.max_hp(), u.hp + 5)
 		zones = zones.filter(func(z): return z[3] > 0)
+	_sync_steel_walls()
 	# pink fog on your screen when you stand in a pollen cloud (thick if it is the enemy's)
 	if pollen_fog == null:
 		pollen_fog = ColorRect.new()
@@ -2593,6 +2614,9 @@ func _draw_zones() -> void:
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.75, 1.0, 0.5 * clampf(z[3], 0.0, 1.0)))
 		elif z[1] == "darkstep":
 			fx_layer.draw_circle(z[0], r, Color(0.08, 0.05, 0.2, 0.6 * clampf(z[3], 0.0, 1.0)))
+		elif z[1] == "steel":
+			var sd := Vector2.from_angle(z[5]) * STEEL_LEN / 2.0
+			fx_layer.draw_line(z[0] - sd, z[0] + sd, Color(0.55, 0.57, 0.6, a), STEEL_THICK)
 		elif z[1] == "tide":
 			var wd := Vector2.from_angle(z[5]) * TIDE_LEN / 2.0
 			fx_layer.draw_line(z[0] - wd, z[0] + wd, Color(0.3, 0.7, 1.0, 0.7 * a), TIDE_THICK * 2.0)
@@ -3191,6 +3215,79 @@ func add_trail(p: Vector2, team: int) -> void:
 	zones.append([p, "trail", team, 1.6, 99.0])
 
 
+# ---------- BASTION: steel wall (F), leap-slam (Q), steel-fist blast (X) ----------
+const STEEL_LEN := 160.0    # 5 tiles long
+const STEEL_THICK := 24.0
+const STEEL_TIME := 10.0
+const SLAM_R := 120.0
+const SLAM_DAMAGE := 35
+const SLAM_STUN := 1.2
+const BLAST_LEN := 900.0
+const BLAST_W := 90.0
+const BLAST_SPEED := 1500.0
+const BLAST_DAMAGE := 70
+const BLAST_STUN := 1.5
+const BLAST_BLIND := 1.5
+var steel_bodies := {}
+
+
+func bastion_wall(u) -> void:
+	if together and not is_host:
+		return
+	var p: Vector2 = u.global_position + u.aim_dir * 70.0
+	zones.append([p, "steel", u.team, STEEL_TIME, 99.0, u.aim_dir.orthogonal().angle()])
+	add_blast(p)
+	on_ability_used(u)
+
+
+## Every computer builds a real wall (blocks soldiers, bullets and sight) for each steel wall zone.
+func _sync_steel_walls() -> void:
+	var keep := {}
+	for z in zones:
+		if z[1] != "steel":
+			continue
+		var key := "%d_%d_%d" % [roundi(z[0].x), roundi(z[0].y), roundi(z[5] * 100.0)]
+		keep[key] = true
+		if not steel_bodies.has(key):
+			var b := StaticBody2D.new()
+			b.collision_layer = 2
+			b.collision_mask = 0
+			var cs := CollisionShape2D.new()
+			var rs := RectangleShape2D.new()
+			rs.size = Vector2(STEEL_LEN, STEEL_THICK)
+			cs.shape = rs
+			b.add_child(cs)
+			b.position = z[0]
+			b.rotation = z[5]
+			add_child(b)
+			steel_bodies[key] = b
+	for key in steel_bodies.keys():
+		if not keep.has(key):
+			steel_bodies[key].queue_free()
+			steel_bodies.erase(key)
+
+
+func bastion_slam(u) -> void:
+	if together and not is_host:
+		return
+	add_blast(u.global_position)
+	for e in units:
+		if e.team == u.team or not e.alive or e.gone or e.sub_t > 0:
+			continue
+		var to: Vector2 = e.global_position - u.global_position
+		if to.length() < SLAM_R:
+			e.take_hit(SLAM_DAMAGE, u)
+			if e.shield_t <= 0:
+				e.stun_t = maxf(e.stun_t, SLAM_STUN)
+			e.knock = (to.normalized() if to.length() > 1 else u.aim_dir) * 450.0
+
+
+func bastion_blast(u) -> void:
+	if together and not is_host:
+		return
+	waves.append([u.global_position + u.aim_dir * 20.0, u.aim_dir, BLAST_LEN, u.team, [], units.find(u), "steel"])
+
+
 func add_tide(p: Vector2, along: Vector2, team: int) -> void:
 	if together and not is_host:
 		return
@@ -3216,7 +3313,7 @@ func kiff_tsunami(i: int, a: Vector2, d: Vector2) -> void:
 	if not u.alive or u.gone or u.ability != "water" or u.ult_kills < ULT_KILLS:
 		return
 	u.ult_kills = 0
-	waves.append([a, d, WAVE_LEN, u.team, [], i])
+	waves.append([a, d, WAVE_LEN, u.team, [], i, "water"])
 	on_ability_used(u)
 
 
@@ -3235,19 +3332,31 @@ func _update_waves(delta: float) -> void:
 	if together and not is_host:
 		return
 	for w in waves:
-		var step: float = minf(WAVE_SPEED * delta, w[2])
+		var steel: bool = w[6] == "steel"
+		var step: float = minf((BLAST_SPEED if steel else WAVE_SPEED) * delta, w[2])
+		var old: Vector2 = w[0]
 		w[0] += w[1] * step
 		w[2] -= step
 		for j in units.size():
 			var e = units[j]
 			if e.team == w[3] or not e.alive or e.gone or j in w[4]:
 				continue
-			var to: Vector2 = e.global_position - w[0]
-			if absf(to.dot(w[1])) < 34.0 and absf(to.dot(w[1].orthogonal())) < WAVE_W / 2.0:
+			var to: Vector2 = e.global_position - old   # everything it swept past this frame
+			var along: float = to.dot(w[1])
+			var reach: float = 60.0 if steel else 34.0
+			if along > -reach and along < step + reach and absf(to.dot(w[1].orthogonal())) < (BLAST_W if steel else WAVE_W) / 2.0:
 				w[4].append(j)
+				var from = units[w[5]] if w[5] < units.size() else null
+				if steel:   # BASTION's blast: heavy damage, stunned and blinded
+					if e.sub_t <= 0:
+						e.knock = w[1] * 500.0
+					e.take_hit(BLAST_DAMAGE, from)
+					if e.shield_t <= 0:
+						e.stun_t = maxf(e.stun_t, BLAST_STUN)
+						e.blind_t = maxf(e.blind_t, BLAST_BLIND)
+					continue
 				if e.sub_t <= 0:
 					e.knock = w[1] * 950.0
-				var from = units[w[5]] if w[5] < units.size() else null
 				e.take_hit(WAVE_DAMAGE, from)
 	waves = waves.filter(func(w): return w[2] > 0)
 

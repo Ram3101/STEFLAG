@@ -23,6 +23,22 @@ const TILE := 32
 const COLS := 40
 const ROWS := 22
 const WIN_SCORE := 10
+const OBO_WIN_SCORE := 20   # ONE BY ONE (1 vs 1): no flags, first to 20 kills
+const OBO_MAP := "Roman Arena"
+
+
+## A random map for normal matches (the 1 vs 1 arena is only for ONE BY ONE).
+static func random_map() -> String:
+	var keys: Array = MAPS.keys()
+	keys.erase(OBO_MAP)
+	return keys.pick_random()
+
+
+## The maps players can choose (no 1 vs 1 arena).
+static func map_names() -> Array:
+	var keys: Array = MAPS.keys()
+	keys.erase(OBO_MAP)
+	return keys
 const HOLD_TIME := 2.0   # seconds to hold E (take flag) or Q (score)
 const TEAM_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.35, 0.35)]
 const TEAM_NAMES := ["BLUE", "RED"]
@@ -33,6 +49,39 @@ const POTION_TIME := 20.0      # seconds before a taken potion comes back
 # This is the LEFT half: "#" = wall, "." = floor.
 # The right half is a mirror copy, so the map is fair for both teams.
 const MAPS := {
+	# ONE BY ONE only (1 vs 1): a small Roman arena. Not in the random list or the MAP list.
+	"Roman Arena": [
+		"SSSSSSSSSSWWWWWWWWWWWWWW",
+		"SSSSSSWWWW..............",
+		"SSSSWW..................",
+		"SSSW............B.......",
+		"SSW...................T.",
+		"SW...T......P...........",
+		"SW...............R......",
+		"W........B.........ZZ...",
+		"W..................ZZ...",
+		"W.......................",
+		"W..LLLL.....P...........",
+		"W..............LLL......",
+		"W.......L...............",
+		"W.......L...............",
+		"W.......................",
+		"W.......................",
+		"W.......L...............",
+		"W.......L...............",
+		"W..............LLL......",
+		"W..LLLL.....P...........",
+		"W.......................",
+		"W..................ZZ...",
+		"W........B.........ZZ...",
+		"SW...............R......",
+		"SW...T......P...........",
+		"SSW...................T.",
+		"SSSW............B.......",
+		"SSSSWW..................",
+		"SSSSSSWWWW..............",
+		"SSSSSSSSSSWWWWWWWWWWWWWW",
+	],
 	"Village": [
 		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
 		"W.......................................",
@@ -441,6 +490,8 @@ var pick_screen = null
 const CAP_TIME := 15.0
 const OAM_PICK_TIME := 25.0
 var oam := false
+var obo := false   # ONE BY ONE: 1 vs 1 in the Roman Arena
+var win_score := WIN_SCORE
 var cap_phase := false
 var cap_left := 0.0
 var cap_vote := []         # per unit: the teammate it voted for (-1 = not yet)
@@ -456,6 +507,9 @@ func _ready() -> void:
 	together = Engine.get_meta("mode", "single") == "together" and multiplayer.has_multiplayer_peer() \
 			and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	oam = together and Engine.get_meta("oam", false)
+	obo = together and Engine.get_meta("obo", false)
+	if obo:
+		win_score = OBO_WIN_SCORE
 	if together:
 		is_host = multiplayer.is_server()
 		multiplayer.peer_disconnected.connect(_on_friend_left)
@@ -466,8 +520,10 @@ func _ready() -> void:
 	map_name = Engine.get_meta("map_name", "") if together else ""
 	if Engine.has_meta("force_map"):   # testing
 		map_name = Engine.get_meta("force_map")
+	if obo and not Engine.has_meta("force_map"):
+		map_name = OBO_MAP
 	if not MAPS.has(map_name):
-		map_name = MAPS.keys().pick_random()
+		map_name = random_map()
 	_build_map()
 	_build_hud()
 	_apply_view()
@@ -495,6 +551,7 @@ func _ready() -> void:
 		f.home = base_pos[t]
 		f.position = base_pos[t]
 		f.color = TEAM_COLORS[t]
+		f.visible = not obo
 		add_child(f)
 		flags.append(f)
 
@@ -529,7 +586,7 @@ func _ready() -> void:
 					if players[id].team == t:
 						n += 1
 				var i := 0
-				while n < 5:
+				while n < (1 if obo else 5):
 					var r: String = roles[i] if i < roles.size() else Abilities.TEAM_ROLES[i % Abilities.TEAM_ROLES.size()]
 					var ch := Abilities.char_for_role(r, 0)
 					for k in 8:   # a character nobody on the team has yet
@@ -800,6 +857,8 @@ func _physics_process(delta: float) -> void:
 
 	for u in units:
 		u.hint = ""
+		if obo:   # 1 vs 1: no flags, only kills count
+			continue
 		if not u.alive:
 			u.take_t = 0.0
 			u.score_t = 0.0
@@ -872,7 +931,7 @@ func _score(u) -> void:
 	score[u.team] += 1
 	u.caps += 1
 	_update_score()
-	if score[u.team] >= WIN_SCORE:
+	if score[u.team] >= win_score:
 		_end_match(u.team)
 	else:
 		show_msg("%s team scores!" % TEAM_NAMES[u.team])
@@ -1529,7 +1588,7 @@ func _draw_top_bar() -> void:
 	top_bar.draw_string(f, Vector2(box.position.x + 8, 38), str(score[0]), HORIZONTAL_ALIGNMENT_CENTER, 50, 30, TEAM_COLORS[0].lightened(0.3))
 	top_bar.draw_string(f, Vector2(box.end.x - 58, 38), str(score[1]), HORIZONTAL_ALIGNMENT_CENTER, 50, 30, TEAM_COLORS[1].lightened(0.3))
 	top_bar.draw_string(f, Vector2(cx - 50, 30), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, 100, 24, Color.WHITE)
-	top_bar.draw_string(f, Vector2(cx - 50, 46), "first to %d" % WIN_SCORE, HORIZONTAL_ALIGNMENT_CENTER, 100, 11, Color(1, 1, 1, 0.6))
+	top_bar.draw_string(f, Vector2(cx - 50, 46), ("first to %d kills" if obo else "first to %d") % win_score, HORIZONTAL_ALIGNMENT_CENTER, 100, 11, Color(1, 1, 1, 0.6))
 	if vote_t > 0 and not game_over:
 		_draw_vote_panel(cx)
 	for team in 2:
@@ -1603,6 +1662,13 @@ func drop_flag(f, pos: Vector2) -> void:
 
 
 func on_unit_died(u, killer = null) -> void:
+	# ONE BY ONE: every kill is a point, first to 20 wins.
+	if obo and (is_host or not together) and not game_over and killer and is_instance_valid(killer) \
+			and killer.team != u.team:
+		score[killer.team] += 1
+		_update_score()
+		if score[killer.team] >= win_score:
+			_end_match(killer.team)
 	if killer and is_instance_valid(killer) and killer != u:
 		# Double / triple kill: kills less than 4 seconds apart.
 		var now := Time.get_ticks_msec()
@@ -1933,7 +1999,7 @@ func _build_hud() -> void:
 
 func _update_score() -> void:
 	var t := int(ceil(match_time))
-	score_label.text = "BLUE  %d  -  %d  RED      %d:%02d      (first to %d)" % [score[0], score[1], t / 60, t % 60, WIN_SCORE]
+	score_label.text = "BLUE  %d  -  %d  RED      %d:%02d      (first to %d)" % [score[0], score[1], t / 60, t % 60, win_score]
 
 
 func show_msg(text: String, secs := 2.5) -> void:

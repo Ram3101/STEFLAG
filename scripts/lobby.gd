@@ -413,7 +413,7 @@ func _sync_all() -> void:
 
 
 func _map_list() -> Array:
-	return ["Random"] + preload("res://scripts/main.gd").MAPS.keys()
+	return ["Random"] + preload("res://scripts/main.gd").map_names()
 
 
 ## MAP button: a list of maps opens. Pick before or after HOST; friends in your room see it.
@@ -503,7 +503,7 @@ func _start() -> void:
 	if multiplayer.is_server():
 		var m := map_choice
 		if m == "Random" or ranked:
-			m = preload("res://scripts/main.gd").MAPS.keys().pick_random()
+			m = preload("res://scripts/main.gd").random_map()
 		start_game.rpc(players, m, bots_on and not ranked)
 
 

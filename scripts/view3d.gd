@@ -60,6 +60,7 @@ func setup(g) -> void:
 		"Jungle": [Color(0.55, 0.75, 0.7), Color(0.75, 0.9, 0.7), 0.55, Color(0.45, 0.62, 0.5), 0.022, 1.0, Color(1.0, 0.95, 0.8)],
 		"Underground Station": [Color(0.04, 0.05, 0.07), Color(0.85, 0.92, 1.0), 0.75, Color(0.12, 0.14, 0.18), 0.02, 0.25, Color(0.9, 0.95, 1.0)],
 		"Crystal Cave": [Color(0.02, 0.02, 0.04), Color(0.6, 0.65, 0.9), 0.75, Color(0.06, 0.06, 0.12), 0.025, 0.15, Color(0.6, 0.7, 1.0)],
+		"Roman Arena": [Color(0.55, 0.75, 0.98), Color(1.0, 0.93, 0.82), 0.62, Color(0.86, 0.8, 0.7), 0.006, 1.2, Color(1.0, 0.9, 0.75)],
 		"Village": [Color(0.62, 0.78, 0.95), Color(0.95, 0.9, 0.8), 0.6, Color(0.75, 0.82, 0.85), 0.01, 1.15, Color(1.0, 0.92, 0.78)],
 		"Japan Town": [Color(0.98, 0.68, 0.6), Color(1.0, 0.86, 0.84), 0.62, Color(0.95, 0.74, 0.7), 0.013, 1.0, Color(1.0, 0.85, 0.7)],
 		"Floating Island City": [Color(0.55, 0.78, 1.0), Color(0.9, 0.95, 1.0), 0.7, Color(0.78, 0.88, 1.0), 0.008, 1.2, Color(1.0, 0.98, 0.92)],
@@ -172,6 +173,8 @@ func _build_map() -> void:
 		_japan_floor(img, cols, rows)
 	elif game.map_name == "Village":
 		_village_floor(img, cols, rows)
+	elif game.map_name == "Roman Arena":
+		_roman_floor(img, cols, rows)
 	elif game.map_name == "Floating Island City":
 		img.convert(Image.FORMAT_RGBA8)
 		_sky_floor(img, cols, rows)
@@ -213,6 +216,8 @@ func _build_map() -> void:
 		_build_japan()
 	elif game.map_name == "Village":
 		_build_village()
+	elif game.map_name == "Roman Arena":
+		_build_roman()
 	elif game.map_name == "Floating Island City":
 		_build_sky()
 	else:
@@ -1761,6 +1766,212 @@ func _deco(x: int, y: int) -> String:
 
 
 ## Groups touching blocks with the same letter: [[letter, Rect2i], ...]
+# ---------- ROMAN ARENA (ONE BY ONE, 1 vs 1) ----------
+# The sand is a rounded oval (same shape as in arena.py); stone seats with a crowd rise around it.
+const ROMAN_A := 23.0
+const ROMAN_B := 14.0
+
+
+## A point on the oval edge, pushed d tiles outward.
+func _roman_edge(t: float, d: float) -> Vector3:
+	var c := cos(t)
+	var sn := sin(t)
+	var x := (ROMAN_A + d) * signf(c) * pow(absf(c), 0.5)
+	var z := (ROMAN_B + d) * signf(sn) * pow(absf(sn), 0.5)
+	return Vector3(game.mcols / 2.0 + x, 0, game.mrows / 2.0 + z)
+
+
+func _roman_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for y in rows * 8:
+		for x in cols * 8:
+			var dx := (x / 8.0 - cols / 2.0) / ROMAN_A
+			var dz := (y / 8.0 - rows / 2.0) / ROMAN_B
+			var e := dx * dx * dx * dx + dz * dz * dz * dz
+			var col := Color(0.86, 0.74, 0.52).darkened(rng.randf() * 0.1)   # raked sand
+			if (y + int(sin(x * 0.15) * 2.0)) % 6 == 0:
+				col = col.darkened(0.06)
+			var r := Vector2(x / 8.0 - cols / 2.0, (y / 8.0 - rows / 2.0) * 1.4).length()
+			if absf(r - 5.0) < 0.18 or absf(r - 5.6) < 0.1:
+				col = Color(0.62, 0.42, 0.3)   # the ring in the middle
+			if e > 0.82:
+				col = col.darkened(0.12)   # darker sand along the wall
+			if rng.randf() < 0.004:
+				col = Color(0.55, 0.45, 0.35)   # pebbles
+			img.set_pixel(x, y, col)
+
+
+func _build_roman() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var solid := []
+	var round := []
+	var people := []
+	var heads := []
+	var glow := []
+	var marble := Color(0.9, 0.88, 0.82)
+	var stone := Color(0.78, 0.68, 0.52)
+	var bronze := Color(0.62, 0.42, 0.2)
+	var cloth := [Color(0.75, 0.15, 0.12), Color(0.9, 0.85, 0.75), Color(0.35, 0.3, 0.6), Color(0.2, 0.45, 0.3), Color(0.85, 0.6, 0.2), Color(0.55, 0.35, 0.25)]
+	var skin := [Color(0.95, 0.78, 0.62), Color(0.8, 0.6, 0.45), Color(0.6, 0.42, 0.3), Color(0.98, 0.85, 0.72)]
+	# podium wall, rows of seats with people, and the tall outer wall with arches
+	var n := 180
+	for i in n:
+		var t0 := TAU * i / n
+		var t1 := TAU * (i + 1) / n
+		for k in 10:
+			var d := 0.5 if k == 0 else 1.0 + (k - 1) * 0.95 + 0.48
+			var h := 2.6 if k == 0 else 2.6 + k * 0.7
+			if k == 9:
+				h = 12.0   # outer wall
+			var a := _roman_edge(t0, d)
+			var b := _roman_edge(t1, d)
+			var mid := (a + b) / 2.0
+			var along := b - a
+			var ang := atan2(along.z, along.x)
+			var bas := Basis(Vector3.UP, -ang)
+			var c: Color = marble if k == 0 else (stone if k % 2 == 1 else stone.darkened(0.08))
+			if k == 9:
+				c = Color(0.82, 0.7, 0.52)
+			solid.append([Transform3D(bas * Basis.from_scale(Vector3(along.length() + 0.08, h, 1.0 if k > 0 else 1.0)), mid + Vector3(0, h / 2.0, 0)), c])
+			if k == 0:   # red painted band on top of the podium
+				solid.append([Transform3D(bas * Basis.from_scale(Vector3(along.length() + 0.08, 0.3, 1.04)), mid + Vector3(0, 2.3, 0)), Color(0.65, 0.12, 0.1)])
+			elif k < 9 and rng.randf() < 0.55:   # someone watching
+				var pc: Color = cloth[rng.randi() % cloth.size()]
+				var out := (mid - Vector3(cols / 2.0, 0, rows / 2.0)).normalized()
+				var pp := mid + out * 0.15 + bas.x * rng.randf_range(-0.2, 0.2)
+				people.append([Transform3D(Basis.from_scale(Vector3(0.42, 0.75, 0.32)), pp + Vector3(0, h + 0.37, 0)), pc])
+				heads.append([Transform3D(Basis.from_scale(Vector3(0.26, 0.28, 0.26)), pp + Vector3(0, h + 0.9, 0)), skin[rng.randi() % skin.size()]])
+			elif k == 9:
+				# dark arches on the inside of the outer wall, two floors
+				if i % 2 == 0:
+					var inward := (Vector3(cols / 2.0, 0, rows / 2.0) - mid).normalized()
+					for ay in [9.0, 10.9]:
+						solid.append([Transform3D(bas * Basis.from_scale(Vector3(0.7, 1.3, 0.06)), mid + inward * 0.51 + Vector3(0, ay, 0)), Color(0.25, 0.2, 0.16)])
+				if i % 9 == 0:   # tall poles with red flags on top
+					round.append([Transform3D(Basis.from_scale(Vector3(0.12, 3.0, 0.12)), mid + Vector3(0, 13.5, 0)), Color(0.45, 0.32, 0.2)])
+					glow.append([Transform3D(bas * Basis.from_scale(Vector3(0.9, 0.55, 0.04)), mid + Vector3(0.45, 14.6, 0)), Color(0.85, 0.15, 0.1)])
+	# the emperor's box: red canopy and columns in the middle of the top side
+	var eb := _roman_edge(-PI / 2.0, 3.0)
+	solid.append([Transform3D(Basis.from_scale(Vector3(6.0, 0.4, 3.0)), eb + Vector3(0, 5.4, -0.5)), marble])
+	for cx in [-2.6, -0.9, 0.9, 2.6]:
+		round.append([Transform3D(Basis.from_scale(Vector3(0.35, 2.6, 0.35)), eb + Vector3(cx, 6.9, 0.6)), marble])
+	solid.append([Transform3D(Basis.from_scale(Vector3(6.6, 0.25, 3.4)), eb + Vector3(0, 8.3, -0.4)), Color(0.7, 0.12, 0.1)])
+	solid.append([Transform3D(Basis.from_scale(Vector3(6.6, 0.6, 0.05)), eb + Vector3(0, 7.9, 1.3)), Color(0.85, 0.65, 0.2)])
+	# team gates behind each flag: a big dark arch with team banners
+	for tm in 2:
+		var g := _roman_edge(PI if tm == 0 else 0.0, 0.5)
+		var sx := 1.0 if tm == 0 else -1.0
+		solid.append([Transform3D(Basis.from_scale(Vector3(0.08, 2.0, 2.4)), g + Vector3(sx * 0.53, 1.0, 0)), Color(0.12, 0.1, 0.08)])
+		solid.append([Transform3D(Basis.from_scale(Vector3(0.3, 0.5, 3.2)), g + Vector3(sx * 0.55, 2.25, 0)), marble])
+		for bz in [-2.6, 2.6]:
+			glow.append([Transform3D(Basis.from_scale(Vector3(0.05, 2.0, 1.0)), g + Vector3(sx * 0.53, 1.45, bz)), Color(game.TEAM_COLORS[tm]).darkened(0.15)])
+			glow.append([Transform3D(Basis.from_scale(Vector3(0.06, 0.25, 0.4)), g + Vector3(sx * 0.54, 1.45, bz)), Color(0.95, 0.8, 0.3)])
+	# things on the sand
+	var fires := []
+	for gr in _deco_groups("LPBZTR"):
+		var ch: String = gr[0]
+		var r: Rect2i = gr[1]
+		var p := Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0)
+		match ch:
+			"L":   # low marble wall with a cap
+				solid.append(_rect_item(r, 1.1, marble.darkened(0.05), 0.0, 0.1))
+				solid.append(_rect_item(r, 0.14, marble, 1.1, -0.06))
+			"P":   # tall column
+				solid.append([Transform3D(Basis.from_scale(Vector3(1.0, 0.4, 1.0)), p + Vector3(0, 0.2, 0)), marble.darkened(0.05)])
+				round.append([Transform3D(Basis.from_scale(Vector3(0.72, 5.0, 0.72)), p + Vector3(0, 2.9, 0)), marble])
+				for f in 6:   # flutes
+					var fa := f * TAU / 6.0
+					round.append([Transform3D(Basis.from_scale(Vector3(0.1, 4.9, 0.1)), p + Vector3(cos(fa) * 0.36, 2.9, sin(fa) * 0.36)), marble.darkened(0.08)])
+				solid.append([Transform3D(Basis.from_scale(Vector3(1.05, 0.35, 1.05)), p + Vector3(0, 5.55, 0)), marble.darkened(0.03)])
+			"B":   # broken column, with the top piece lying on the sand
+				solid.append([Transform3D(Basis.from_scale(Vector3(0.95, 0.35, 0.95)), p + Vector3(0, 0.17, 0)), marble.darkened(0.08)])
+				var hb := rng.randf_range(1.3, 2.1)
+				round.append([Transform3D(Basis.from_scale(Vector3(0.7, hb, 0.7)), p + Vector3(0, hb / 2.0 + 0.3, 0)), marble.darkened(0.04)])
+				var lie := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.FORWARD, PI / 2.0) * Basis.from_scale(Vector3(0.6, 1.6, 0.6))
+				round.append([Transform3D(lie, p + Vector3(0.0, 0.3, 0.0) + Vector3(rng.randf_range(-0.9, 0.9), 0, rng.randf_range(-0.9, 0.9)).limit_length(0.8)), marble.darkened(0.1)])
+			"Z":   # statue of a fighter with spear and shield on a pedestal
+				var mar := Color(0.93, 0.92, 0.88)
+				solid.append([Transform3D(Basis.from_scale(Vector3(1.9, 1.3, 1.9)), p + Vector3(0, 0.65, 0)), Color(0.7, 0.62, 0.5)])
+				solid.append([Transform3D(Basis.from_scale(Vector3(2.0, 0.15, 2.0)), p + Vector3(0, 1.35, 0)), marble])
+				var face := -1.0 if p.z < rows / 2.0 else 1.0   # looks at the middle
+				var top := p + Vector3(0, 1.42, 0)
+				for lx in [-0.22, 0.22]:
+					round.append([Transform3D(Basis.from_scale(Vector3(0.28, 1.4, 0.28)), top + Vector3(lx, 0.7, 0)), mar])
+				solid.append([Transform3D(Basis.from_scale(Vector3(0.8, 0.55, 0.5)), top + Vector3(0, 1.55, 0)), mar])   # skirt
+				solid.append([Transform3D(Basis.from_scale(Vector3(0.85, 1.0, 0.5)), top + Vector3(0, 2.25, 0)), mar])   # chest
+				heads.append([Transform3D(Basis.from_scale(Vector3(0.48, 0.55, 0.48)), top + Vector3(0, 3.05, 0)), mar])
+				solid.append([Transform3D(Basis.from_scale(Vector3(0.12, 0.45, 0.55)), top + Vector3(0, 3.45, 0)), Color(0.75, 0.2, 0.15)])   # helmet crest
+				round.append([Transform3D(Basis(Vector3.RIGHT, 0.3 * face) * Basis.from_scale(Vector3(0.18, 1.0, 0.18)), top + Vector3(0.55, 2.3, 0.15 * face)), mar])   # arm
+				round.append([Transform3D(Basis.from_scale(Vector3(0.08, 4.2, 0.08)), top + Vector3(0.6, 2.4, 0.3 * face)), bronze])   # spear
+				solid.append([Transform3D(Basis.from_scale(Vector3(0.12, 0.4, 0.12)), top + Vector3(0.6, 4.6, 0.3 * face)), bronze])
+				round.append([Transform3D(Basis(Vector3.FORWARD, PI / 2.0) * Basis.from_scale(Vector3(1.0, 0.1, 1.0)), top + Vector3(-0.55, 2.1, 0.05 * face)), bronze])   # shield
+			"T":   # bronze fire bowl on three legs
+				for f in 3:
+					var fa := f * TAU / 3.0
+					round.append([Transform3D(Basis(Vector3(cos(fa + PI / 2), 0, sin(fa + PI / 2)), 0.25) * Basis.from_scale(Vector3(0.08, 1.4, 0.08)), p + Vector3(cos(fa) * 0.22, 0.68, sin(fa) * 0.22)), bronze.darkened(0.2)])
+				round.append([Transform3D(Basis.from_scale(Vector3(0.95, 0.35, 0.95)), p + Vector3(0, 1.45, 0)), bronze])
+				glow.append([Transform3D(Basis.from_scale(Vector3(0.6, 0.18, 0.6)), p + Vector3(0, 1.66, 0)), Color(1.0, 0.55, 0.15)])
+				fires.append(p + Vector3(0, 1.7, 0))
+			"R":   # weapon rack: swords and round shields
+				solid.append([Transform3D(Basis.from_scale(Vector3(0.9, 0.1, 0.3)), p + Vector3(0, 1.2, 0)), Color(0.45, 0.3, 0.18)])
+				for sx in [-0.42, 0.42]:
+					solid.append([Transform3D(Basis.from_scale(Vector3(0.1, 1.3, 0.3)), p + Vector3(sx, 0.65, 0)), Color(0.4, 0.27, 0.16)])
+				for k in 3:
+					solid.append([Transform3D(Basis.from_scale(Vector3(0.06, 1.0, 0.03)), p + Vector3(-0.25 + k * 0.25, 0.75, 0.18)), Color(0.75, 0.75, 0.78)])
+				round.append([Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(0.7, 0.06, 0.7)), p + Vector3(0, 0.45, -0.2)), Color(0.7, 0.15, 0.12)])
+				round.append([Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(0.2, 0.08, 0.2)), p + Vector3(0, 0.45, -0.24)), Color(0.85, 0.7, 0.3)])
+	for f in fires:
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color(1.0, 0.65, 0.3)
+		lamp.light_energy = 1.4
+		lamp.omni_range = 6.0
+		lamp.position = f + Vector3(0, 0.6, 0)
+		world.add_child(lamp)
+		var fl := CPUParticles3D.new()
+		fl.amount = 12
+		fl.lifetime = 0.7
+		fl.position = f
+		fl.direction = Vector3.UP
+		fl.spread = 12.0
+		fl.initial_velocity_min = 0.8
+		fl.initial_velocity_max = 1.6
+		fl.scale_amount_min = 0.4
+		fl.scale_amount_max = 0.8
+		var fm := _box(Vector3(0.08, 0.08, 0.08))
+		fm.material = _glow(Color(1.0, 0.5, 0.1))
+		fl.mesh = fm
+		world.add_child(fl)
+	# hills and cypress trees far outside
+	for i in 8:
+		var hill := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 40.0
+		hm.height = 30.0
+		hill.mesh = hm
+		hill.material_override = _mat(Color(0.55, 0.6, 0.4).lerp(Color(0.7, 0.68, 0.5), i / 8.0))
+		var ang := i * TAU / 8.0
+		hill.position = Vector3(cols / 2.0 + cos(ang) * 110.0, -6.0, rows / 2.0 + sin(ang) * 90.0)
+		world.add_child(hill)
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.85))
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.5
+	cyl.bottom_radius = 0.5
+	cyl.height = 1.0
+	cyl.radial_segments = 12
+	_multi(cyl, round, _vc_mat(0.6))
+	_multi(_box(Vector3.ONE), people, _vc_mat(0.9))
+	_multi(_sphere(0.5, 0.5), heads, _vc_mat(0.8))
+	var gm := _glow(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.emission_enabled = false
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)
+
+
 func _deco_groups(letters: String) -> Array:
 	var out := []
 	var seen := {}

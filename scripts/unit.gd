@@ -943,6 +943,16 @@ func _choose_goal() -> Vector2:
 	var enemy_flag = game.flags[1 - team]
 	var home: Vector2 = game.base_pos[team]
 
+	# ONE BY ONE (1 vs 1): no flags, hunt the enemy (or grab a potion when hurt).
+	if game.obo:
+		if hp <= 50:
+			var hp_pot = game.potion_near(global_position, 400.0)
+			if hp_pot != null:
+				return hp_pot
+		for u in game.units:
+			if u.team != team and u.alive and not u.gone:
+				return u.global_position
+		return Vector2(game.mcols, game.mrows) * game.TILE / 2.0
 	if waypoint != Vector2.ZERO:
 		if global_position.distance_to(waypoint) < 60:
 			waypoint = Vector2.ZERO

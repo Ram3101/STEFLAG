@@ -40,17 +40,22 @@ var friends: PanelContainer   # the FRIENDS box on the right
 var normal := false   # NORMAL mode (MORE in the menu): like Ranked, but no rank points
 
 var oam := false      # ONE AND MANY (MORE in the menu): BOTS ON = start at once, OFF = find players
+var obo := false      # ONE BY ONE (MORE in the menu): 1 vs 1 in the Roman Arena
 var bots := true
 var bots_btn: Button
 
 func _tag() -> String:
 	if oam:
 		return "ONE AND MANY"
+	if obo:
+		return "ONE BY ONE"
 	return "NORMAL" if normal else "RANKED"
 
 
 ## The word used in the search messages (no spaces).
 func _proto() -> String:
+	if obo:
+		return "OBO"
 	return "OAM" if oam else _tag()
 
 
@@ -58,6 +63,7 @@ func _ready() -> void:
 	preload("res://scripts/music.gd").play(get_tree())   # lobby song
 	normal = Engine.get_meta("normal", false)
 	oam = Engine.get_meta("oam", false)
+	obo = Engine.get_meta("obo", false)
 	Ranks.check_unfinished()
 	if not normal and Ranks.ban_left() != 0:   # banned: back to the Ranking screen
 		get_tree().change_scene_to_file.call_deferred("res://ranking.tscn")
@@ -125,7 +131,7 @@ func _ready() -> void:
 	friends = FriendsBox.new()
 	friends.kind = "party"
 	friends.get_code = func(): return code
-	friends.can_invite = func(): return _team_count(0) < PARTY_SIZE and not searching
+	friends.can_invite = func(): return not obo and _team_count(0) < PARTY_SIZE and not searching
 	friends.popup_center = Vector2(MID, 320)
 	friends.message.connect(func(t): status.text = t)
 	friends.accepted.connect(_on_invite_accepted)
@@ -356,8 +362,8 @@ func _team_count(team: int) -> int:
 func _on_start() -> void:
 	if not multiplayer.is_server():
 		return
-	if oam and bots and not searching:   # bots fill the places: start right away
-		start_game.rpc(players, preload("res://scripts/main.gd").MAPS.keys().pick_random(), true, true, true)
+	if (oam or obo) and bots and not searching:   # bots fill the places: start right away
+		start_game.rpc(players, preload("res://scripts/main.gd").OBO_MAP if obo else preload("res://scripts/main.gd").random_map(), true, oam, true, obo)
 		return
 	if searching:
 		searching = false
@@ -393,8 +399,9 @@ func move_to(ip: String, party_size: int) -> void:
 
 
 @rpc("authority", "reliable", "call_local")
-func start_game(p: Dictionary, map: String, is_normal := false, is_oam := false, with_bots := false) -> void:
+func start_game(p: Dictionary, map: String, is_normal := false, is_oam := false, with_bots := false, is_obo := false) -> void:
 	Engine.set_meta("oam", is_oam)
+	Engine.set_meta("obo", is_obo)
 	Engine.set_meta("fill_bots", with_bots)
 	Engine.set_meta("map_name", map)   # the host picked a random map
 	Engine.set_meta("mode", "together")
@@ -426,7 +433,7 @@ func _process(delta: float) -> void:
 	if start_t > 0:
 		start_t -= delta
 		if start_t <= 0:
-			start_game.rpc(players, preload("res://scripts/main.gd").MAPS.keys().pick_random(), normal, oam, false)
+			start_game.rpc(players, preload("res://scripts/main.gd").OBO_MAP if obo else preload("res://scripts/main.gd").random_map(), normal, oam, false, obo)
 			return
 
 	# Answer other computers.
@@ -505,13 +512,13 @@ func _rebuild() -> void:
 	for id in players:
 		if id != me and players[id].team == my_team:
 			friends.append(id)
-	for k in [2, 0, -1, 1, 3]:   # me in the middle, friends left and right
+	for k in ([-1] if obo else [2, 0, -1, 1, 3]):   # me in the middle, friends left and right (1 vs 1: only me)
 		if k == -1:
 			cards.add_child(_card(me if players.has(me) else 0, true))
 		else:
 			cards.add_child(_card(friends[k] if friends.size() > k else 0, false))
 	start_btn.visible = multiplayer.is_server() and my_team == 0
-	bots_btn.visible = oam and start_btn.visible
+	bots_btn.visible = (oam or obo) and start_btn.visible
 	if not start_btn.visible and code_label.text != "":
 		code_label.text = ""
 

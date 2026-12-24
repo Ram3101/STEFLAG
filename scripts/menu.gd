@@ -26,6 +26,7 @@ func _ready() -> void:
 			Engine.set_meta("ranked", true)
 			Engine.set_meta("normal", false)
 			Engine.set_meta("oam", false)
+			Engine.set_meta("obo", false)
 			get_tree().change_scene_to_file("res://party.tscn")
 		# A friend invited us: go to their party or room.
 		friends.accepted.connect(func(c: int, kind: String):
@@ -34,6 +35,7 @@ func _ready() -> void:
 			Engine.set_meta("ranked", kind == "party")
 			Engine.set_meta("normal", false)
 			Engine.set_meta("oam", false)
+			Engine.set_meta("obo", false)
 			get_tree().change_scene_to_file("res://party.tscn" if kind == "party" else "res://lobby.tscn"))
 		add_child(friends)
 	friend_msg = Label.new()
@@ -179,6 +181,8 @@ const MODES := [
 		"desc": "Just like Ranked: make a party with friends,\nfind a match against other players, 5 vs 5.\nNo rank points, no ranking board, no ban."},
 	{"name": "ONE AND MANY", "color": Color(1.0, 0.6, 0.3), "ready": true, "id": "oam",
 		"desc": "Bots ON: start at once. Bots OFF: find other players.\nYour team votes a captain, and the captain picks\none Snatcher that the whole team plays."},
+	{"name": "ONE BY ONE", "color": Color(0.95, 0.8, 0.35), "ready": true, "id": "obo",
+		"desc": "1 vs 1 in a small Roman arena. No flags:\nthe first to 20 kills wins.\nBots ON: fight a bot.  Bots OFF: find a player."},
 ]
 var modes_board: Control = null
 func _show_modes(_btn: Button) -> void:
@@ -193,7 +197,7 @@ func _show_modes(_btn: Button) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	modes_board.add_child(dim)
 	var panel := PanelContainer.new()
-	panel.position = Vector2(140, 90)
+	panel.position = Vector2(140, 30)
 	panel.custom_minimum_size = Vector2(760, 520)
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0.07, 0.09, 0.14, 0.97)
@@ -243,7 +247,7 @@ func _show_modes(_btn: Button) -> void:
 			play.alignment = HORIZONTAL_ALIGNMENT_CENTER
 			play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			play.disabled = OS.has_feature("web")   # online modes need the PC version
-			play.pressed.connect(_play_normal.bind(m.get("id", "") == "oam"))
+			play.pressed.connect(_play_normal.bind(m.get("id", "") == "oam", m.get("id", "") == "obo"))
 			row.add_child(play)
 	var close := _make_button("Back", Color(0.6, 0.6, 0.6))
 	close.custom_minimum_size = Vector2(200, 56)
@@ -253,11 +257,12 @@ func _show_modes(_btn: Button) -> void:
 
 
 ## NORMAL: the Ranked party screen, without rank points.
-func _play_normal(oam := false) -> void:
+func _play_normal(oam := false, obo := false) -> void:
 	Engine.set_meta("mode", "together")
 	Engine.set_meta("ranked", false)
 	Engine.set_meta("normal", true)
 	Engine.set_meta("oam", oam)   # ONE AND MANY: same party screen, with a BOTS button
+	Engine.set_meta("obo", obo)   # ONE BY ONE: 1 vs 1, same party screen with a BOTS button
 	get_tree().change_scene_to_file("res://party.tscn")
 
 
@@ -266,5 +271,6 @@ func _start(mode: String) -> void:
 	Engine.set_meta("ranked", false)
 	Engine.set_meta("normal", false)
 	Engine.set_meta("oam", false)
+	Engine.set_meta("obo", false)
 	# Together goes to the team board first.
 	get_tree().change_scene_to_file("res://lobby.tscn" if mode == "together" else "res://main.tscn")

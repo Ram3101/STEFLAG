@@ -17,6 +17,7 @@ const FenirModel = preload("res://scripts/fenir_model.gd")
 const AnnieModel = preload("res://scripts/annie_model.gd")
 const BastionModel = preload("res://scripts/bastion_model.gd")
 const ReelModel = preload("res://scripts/reel_model.gd")
+const RioModel = preload("res://scripts/rio_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -826,6 +827,35 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(1.5 + mk * 4.0, 0.9, 1.5 + mk * 4.0)
 			cloud.position.y = 0.9
 			cm.albedo_color = Color(0.75, 0.4, 1.0, 0.4 * (1.0 - mk))
+		elif z[1] == "damp":   # RIO's dampen field: a blue-purple pressure wave in front of him
+			var dk2: float = 1.0 - z[3] / 0.5
+			var dfw := Vector2.from_angle(z[5])
+			root.position = _to3(z[0] + dfw * game.DAMP_RANGE * 0.5 * dk2, 0.0)
+			cloud.scale = Vector3(1.2 + dk2 * 3.5, 0.5 + dk2 * 0.4, 1.2 + dk2 * 3.5)
+			cloud.position.y = 0.6
+			cm.albedo_color = Color(0.45, 0.4, 1.0, 0.45 * (1.0 - dk2))
+		elif z[1] == "anchor" or z[1] == "well":   # RIO: gravity anchor / singularity well
+			if root.get_meta("deco", "") != z[1]:
+				if root.get_child_count() > 1:
+					root.get_child(1).queue_free()
+					root.remove_child(root.get_child(1))
+				root.add_child(_grav_deco(z[1], r))
+				root.set_meta("deco", z[1])
+			var gd: Node3D = root.get_child(1)
+			gd.visible = true
+			var tt := Time.get_ticks_msec() / 1000.0
+			for gi in gd.get_child_count():
+				var ch := gd.get_child(gi)
+				if ch.has_meta("spin"):
+					ch.rotation.y = tt * float(ch.get_meta("spin"))
+			if z[1] == "well":
+				cloud.scale = Vector3(r, r * 0.6, r)
+				cloud.position.y = 0.0
+				cm.albedo_color = Color(0.12, 0.05, 0.3, 0.32 * a)
+			else:
+				cloud.scale = Vector3(r, 0.03, r)
+				cloud.position.y = 0.03
+				cm.albedo_color = Color(0.35, 0.25, 0.85, 0.28 * a)
 		elif z[1] == "glitch":   # VEX's glitch wave: a flickering teal / pink dome
 			var gk: float = 1.0 - z[3] / 0.8
 			cloud.scale = Vector3.ONE * r * gk
@@ -947,6 +977,51 @@ func _nglow(c: Color, e := 0.8) -> StandardMaterial3D:
 
 
 ## Extra shapes for Nayar's areas (made once per kind).
+## RIO's gravity in 3D: a floating core with spinning rings (the well is big and dark).
+func _grav_deco(kind: String, r: float) -> Node3D:
+	var d := Node3D.new()
+	var well := kind == "well"
+	var core := _nglow(Color(0.1, 0.03, 0.25) if well else Color(0.5, 0.45, 1.0), 0.6 if well else 1.4)
+	var ring := _nglow(Color(0.6, 0.5, 1.0), 1.6)
+	var ring2 := _nglow(Color(0.85, 0.5, 1.0), 1.3)
+	var cy := 1.6 if well else 0.5
+	_ball3(d, 0.55 if well else 0.16, Vector3(0, cy, 0), core)
+	if not well:   # the anchor's metal base on the floor
+		_cyl3(d, 0.22, 0.28, 0.12, Vector3(0, 0.06, 0), _mat(Color(0.3, 0.32, 0.38)))
+		_cyl3(d, 0.04, 0.04, 0.35, Vector3(0, 0.25, 0), _mat(Color(0.45, 0.47, 0.52)))
+	var n := 4 if well else 3
+	for i in n:
+		var holder := Node3D.new()
+		holder.set_meta("spin", (1.6 if i % 2 == 0 else -1.1) * (0.6 if well else 1.0))
+		holder.position = Vector3(0, cy, 0)
+		d.add_child(holder)
+		var tm := TorusMesh.new()
+		var rr: float = (0.9 + i * 0.6) if well else (0.3 + i * 0.18)
+		tm.inner_radius = rr
+		tm.outer_radius = rr + (0.06 if well else 0.03)
+		tm.rings = 32
+		tm.ring_segments = 6
+		var mi := MeshInstance3D.new()
+		mi.mesh = tm
+		mi.material_override = ring if i % 2 == 0 else ring2
+		mi.rotation = Vector3(0.5 - i * 0.35, 0, 0.3 + i * 0.4)
+		holder.add_child(mi)
+	if well:   # rings on the ground pulling in
+		for i in 3:
+			var g := TorusMesh.new()
+			g.inner_radius = r * (0.4 + i * 0.27)
+			g.outer_radius = g.inner_radius + 0.08
+			g.rings = 40
+			g.ring_segments = 4
+			var gm := MeshInstance3D.new()
+			gm.mesh = g
+			gm.material_override = ring2
+			gm.position.y = 0.05
+			gm.scale = Vector3(1, 0.2, 1)
+			d.add_child(gm)
+	return d
+
+
 func _nature_deco(kind: String, r: float) -> Node3D:
 	var d := Node3D.new()
 	var wood := _mat(Color(0.36, 0.22, 0.12))
@@ -1250,7 +1325,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

@@ -1195,6 +1195,12 @@ func _draw_skill_box() -> void:
 		var bastion: bool = u.ability == "steel"
 		var vex: bool = u.ability == "scan"
 		var reel: bool = u.ability == "chain"
+		var rio: bool = u.ability == "grav"
+		if u.damp_t > 0:   # RIO's dampen field hit me
+			var dtx := "GRAVITY DAMPENED: no jump, run or dash  %.1fs" % u.damp_t
+			var dfn := ThemeDB.fallback_font
+			skill_box.draw_string_outline(dfn, Vector2(0, -124), dtx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(dfn, Vector2(0, -124), dtx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.7, 0.6, 1.0))
 		var tw := skill_box.size.x / 3.0 - 4
 		if u.mute_t > 0:   # VEX's mute wave hit me
 			var mtx := "SKILLS MUTED  %ds" % ceili(u.mute_t)
@@ -1224,15 +1230,15 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), (0.0 if reel and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else Color(0.7, 0.95, 1.0))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else "wind"))))))))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else Color(0.7, 0.95, 1.0)))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else "wind")))))))))))))
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 			_draw_charges(Rect2(tw + 6, 0, tw, skill_box.size.y), u.q_charges, u.skill2_cd, a.cd2, qcol)
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else Color(0.6, 1.0, 1.0))))))))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else Color(0.6, 1.0, 1.0)))))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -1253,6 +1259,12 @@ func _draw_skill_box() -> void:
 			var gcol2 := xc if xready else Color(0.6, 0.6, 0.6)
 			for k in 4:
 				skill_box.draw_rect(Rect2(gc2 + Vector2(-10 + (k % 2) * 4, -9 + k * 5), Vector2(16, 3)), gcol2 if k % 2 == 0 else Color(0.3, 1.0, 1.0) if xready else gcol2)
+		elif rio:   # singularity well: a dark core with rings
+			var wc := xr.position + Vector2(16, xr.size.y / 2)
+			var wcol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_circle(wc, 5, Color(0.05, 0.02, 0.1))
+			for k in 3:
+				skill_box.draw_arc(wc, 7 + k * 3.5, k * 1.1, k * 1.1 + 4.0, 12, wcol, 1.8)
 		elif reel:   # binding chain: gold links in a loop
 			var rc := xr.position + Vector2(16, xr.size.y / 2)
 			var rcol := Color(1.0, 0.8, 0.3) if xready else Color(0.6, 0.6, 0.6)
@@ -1395,6 +1407,14 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 			skill_box.draw_arc(ic + Vector2(-9 + k * 7, -5 + k * 4), 4, 0, TAU, 10, ic_col, 2)
 		skill_box.draw_line(ic + Vector2(7, 5), ic + Vector2(12, 11), ic_col, 2)
 		skill_box.draw_arc(ic + Vector2(9, 12), 4, 0.3, PI + 0.6, 8, ic_col, 2)
+	elif icon == "grav":   # RIO's dampen field: a pulse pressing down
+		for k in 3:
+			skill_box.draw_arc(ic + Vector2(-6 + k * 5, 0), 6.0 + k * 2, -0.9, 0.9, 8, ic_col, 2)
+		skill_box.draw_line(ic + Vector2(-10, 10), ic + Vector2(12, 10), ic_col, 2)
+	elif icon == "anchor":   # RIO's grav anchor: rings around a dot
+		skill_box.draw_circle(ic, 3, ic_col)
+		for k in 2:
+			skill_box.draw_arc(ic, 6 + k * 5, k * 1.5, k * 1.5 + 4.2, 12, ic_col, 2)
 	elif icon == "slam":   # BASTION's leap-slam: a fist hitting the ground
 		skill_box.draw_rect(Rect2(ic + Vector2(-6, -12), Vector2(12, 12)), ic_col)
 		skill_box.draw_line(ic + Vector2(-12, 6), ic + Vector2(12, 6), ic_col, 3)
@@ -1798,6 +1818,16 @@ func _draw_minimap() -> void:
 		minimap_tex = ImageTexture.create_from_image(img)
 	minimap.draw_texture_rect(minimap_tex, Rect2(Vector2.ZERO, minimap.size), false)
 	minimap.draw_rect(Rect2(Vector2.ZERO, minimap.size), Color(1, 1, 1, 0.5), false, 1)
+	var gme = _local_unit()
+	if gme and gme.alive and grav_hides_map(gme):   # RIO's gravity: my mini-map goes dark
+		minimap.draw_rect(Rect2(Vector2.ZERO, minimap.size), Color(0.08, 0.04, 0.16, 0.92))
+		var grng := RandomNumberGenerator.new()
+		grng.seed = Time.get_ticks_msec() / 80
+		for i in 40:
+			minimap.draw_rect(Rect2(Vector2(grng.randf() * minimap.size.x, grng.randf() * minimap.size.y), Vector2(grng.randf_range(4, 18), 2)), Color(0.6, 0.5, 1.0, 0.35))
+		var gfn := ThemeDB.fallback_font
+		minimap.draw_string(gfn, Vector2(6, minimap.size.y / 2 + 5), "NO SIGNAL", HORIZONTAL_ALIGNMENT_CENTER, minimap.size.x - 12, 14, Color(0.75, 0.65, 1.0))
+		return
 	var k := sc / TILE
 	for i in flags.size():
 		var fp: Vector2 = flags[i].global_position * k
@@ -2363,7 +2393,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2443,6 +2473,8 @@ func net_state(st: Array) -> void:
 			if d.size() > 44:
 				u.f_charges = d[43]
 				u.q_charges = d[44]
+			if d.size() > 45:
+				u.damp_t = d[45]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -2699,6 +2731,12 @@ func zone_radius(kind: String) -> float:
 		return 40.0
 	if kind == "domain":
 		return DOMAIN_R
+	if kind == "anchor":
+		return ANCHOR_R
+	if kind == "well":
+		return WELL_R
+	if kind == "damp":
+		return DAMP_RANGE
 	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
@@ -2742,7 +2780,7 @@ func _update_zones(delta: float) -> void:
 					z[4] = PING_EVERY
 					_ping_sweep(z[0], z[2])
 				continue
-			if z[1] == "mute" or z[1] == "glitch":
+			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp":
 				continue
 			if z[4] <= 0:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
@@ -2771,6 +2809,7 @@ func _update_zones(delta: float) -> void:
 	var sub: float = me.sub_t if me and me.alive else 0.0
 	pollen_fog.visible = pollen_fog.visible or sub > 0
 	_update_glitch(me)
+	_update_grav_view(me)
 	if sub > 0:   # KIFF under the ground: deep blue water screen
 		pollen_fog.color = Color(0.02, 0.25, 0.45, 0.5 + 0.05 * sin(Time.get_ticks_msec() / 250.0))
 	elif tp > 0:   # SHADE's shadow step: the screen goes dark purple, then you are there
@@ -2800,8 +2839,13 @@ func _draw_zones() -> void:
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.75, 1.0, 0.5 * clampf(z[3], 0.0, 1.0)))
 		elif z[1] == "darkstep":
 			fx_layer.draw_circle(z[0], r, Color(0.08, 0.05, 0.2, 0.6 * clampf(z[3], 0.0, 1.0)))
-		elif z[1] == "ping" or z[1] == "mute" or z[1] == "glitch":
+		elif z[1] == "ping" or z[1] == "mute" or z[1] == "glitch" or z[1] == "damp":
 			pass   # drawn in 3D
+		elif z[1] == "anchor" or z[1] == "well":   # RIO: purple gravity rings
+			fx_layer.draw_circle(z[0], r, Color(0.25, 0.15, 0.5, (0.3 if z[1] == "well" else 0.18) * a))
+			for i in 3:
+				var ga := -t * 2.0 + i * TAU / 3
+				fx_layer.draw_arc(z[0], r * (0.35 + 0.25 * i), ga, ga + 2.2, 16, Color(0.6, 0.55, 1.0, 0.8 * a), 3)
 		elif z[1] == "steel":
 			var sd := Vector2.from_angle(z[5]) * STEEL_LEN / 2.0
 			fx_layer.draw_line(z[0] - sd, z[0] + sd, Color(0.55, 0.57, 0.6, a), STEEL_THICK)
@@ -3447,6 +3491,104 @@ func vex_mute(u) -> void:
 			e.step_t = 0.0
 			e.rend_t = 0.0
 	on_ability_used(u)
+
+
+# ---------- RIO: dampen field (F), grav anchor (Q), singularity well (X) ----------
+const DAMP_RANGE := 260.0
+const DAMP_TIME := 1.5
+const ANCHOR_R := 110.0
+const ANCHOR_TIME := 8.0
+const ANCHOR_PULL := 70.0
+const ANCHOR_SLOW := 0.65
+const WELL_R := 210.0
+const WELL_TIME := 7.0
+const WELL_PULL := 150.0
+var grav_dark: TextureRect = null
+
+
+## F: a gravity pulse in front of Rio. Enemies hit can't jump, run or dash for a moment.
+func rio_dampen(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([u.global_position, "damp", u.team, 0.5, 99.0, u.aim_dir.angle()])
+	var space := get_world_2d().direct_space_state
+	for e in units:
+		if e.team == u.team or not e.alive or e.gone or e.sub_t > 0:
+			continue
+		var to: Vector2 = e.global_position - u.global_position
+		if to.length() > DAMP_RANGE or (to.length() > 60 and u.aim_dir.dot(to.normalized()) < 0.55):
+			continue
+		var q := PhysicsRayQueryParameters2D.create(u.global_position, e.global_position, 2)
+		if space.intersect_ray(q).is_empty():
+			e.damp_t = DAMP_TIME
+			e.dash_t = 0.0
+			e.step_t = 0.0
+			e.jump_t = 0.0
+	on_ability_used(u)
+
+
+## Q: drop the grav anchor (only one at a time).
+func rio_anchor(u) -> void:
+	if together and not is_host:
+		return
+	var i := units.find(u)
+	zones = zones.filter(func(z): return not (z[1] == "anchor" and z[5] == i))
+	zones.append([ahead_spot(u, 120.0), "anchor", u.team, ANCHOR_TIME, 0.0, i])
+	on_ability_used(u)
+
+
+## X: the singularity well.
+func rio_well(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([ahead_spot(u, 180.0), "well", u.team, WELL_TIME, 0.0, units.find(u)])
+	on_ability_used(u)
+
+
+## Rio's gravity at this spot for someone of this team: [centre, kind] or [] if none.
+func grav_at(p: Vector2, team: int) -> Array:
+	var best := []
+	for z in zones:
+		if (z[1] == "well" or z[1] == "anchor") and z[2] != team and p.distance_to(z[0]) < zone_radius(z[1]):
+			if z[1] == "well":
+				return [z[0], "well"]
+			best = [z[0], "anchor"]
+	return best
+
+
+## Standing in an enemy anchor or well, my mini-map goes dark.
+func grav_hides_map(u) -> bool:
+	return not grav_at(u.global_position, u.team).is_empty()
+
+
+## Inside an enemy well, the edges of my screen go black (vision is swallowed).
+func _update_grav_view(me) -> void:
+	if grav_dark == null:
+		var gt := GradientTexture2D.new()
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 256
+		gt.height = 256
+		var gr := Gradient.new()
+		gr.set_color(0, Color(0.05, 0.0, 0.1, 0.0))
+		gr.set_color(1, Color(0.03, 0.0, 0.08, 1.0))
+		gr.add_point(0.45, Color(0.05, 0.0, 0.12, 0.0))
+		gr.add_point(0.75, Color(0.1, 0.03, 0.2, 0.85))
+		gt.gradient = gr
+		grav_dark = TextureRect.new()
+		grav_dark.texture = gt
+		grav_dark.stretch_mode = TextureRect.STRETCH_SCALE
+		grav_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+		grav_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var gl := CanvasLayer.new()
+		gl.layer = 1
+		add_child(gl)
+		gl.add_child(grav_dark)
+	var g := grav_at(me.global_position, me.team) if me and me.alive else []
+	grav_dark.visible = not g.is_empty() and g[1] == "well"
+	if grav_dark.visible:
+		grav_dark.modulate.a = 0.9 + 0.1 * sin(Time.get_ticks_msec() / 200.0)
 
 
 ## Glitch wave around VEX (through walls): enemies' screens break up. Bots lose sight for a while.

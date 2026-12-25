@@ -78,6 +78,7 @@ var step_t := 0.0       # ANNIE's Q: dark step time left (fast, shadow trail)
 var step_tick := 0.0
 var reveal_t := 0.0     # VEX's ping disc found me: the enemy team sees me
 var mute_t := 0.0       # VEX's mute wave: can't use skills
+var damp_t := 0.0       # RIO's dampen field: can't jump, run or dash
 var glitch_t := 0.0     # VEX's glitch wave: my screen is broken
 const CHAIN_CHARGES := 2   # REEL: F and Q can each be used 2 times, one comes back every 12 s
 var f_charges := CHAIN_CHARGES
@@ -291,6 +292,7 @@ func _physics_process(delta: float) -> void:
 	slow_t = maxf(slow_t - delta, 0.0)
 	reveal_t = maxf(reveal_t - delta, 0.0)
 	mute_t = maxf(mute_t - delta, 0.0)
+	damp_t = maxf(damp_t - delta, 0.0)
 	glitch_t = maxf(glitch_t - delta, 0.0)
 	claw_t = maxf(claw_t - delta, 0.0)
 	frenzy_t = maxf(frenzy_t - delta, 0.0)
@@ -381,6 +383,22 @@ func _physics_process(delta: float) -> void:
 			var outd := nxt.normalized()
 			velocity -= outd * maxf(velocity.dot(outd), 0.0)
 		knock = Vector2.ZERO
+	var gw: Array = game.grav_at(global_position, team)
+	if not gw.is_empty():   # RIO's gravity: pulled to the middle (the well also won't let you out)
+		var to_g: Vector2 = gw[0] - global_position
+		if gw[1] == "well":
+			velocity *= 0.5
+			if to_g.length() > 24.0:
+				velocity += to_g.normalized() * game.WELL_PULL
+			var gn: Vector2 = global_position + velocity * delta - gw[0]
+			if gn.length() > game.WELL_R - 12.0:
+				var go := gn.normalized()
+				velocity -= go * maxf(velocity.dot(go), 0.0)
+			knock = Vector2.ZERO
+		else:
+			velocity *= game.ANCHOR_SLOW
+			if to_g.length() > 20.0:
+				velocity += to_g.normalized() * game.ANCHOR_PULL
 	if knock.length() > 5:
 		velocity += knock
 		knock *= exp(-delta * 6.0)
@@ -468,9 +486,9 @@ func _player_control() -> void:
 	var dir := Vector2(inp.get("dir", Vector2.ZERO)).limit_length(1.0)
 	var delta := get_physics_process_delta_time()
 	crouching = inp.get("crouch", false) and jump_t <= 0
-	if inp.get("jump", false) and jump_t <= 0 and not crouching:
+	if inp.get("jump", false) and jump_t <= 0 and not crouching and damp_t <= 0:
 		jump_t = JUMP_TIME
-	running = inp.get("run", false) and dir != Vector2.ZERO and not tired and energy > 0 and not crouching
+	running = inp.get("run", false) and dir != Vector2.ZERO and not tired and energy > 0 and not crouching and damp_t <= 0
 	if running:
 		energy = maxf(energy - delta / RUN_TIME, 0.0)
 		if energy <= 0:
@@ -530,6 +548,9 @@ func _player_control() -> void:
 						skill_cd = a.cd
 					f_charges -= 1
 					game.reel_throw(self, "dash")
+			elif ability == "grav":   # RIO: dampen field
+				skill_cd = a.cd
+				game.rio_dampen(self)
 			elif ability == "steel":   # BASTION: steel wall
 				skill_cd = a.cd
 				game.bastion_wall(self)
@@ -607,6 +628,10 @@ func _player_control() -> void:
 						skill2_cd = a.get("cd2", 12.0)
 					q_charges -= 1
 					game.reel_throw(self, "pull")
+			elif ability == "grav":   # RIO: grav anchor
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 10.0)
+					game.rio_anchor(self)
 			elif ability == "steel":   # BASTION: leap up, slam down
 				if skill2_cd <= 0 and slam_t <= 0:
 					skill2_cd = a.get("cd2", 10.0)
@@ -634,6 +659,9 @@ func _player_control() -> void:
 			elif ability == "chain":   # REEL: binding chain
 				ult_kills = 0
 				game.reel_throw(self, "bind")
+			elif ability == "grav":   # RIO: singularity well
+				ult_kills = 0
+				game.rio_well(self)
 			elif ability == "steel":   # BASTION: charge the steel-fist blast
 				if charge_t <= 0:
 					ult_kills = 0
@@ -675,6 +703,8 @@ func _player_control() -> void:
 		velocity *= SCENT_SPEED
 	if step_t > 0:
 		velocity *= STEP_SPEED
+	if damp_t > 0:   # RIO's dampen field: no dash
+		dash_t = 0.0
 	if dash_t > 0:
 		velocity = dash_dir * speed * (3.2 if leaping else 4.5)
 		if ability == "wolf" and not leaping:
@@ -1127,6 +1157,7 @@ func _respawn() -> void:
 	slam_t = 0.0
 	charge_t = 0.0
 	mute_t = 0.0
+	damp_t = 0.0
 	glitch_t = 0.0
 	reveal_t = 0.0
 	leaping = false

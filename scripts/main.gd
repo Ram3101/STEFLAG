@@ -3128,7 +3128,6 @@ func in_orb(p: Vector2, team: int) -> bool:
 
 
 const WIRE_HP := 5
-const WIRE_MAX := 2          # two wires at a time; a new one replaces the oldest
 const WIRE_REACH := 220.0    # how far each end can stretch to the wall
 const WIRE_STUN := 5.0
 const WIRE_SLOW := 5.0       # slowed for 5 s more after the stun
@@ -3141,9 +3140,6 @@ func migu_wire(u) -> void:
 	if together and not is_host:
 		return
 	var i := units.find(u)
-	var mine := critters.filter(func(c): return c[1] == "wire" and c[4] == i)
-	if mine.size() >= WIRE_MAX:
-		critters.erase(mine[0])
 	var c0 := ahead_spot(u, 50.0)
 	var side: Vector2 = u.aim_dir.orthogonal()
 	var ends := []

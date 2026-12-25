@@ -114,8 +114,11 @@ func _physics_process(delta: float) -> void:
 	if crow:
 		_steer_crows(delta)
 		queue_redraw()
-	position += dir * _speed() * cos(pitch) * delta
-	h += vh * delta
+	var osl := 1.0   # MIGU's electric orb: enemy bullets fly slowly through it
+	if is_instance_valid(shooter) and shooter.game.in_orb(position, team):
+		osl = shooter.game.ORB_SLOW
+	position += dir * _speed() * cos(pitch) * delta * osl
+	h += vh * delta * osl
 	if not air and not crow and is_instance_valid(shooter) and shooter.game.hit_critter(position, h, team, DAMAGE if arrow else damage, shooter):
 		queue_free()   # shot one of NAYAR's animals
 		return
@@ -282,6 +285,10 @@ static func draw_lob(ci: CanvasItem, c: Vector2, kind: String) -> void:
 	if kind == "flash":   # Rex's ball of sunlight
 		ci.draw_circle(c, 11, Color(1.0, 0.95, 0.6, 0.35))
 		ci.draw_circle(c, 6, Color(1.0, 1.0, 0.85))
+		return
+	if kind == "orb":   # MIGU's electric orb
+		ci.draw_circle(c, 9, Color(0.4, 0.8, 1.0, 0.4))
+		ci.draw_circle(c, 5, Color(0.8, 0.95, 1.0))
 		return
 	if kind == "ping":   # VEX's ping disc
 		ci.draw_circle(c, 7, Color(0.2, 0.25, 0.3))

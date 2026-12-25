@@ -79,6 +79,13 @@ var step_tick := 0.0
 var reveal_t := 0.0     # VEX's ping disc found me: the enemy team sees me
 var mute_t := 0.0       # VEX's mute wave: can't use skills
 var damp_t := 0.0       # RIO's dampen field: can't jump, run or dash
+var shock_t := 0.0      # MIGU's wire: shocked (5 damage a second)
+var shock_tick := 0.0
+var shock_from = null
+const VOLT_TIME := 6.0   # MIGU's speed boost: how long a full meter lasts
+const VOLT_SPEED := 1.6
+var volt_t := 0.0       # MIGU: speed meter left while the boost is on
+var orbs := 0           # MIGU: electric orbs left to throw (X)
 var glitch_t := 0.0     # VEX's glitch wave: my screen is broken
 const CHAIN_CHARGES := 2   # REEL: F and Q can each be used 2 times, one comes back every 12 s
 var f_charges := CHAIN_CHARGES
@@ -293,6 +300,16 @@ func _physics_process(delta: float) -> void:
 	reveal_t = maxf(reveal_t - delta, 0.0)
 	mute_t = maxf(mute_t - delta, 0.0)
 	damp_t = maxf(damp_t - delta, 0.0)
+	if volt_t > 0:   # MIGU's speed boost: the meter runs down, then it has to recharge
+		volt_t = maxf(volt_t - delta, 0.0)
+		if volt_t <= 0:
+			skill_cd = Abilities.LIST["volt"].cd
+	if shock_t > 0:   # MIGU's wire: -5 HP every second
+		shock_t = maxf(shock_t - delta, 0.0)
+		shock_tick -= delta
+		if shock_tick <= 0 and shock_t > 0 and not (game.together and not game.is_host):
+			shock_tick = 1.0
+			take_hit(game.WIRE_DMG, shock_from)
 	glitch_t = maxf(glitch_t - delta, 0.0)
 	claw_t = maxf(claw_t - delta, 0.0)
 	frenzy_t = maxf(frenzy_t - delta, 0.0)
@@ -370,6 +387,8 @@ func _physics_process(delta: float) -> void:
 		velocity *= TIDE_SLOW
 	elif slow_t > 0 or game.in_roots(global_position, team):   # NAYAR's roots / fox: slow
 		velocity *= game.ROOT_SLOW
+	if game.in_orb(global_position, team):   # MIGU's electric orb: 3 times slower
+		velocity *= game.ORB_SLOW
 	if game.arena_slowed(self):   # ASSOX's arena: half speed
 		velocity *= game.ARENA_SLOW
 	var dc = game.domain_at(global_position, team)
@@ -548,6 +567,13 @@ func _player_control() -> void:
 						skill_cd = a.cd
 					f_charges -= 1
 					game.reel_throw(self, "dash")
+			elif ability == "volt":   # MIGU: speed boost on, or F again to stop early
+				if volt_t > 0:
+					skill_cd = a.cd * (1.0 - volt_t / VOLT_TIME)
+					volt_t = 0.0
+				else:
+					volt_t = VOLT_TIME
+					game.on_ability_used(self)
 			elif ability == "grav":   # RIO: dampen field
 				skill_cd = a.cd
 				game.rio_dampen(self)
@@ -628,6 +654,10 @@ func _player_control() -> void:
 						skill2_cd = a.get("cd2", 12.0)
 					q_charges -= 1
 					game.reel_throw(self, "pull")
+			elif ability == "volt":   # MIGU: electric wire
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 15.0)
+					game.migu_wire(self)
 			elif ability == "grav":   # RIO: grav anchor
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)
@@ -645,7 +675,7 @@ func _player_control() -> void:
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and mute_t <= 0 and ult_kills >= ULT_KILLS and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and mute_t <= 0 and (ult_kills >= ULT_KILLS or orbs > 0) and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -659,6 +689,12 @@ func _player_control() -> void:
 			elif ability == "chain":   # REEL: binding chain
 				ult_kills = 0
 				game.reel_throw(self, "bind")
+			elif ability == "volt":   # MIGU: 3 electric orbs, one per press
+				if orbs <= 0:
+					ult_kills = 0
+					orbs = 3
+				orbs -= 1
+				_throw_lob("orb")
 			elif ability == "grav":   # RIO: singularity well
 				ult_kills = 0
 				game.rio_well(self)
@@ -699,6 +735,8 @@ func _player_control() -> void:
 		_leap_tick(get_physics_process_delta_time())
 	if frenzy_t > 0:
 		velocity *= FRENZY_SPEED
+	if volt_t > 0 and damp_t <= 0:
+		velocity *= VOLT_SPEED
 	if scent_t > 0:
 		velocity *= SCENT_SPEED
 	if step_t > 0:
@@ -1158,6 +1196,9 @@ func _respawn() -> void:
 	charge_t = 0.0
 	mute_t = 0.0
 	damp_t = 0.0
+	shock_t = 0.0
+	volt_t = 0.0
+	orbs = 0
 	glitch_t = 0.0
 	reveal_t = 0.0
 	leaping = false

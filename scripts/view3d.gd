@@ -18,6 +18,7 @@ const AnnieModel = preload("res://scripts/annie_model.gd")
 const BastionModel = preload("res://scripts/bastion_model.gd")
 const ReelModel = preload("res://scripts/reel_model.gd")
 const RioModel = preload("res://scripts/rio_model.gd")
+const MiguModel = preload("res://scripts/migu_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -494,7 +495,7 @@ func refresh() -> void:
 			var lob: String = list[i][4]   # MIA's potion / pollen ball, REX's flash
 			if lob != "":
 				if not lob_mats.has(lob):
-					lob_mats[lob] = _glow(Color(1.0, 1.0, 0.75)) if lob == "flash" else _glow(Color(0.2, 0.95, 0.95)) if lob == "ping" else _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
+					lob_mats[lob] = _glow(Color(1.0, 1.0, 0.75)) if lob == "flash" else _glow(Color(0.2, 0.95, 0.95)) if lob == "ping" else _glow(Color(0.4, 0.8, 1.0)) if lob == "orb" else _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
 				bullet_pool[i].scale = Vector3.ONE * 1.8
 				bullet_pool[i].material_override = lob_mats[lob]
 			if list[i][6]:   # SHADE's crows: drawn as a flock below
@@ -834,6 +835,11 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(1.2 + dk2 * 3.5, 0.5 + dk2 * 0.4, 1.2 + dk2 * 3.5)
 			cloud.position.y = 0.6
 			cm.albedo_color = Color(0.45, 0.4, 1.0, 0.45 * (1.0 - dk2))
+		elif z[1] == "orb":   # MIGU's electric orb: a crackling blue dome
+			var fl2: bool = (Time.get_ticks_msec() / 70) % 3 == 0
+			cloud.scale = Vector3(r, r * 0.75, r)
+			cloud.position.y = 0.0
+			cm.albedo_color = Color(0.35, 0.75, 1.0, (0.34 if fl2 else 0.24) * a)
 		elif z[1] == "anchor" or z[1] == "well":   # RIO: gravity anchor / singularity well
 			if root.get_meta("deco", "") != z[1]:
 				if root.get_child_count() > 1:
@@ -1165,6 +1171,23 @@ func _make_critter(kind: String) -> Node3D:
 			_lighten(am, 0.0)
 			_merge_parts(am)
 			am.animate(0.016, 0.0, false)
+		"wire":   # MIGU's electric wire: two little posts and a glowing line between them
+			var post := _mat(Color(0.18, 0.2, 0.24))
+			var zap := _nglow(Color(0.3, 0.85, 1.0), 2.0)
+			for k in [-1, 1]:
+				var pn := Node3D.new()
+				pn.name = "P%d" % (k + 1)
+				body.add_child(pn)
+				_cyl3(pn, 0.05, 0.08, 0.45, Vector3(0, 0.22, 0), post)
+				_ball3(pn, 0.06, Vector3(0, 0.42, 0), zap)
+			var beam := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(1.0, 0.025, 0.025)
+			beam.mesh = bm
+			beam.material_override = zap
+			beam.name = "Beam"
+			beam.position.y = 0.38
+			body.add_child(beam)
 		"siphon":
 			_eye_ball(body, 0.32).position.y = 1.5
 			var lamp := OmniLight3D.new()
@@ -1262,6 +1285,15 @@ func _refresh_critters() -> void:
 		n.set_meta("last", np)
 		n.position = np
 		var body: Node3D = n.get_node("Body")
+		if c[1] == "wire":
+			n.get_child(1).visible = false
+			n.rotation.y = -float(c[7])
+			var hl: float = float(c[8]) / TILE
+			body.get_node("P0").position.x = -hl
+			body.get_node("P2").position.x = hl
+			var bmi: MeshInstance3D = body.get_node("Beam")
+			bmi.scale = Vector3(hl * 2.0, 1.0 + 0.6 * absf(sin(t * 18.0)), 1.0)
+			continue
 		if c[1] == "clone":   # stands still, looking where Annie looked
 			n.get_child(1).visible = false
 			body.rotation.y = -float(c[7])
@@ -1325,7 +1357,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

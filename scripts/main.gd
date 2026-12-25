@@ -1196,6 +1196,20 @@ func _draw_skill_box() -> void:
 		var vex: bool = u.ability == "scan"
 		var reel: bool = u.ability == "chain"
 		var rio: bool = u.ability == "grav"
+		var migu: bool = u.ability == "volt"
+		if u.shock_t > 0:   # MIGU's wire got me
+			var stx2 := ("SHOCKED: stunned %.1fs" % (u.shock_t - WIRE_SLOW)) if u.shock_t > WIRE_SLOW else ("SHOCKED: slowed %.1fs" % u.shock_t)
+			var sfn2 := ThemeDB.fallback_font
+			skill_box.draw_string_outline(sfn2, Vector2(0, -148), stx2, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(sfn2, Vector2(0, -148), stx2, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.4, 0.9, 1.0))
+		if u.volt_t > 0:   # MIGU's speed boost: the meter
+			var vr := Rect2(0, -84, skill_box.size.x * 2.0 / 3.0 - 6, 12)
+			skill_box.draw_rect(vr, Color(0, 0, 0, 0.7))
+			skill_box.draw_rect(Rect2(vr.position, Vector2(vr.size.x * u.volt_t / Unit.VOLT_TIME, vr.size.y)), Color(0.3, 0.85, 1.0))
+			skill_box.draw_rect(vr, Color(1, 1, 1, 0.7), false, 1)
+			var vfn := ThemeDB.fallback_font
+			skill_box.draw_string_outline(vfn, Vector2(0, -90), "HIGH SPEED  (F: stop)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color.BLACK)
+			skill_box.draw_string(vfn, Vector2(0, -90), "HIGH SPEED  (F: stop)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.5, 0.9, 1.0))
 		if u.damp_t > 0:   # RIO's dampen field hit me
 			var dtx := "GRAVITY DAMPENED: no jump, run or dash  %.1fs" % u.damp_t
 			var dfn := ThemeDB.fallback_font
@@ -1230,15 +1244,15 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), (0.0 if reel and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else Color(0.7, 0.95, 1.0)))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else "wind")))))))))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else Color(0.7, 0.95, 1.0))))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else "wind"))))))))))))))
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 			_draw_charges(Rect2(tw + 6, 0, tw, skill_box.size.y), u.q_charges, u.skill2_cd, a.cd2, qcol)
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
-		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else Color(0.6, 1.0, 1.0)))))))))))
+		var xready: bool = u.ult_kills >= ULT_KILLS or u.orbs > 0
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else Color(0.6, 1.0, 1.0))))))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -1259,6 +1273,12 @@ func _draw_skill_box() -> void:
 			var gcol2 := xc if xready else Color(0.6, 0.6, 0.6)
 			for k in 4:
 				skill_box.draw_rect(Rect2(gc2 + Vector2(-10 + (k % 2) * 4, -9 + k * 5), Vector2(16, 3)), gcol2 if k % 2 == 0 else Color(0.3, 1.0, 1.0) if xready else gcol2)
+		elif migu:   # electric orbs: three little blue balls
+			var oc := xr.position + Vector2(16, xr.size.y / 2)
+			var ocol := xc if xready else Color(0.6, 0.6, 0.6)
+			for k in 3:
+				var filled: bool = u.orbs == 0 or k < u.orbs
+				skill_box.draw_circle(oc + Vector2(-8 + k * 8, (k % 2) * 4 - 2), 4, ocol if filled else Color(ocol, 0.25))
 		elif rio:   # singularity well: a dark core with rings
 			var wc := xr.position + Vector2(16, xr.size.y / 2)
 			var wcol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -1310,7 +1330,7 @@ func _draw_skill_box() -> void:
 		else:
 			Bullet.draw_air(skill_box, xr.position + Vector2(16, xr.size.y / 2), Time.get_ticks_msec() / 1000.0 if xready else 0.0)
 		var f := ThemeDB.fallback_font
-		var xt: String = ("X  " + a.x_name) if xready else "%s  %d/%d kills" % [a.x_short, u.ult_kills, ULT_KILLS]
+		var xt: String = ("X  ORB  %d left" % u.orbs) if u.orbs > 0 else ("X  " + a.x_name) if xready else "%s  %d/%d kills" % [a.x_short, u.ult_kills, ULT_KILLS]
 		skill_box.draw_string_outline(f, xr.position + Vector2(32, 23), xt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
 		skill_box.draw_string(f, xr.position + Vector2(32, 23), xt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE if xready else Color(0.75, 0.75, 0.75))
 		return
@@ -1407,6 +1427,12 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 			skill_box.draw_arc(ic + Vector2(-9 + k * 7, -5 + k * 4), 4, 0, TAU, 10, ic_col, 2)
 		skill_box.draw_line(ic + Vector2(7, 5), ic + Vector2(12, 11), ic_col, 2)
 		skill_box.draw_arc(ic + Vector2(9, 12), 4, 0.3, PI + 0.6, 8, ic_col, 2)
+	elif icon == "volt":   # MIGU's high speed: a lightning bolt
+		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(3, -12), ic + Vector2(-6, 1), ic + Vector2(0, 1), ic + Vector2(-3, 12), ic + Vector2(6, -2), ic + Vector2(0, -2)]), ic_col)
+	elif icon == "wire":   # MIGU's shock wire: two posts and a zigzag
+		skill_box.draw_line(ic + Vector2(-11, -6), ic + Vector2(-11, 8), ic_col, 3)
+		skill_box.draw_line(ic + Vector2(11, -6), ic + Vector2(11, 8), ic_col, 3)
+		skill_box.draw_polyline(PackedVector2Array([ic + Vector2(-11, -2), ic + Vector2(-5, 2), ic + Vector2(0, -3), ic + Vector2(5, 2), ic + Vector2(11, -2)]), ic_col, 2)
 	elif icon == "grav":   # RIO's dampen field: a pulse pressing down
 		for k in 3:
 			skill_box.draw_arc(ic + Vector2(-6 + k * 5, 0), 6.0 + k * 2, -0.9, 0.9, 8, ic_col, 2)
@@ -2393,7 +2419,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2475,6 +2501,12 @@ func net_state(st: Array) -> void:
 				u.q_charges = d[44]
 			if d.size() > 45:
 				u.damp_t = d[45]
+			if d.size() > 46:
+				u.shock_t = d[46]
+			if d.size() > 47:
+				u.volt_t = d[47]
+			if d.size() > 48:
+				u.orbs = d[48]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -2700,6 +2732,9 @@ var pollen_fog: ColorRect = null
 
 
 func add_zone(kind: String, p: Vector2, team: int) -> void:
+	if kind == "orb":   # MIGU's electric orb
+		zones.append([p, kind, team, ORB_TIME, 0.0])
+		return
 	if kind == "ping":   # VEX's disc: sweeps now and again after 1.6 s
 		zones.append([p, kind, team, PING_TIME, 0.0])
 		return
@@ -2733,6 +2768,8 @@ func zone_radius(kind: String) -> float:
 		return DOMAIN_R
 	if kind == "anchor":
 		return ANCHOR_R
+	if kind == "orb":
+		return ORB_R
 	if kind == "well":
 		return WELL_R
 	if kind == "damp":
@@ -2780,7 +2817,7 @@ func _update_zones(delta: float) -> void:
 					z[4] = PING_EVERY
 					_ping_sweep(z[0], z[2])
 				continue
-			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp":
+			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb":
 				continue
 			if z[4] <= 0:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
@@ -2841,6 +2878,9 @@ func _draw_zones() -> void:
 			fx_layer.draw_circle(z[0], r, Color(0.08, 0.05, 0.2, 0.6 * clampf(z[3], 0.0, 1.0)))
 		elif z[1] == "ping" or z[1] == "mute" or z[1] == "glitch" or z[1] == "damp":
 			pass   # drawn in 3D
+		elif z[1] == "orb":   # MIGU's electric orb
+			fx_layer.draw_circle(z[0], r, Color(0.35, 0.75, 1.0, 0.25 * a))
+			fx_layer.draw_arc(z[0], r, 0, TAU, 32, Color(0.6, 0.9, 1.0, 0.8 * a), 2)
 		elif z[1] == "anchor" or z[1] == "well":   # RIO: purple gravity rings
 			fx_layer.draw_circle(z[0], r, Color(0.25, 0.15, 0.5, (0.3 if z[1] == "well" else 0.18) * a))
 			for i in 3:
@@ -3001,6 +3041,9 @@ func _update_critters(delta: float) -> void:
 		if c[1] == "decoy":   # ANNIE's ghostly decoys: stand, then dart a little
 			_decoy_tick(c, delta)
 			continue
+		if c[1] == "wire":   # MIGU's electric wire: waits for an enemy to walk through
+			_wire_tick(c)
+			continue
 		if c[1] == "siphon" or c[1] == "camera" or c[1] == "clone":   # ASSOX's eyes and ANNIE's clones stay where they are
 			_eye_tick(c)
 			continue
@@ -3057,12 +3100,83 @@ func hit_critter(p: Vector2, h: float, team: int, dmg: int, shooter = null) -> b
 		var top := 2.2 if (c[1] == "siphon" or c[1] == "camera" or c[1] == "clone" or c[1] == "decoy") else 1.0
 		if h > top:
 			continue
+		if c[1] == "wire":   # the wire can be shot anywhere along it
+			if c[2] != team and c[3] > 0 and wire_dist(c, p) < 16.0:
+				c[3] -= dmg
+				return true
+			continue
 		if c[2] != team and c[3] > 0 and p.distance_to(c[0]) < 16.0:
 			c[3] -= dmg
 			if c[1] == "clone" and shooter != null:
 				c[8] = units.find(shooter)   # who shot it: blinded too, wherever they are
 			return true
 	return false
+
+
+# ---------- MIGU: electric wire (Q) ----------
+const ORB_R := 100.0
+const ORB_TIME := 7.0
+const ORB_SLOW := 0.34       # 3 times slower
+
+
+## Inside an enemy's electric orb field?
+func in_orb(p: Vector2, team: int) -> bool:
+	for z in zones:
+		if z[1] == "orb" and z[2] != team and p.distance_to(z[0]) < ORB_R:
+			return true
+	return false
+
+
+const WIRE_HP := 5
+const WIRE_MAX := 2          # two wires at a time; a new one replaces the oldest
+const WIRE_REACH := 220.0    # how far each end can stretch to the wall
+const WIRE_STUN := 5.0
+const WIRE_SLOW := 5.0       # slowed for 5 s more after the stun
+const WIRE_DMG := 5          # every second while stunned and slowed
+
+
+## Q: stretch an electric wire across the way in front of Migu, from wall to wall.
+## In the critters list: [middle, "wire", team, hp, owner, -, life, angle, half length]
+func migu_wire(u) -> void:
+	if together and not is_host:
+		return
+	var i := units.find(u)
+	var mine := critters.filter(func(c): return c[1] == "wire" and c[4] == i)
+	if mine.size() >= WIRE_MAX:
+		critters.erase(mine[0])
+	var c0 := ahead_spot(u, 50.0)
+	var side: Vector2 = u.aim_dir.orthogonal()
+	var ends := []
+	for sgn in [-1.0, 1.0]:
+		var d := 0.0
+		while d < WIRE_REACH and is_free(c0 + side * sgn * (d + 8.0)):
+			d += 8.0
+		ends.append(c0 + side * sgn * d)
+	var mid: Vector2 = (ends[0] + ends[1]) / 2.0
+	var half: float = maxf(ends[0].distance_to(ends[1]) / 2.0, 16.0)
+	critters.append([mid, "wire", u.team, WIRE_HP, i, 0.0, 99999.0, side.angle(), half])
+	on_ability_used(u)
+
+
+func wire_dist(c: Array, p: Vector2) -> float:
+	var dv := Vector2.from_angle(c[7]) * float(c[8])
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, c[0] - dv, c[0] + dv))
+
+
+## Host: an enemy walks into the wire -> stunned 5 s, then slowed 5 s, 5 damage every second.
+func _wire_tick(c: Array) -> void:
+	var owner = units[c[4]] if c[4] >= 0 and c[4] < units.size() else null
+	for u in units:
+		if u.team == c[2] or not u.alive or u.gone or u.sub_t > 0 or u.shock_t > 0:
+			continue
+		if wire_dist(c, u.global_position) < 16.0:
+			u.stun_t = maxf(u.stun_t, WIRE_STUN)
+			u.slow_t = maxf(u.slow_t, WIRE_STUN + WIRE_SLOW)
+			u.shock_t = WIRE_STUN + WIRE_SLOW
+			u.shock_tick = 1.0
+			u.shock_from = owner
+			u.take_hit(WIRE_DMG, owner)
+			add_blast(u.global_position)
 
 
 # ---------- ANNIE: clone (F), dark step (Q) ----------

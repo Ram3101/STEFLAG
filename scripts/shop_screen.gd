@@ -5,7 +5,7 @@ extends Control
 const Background = preload("res://scripts/background.gd")
 const Abilities = preload("res://scripts/abilities.gd")
 
-const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png", "ghost": "res://shade_face.png", "water": "res://kiff_face.png", "nature": "res://nayar_face.png", "eyes": "res://assox_face.png", "wolf": "res://fenir_face.png", "ninja": "res://annie_face.png", "steel": "res://bastion_face.png", "scan": "res://vex_face.png", "chain": "res://reel_face.png", "grav": "res://rio_face.png"}   # characters that have a 3D model
+const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png", "ghost": "res://shade_face.png", "water": "res://kiff_face.png", "nature": "res://nayar_face.png", "eyes": "res://assox_face.png", "wolf": "res://fenir_face.png", "ninja": "res://annie_face.png", "steel": "res://bastion_face.png", "scan": "res://vex_face.png", "chain": "res://reel_face.png", "grav": "res://rio_face.png", "volt": "res://migu_face.png"}   # characters that have a 3D model
 var msg: Label
 var row: HBoxContainer
 var coins_lbl: Label
@@ -180,6 +180,8 @@ static func draw_ability_icon(ci: CanvasItem, id: String, c: Vector2, col: Color
 			ci.draw_line(c + Vector2(4, -8) * s, c + Vector2(4, -22) * s, col, 2 * s)
 			for k in 2:
 				ci.draw_arc(c + Vector2(4, -22) * s, (6 + k * 5) * s, -1.2, 0.2, 8, col, 2 * s)
+		"volt":   # MIGU: a lightning bolt
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(4, -26) * s, c + Vector2(-12, 2) * s, c + Vector2(-1, 2) * s, c + Vector2(-6, 26) * s, c + Vector2(12, -4) * s, c + Vector2(1, -4) * s]), col)
 		"grav":   # RIO: a gravity well, rings around a dark core
 			ci.draw_circle(c, 7 * s, col.darkened(0.6))
 			for k in 3:

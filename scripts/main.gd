@@ -1223,9 +1223,12 @@ func _draw_skill_box() -> void:
 			var wf := ThemeDB.fallback_font
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), u.skill_cd, Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), (0.0 if reel and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
 		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else Color(0.7, 0.95, 1.0))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else "wind"))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else "wind"))))))))))))
+		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
+			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
+			_draw_charges(Rect2(tw + 6, 0, tw, skill_box.size.y), u.q_charges, u.skill2_cd, a.cd2, qcol)
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
@@ -1331,6 +1334,18 @@ func _draw_gun_box() -> void:
 		var t := "%d  %s" % [i + 1, Guns.get_gun(ids[i]).name]
 		gun_box.draw_string_outline(f, r.position + Vector2(10, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
 		gun_box.draw_string(f, r.position + Vector2(10, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if on else Color(0.7, 0.7, 0.7))
+
+
+## Two little bars under a skill: full = a charge ready, the next one fills as it comes back.
+func _draw_charges(r: Rect2, n: int, cd: float, full: float, col: Color) -> void:
+	for k in 2:
+		var br := Rect2(r.position + Vector2(r.size.x / 2.0 - 34 + k * 36, r.size.y + 3), Vector2(32, 7))
+		skill_box.draw_rect(br, Color(0, 0, 0, 0.7))
+		if k < n:
+			skill_box.draw_rect(br, col)
+		elif k == n and cd > 0:
+			skill_box.draw_rect(Rect2(br.position, Vector2(br.size.x * (1.0 - cd / full), br.size.y)), Color(col, 0.5))
+		skill_box.draw_rect(br, Color(1, 1, 1, 0.6), false, 1)
 
 
 func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float, col: Color, icon: String) -> void:
@@ -2348,7 +2363,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2425,6 +2440,9 @@ func net_state(st: Array) -> void:
 				u.reveal_t = d[40]
 				u.mute_t = d[41]
 				u.glitch_t = d[42]
+			if d.size() > 44:
+				u.f_charges = d[43]
+				u.q_charges = d[44]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]

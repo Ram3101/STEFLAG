@@ -79,6 +79,9 @@ var step_tick := 0.0
 var reveal_t := 0.0     # VEX's ping disc found me: the enemy team sees me
 var mute_t := 0.0       # VEX's mute wave: can't use skills
 var glitch_t := 0.0     # VEX's glitch wave: my screen is broken
+const CHAIN_CHARGES := 2   # REEL: F and Q can each be used 2 times, one comes back every 12 s
+var f_charges := CHAIN_CHARGES
+var q_charges := CHAIN_CHARGES
 var slam_t := 0.0       # BASTION's Q: in the air, slams down when it reaches 0
 var charge_t := 0.0     # BASTION's X: charging the steel-fist blast
 const CHARGE_TIME := 0.7
@@ -269,6 +272,16 @@ func _physics_process(delta: float) -> void:
 	fire_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	skill2_cd = maxf(skill2_cd - delta, 0.0)
+	if ability == "chain":   # REEL: the cooldown refills one charge at a time
+		var a2: Dictionary = Abilities.LIST.get(ability, {})
+		if f_charges < CHAIN_CHARGES and skill_cd <= 0:
+			f_charges += 1
+			if f_charges < CHAIN_CHARGES:
+				skill_cd = a2.get("cd", 12.0)
+		if q_charges < CHAIN_CHARGES and skill2_cd <= 0:
+			q_charges += 1
+			if q_charges < CHAIN_CHARGES:
+				skill2_cd = a2.get("cd2", 12.0)
 	if admin:
 		skill_cd = 0.0
 		skill2_cd = 0.0
@@ -478,7 +491,7 @@ func _player_control() -> void:
 		var f_new: bool = f_now and not keys_was.get("f", false) and mute_t <= 0
 		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false) and mute_t <= 0
 		keys_was = {"f": f_now, "q": inp.get("score", false), "x": keys_was.get("x", false)}
-		if f_new and skill_cd <= 0:
+		if f_new and (skill_cd <= 0 or (ability == "chain" and f_charges > 0)):
 			if ability == "heal":
 				skill_cd = a.cd
 				_throw_lob("potion")
@@ -512,8 +525,10 @@ func _player_control() -> void:
 			elif ability == "chain":   # REEL: chain, then F again dashes to the hooked enemy
 				if game.reel_hooked(self, "dash"):
 					game.reel_second(self, "dash")
-				elif not game.reel_busy(self, "dash"):
-					skill_cd = a.cd
+				elif f_charges > 0 and not game.reel_busy(self, "dash"):
+					if f_charges == CHAIN_CHARGES:
+						skill_cd = a.cd
+					f_charges -= 1
 					game.reel_throw(self, "dash")
 			elif ability == "steel":   # BASTION: steel wall
 				skill_cd = a.cd
@@ -587,8 +602,10 @@ func _player_control() -> void:
 			elif ability == "chain":   # REEL: chain, then Q again pulls the hooked enemy
 				if game.reel_hooked(self, "pull"):
 					game.reel_second(self, "pull")
-				elif skill2_cd <= 0 and not game.reel_busy(self, "pull"):
-					skill2_cd = a.get("cd2", 12.0)
+				elif q_charges > 0 and not game.reel_busy(self, "pull"):
+					if q_charges == CHAIN_CHARGES:
+						skill2_cd = a.get("cd2", 12.0)
+					q_charges -= 1
 					game.reel_throw(self, "pull")
 			elif ability == "steel":   # BASTION: leap up, slam down
 				if skill2_cd <= 0 and slam_t <= 0:
@@ -1137,6 +1154,8 @@ func _respawn() -> void:
 	wind_t = 0.0
 	lock_t = 0.0
 	stun_t = 0.0
+	f_charges = CHAIN_CHARGES
+	q_charges = CHAIN_CHARGES
 	sub_t = 0.0
 	jump_t = 0.0
 	crouching = false

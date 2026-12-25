@@ -39,7 +39,7 @@ const LIST := {
 	"chain":  {"char": "REEL", "role": "help", "name": "CHAINS", "price": 1850, "cd": 12.0, "time": 0.0, "color": Color(1.0, 0.6, 0.2),
 			"keys": true, "cd2": 12.0, "f_name": "CHAIN DASH", "q_name": "CHAIN PULL", "x_name": "BINDING CHAIN", "x_short": "BIND",
 			"desc": "F: throw a chain; if it hits an enemy, press F again to dash to them, 25 damage (12 s).  Q: throw a chain; if it hits an enemy, press Q again to pull them to you, 25 damage (12 s).  X: a chain binds an enemy: tethered, they can't move or shoot for 4 s (8 kills)."},
-	"grav":   {"char": "RIO", "role": "defend", "name": "GRAVITY", "price": 1850, "cd": 15.0, "time": 0.0, "color": Color(0.55, 0.5, 1.0),
+	"grav":   {"char": "RIO", "role": "attack", "name": "GRAVITY", "price": 1850, "cd": 15.0, "time": 0.0, "color": Color(0.55, 0.5, 1.0),
 			"keys": true, "cd2": 10.0, "f_name": "DAMPEN FIELD", "q_name": "GRAV ANCHOR", "x_name": "SINGULARITY WELL", "x_short": "WELL",
 			"desc": "F: a gravity pulse in front of you, hit enemies can't jump, run or dash for 1.5 s (15 s).  Q: drop a grav anchor on the floor for 8 s, enemies near it are pulled in, slowed, and their mini-map goes dark (10 s).  X: a singularity well for 7 s, enemies inside are pulled to the middle, can't get out, and their vision closes in from the edges (8 kills)."},
 	"steel":  {"char": "BASTION", "role": "defend", "name": "WALL + SLAM + BLAST", "price": 1850, "cd": 15.0, "time": 0.0, "color": Color(1.0, 0.55, 0.15),

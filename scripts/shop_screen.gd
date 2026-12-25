@@ -5,7 +5,7 @@ extends Control
 const Background = preload("res://scripts/background.gd")
 const Abilities = preload("res://scripts/abilities.gd")
 
-const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png", "ghost": "res://shade_face.png", "water": "res://kiff_face.png", "nature": "res://nayar_face.png", "eyes": "res://assox_face.png", "wolf": "res://fenir_face.png", "ninja": "res://annie_face.png", "steel": "res://bastion_face.png", "scan": "res://vex_face.png"}   # characters that have a 3D model
+const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png", "ghost": "res://shade_face.png", "water": "res://kiff_face.png", "nature": "res://nayar_face.png", "eyes": "res://assox_face.png", "wolf": "res://fenir_face.png", "ninja": "res://annie_face.png", "steel": "res://bastion_face.png", "scan": "res://vex_face.png", "chain": "res://reel_face.png"}   # characters that have a 3D model
 var msg: Label
 var row: HBoxContainer
 var coins_lbl: Label
@@ -180,6 +180,12 @@ static func draw_ability_icon(ci: CanvasItem, id: String, c: Vector2, col: Color
 			ci.draw_line(c + Vector2(4, -8) * s, c + Vector2(4, -22) * s, col, 2 * s)
 			for k in 2:
 				ci.draw_arc(c + Vector2(4, -22) * s, (6 + k * 5) * s, -1.2, 0.2, 8, col, 2 * s)
+		"chain":   # REEL: chain links and a grapple hook
+			for k in 3:
+				ci.draw_arc(c + Vector2(-12 + k * 9, -14 + k * 9) * s, 6 * s, 0, TAU, 12, col, 3 * s)
+			ci.draw_line(c + Vector2(8, 8) * s, c + Vector2(12, 18) * s, col, 3 * s)
+			for k in [-1, 0, 1]:
+				ci.draw_line(c + Vector2(12, 18) * s, c + Vector2(12 + k * 9, 26 - absi(k) * 6) * s, Color(1, 0.55, 0.15), 3 * s)
 		"steel":   # BASTION: a steel fist
 			ci.draw_rect(Rect2(c + Vector2(-14, -14) * s, Vector2(28, 26) * s), col)
 			for k in 3:

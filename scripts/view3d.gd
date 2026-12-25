@@ -16,6 +16,7 @@ const AssoxModel = preload("res://scripts/assox_model.gd")
 const FenirModel = preload("res://scripts/fenir_model.gd")
 const AnnieModel = preload("res://scripts/annie_model.gd")
 const BastionModel = preload("res://scripts/bastion_model.gd")
+const ReelModel = preload("res://scripts/reel_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -501,6 +502,7 @@ func refresh() -> void:
 	_refresh_zones()
 	_refresh_critters()
 	_refresh_waves()
+	_refresh_chains()
 
 
 ## BASTION's steel wall: thick metal plates with orange lights.
@@ -535,6 +537,53 @@ func _steel_wall() -> Node3D:
 ## BASTION's X uses the same list: a glowing orange steel-fist blast.
 var wave_pool := []
 var fist_pool := []
+## REEL's chains: links from his hand to the hook (gold for the binding chain).
+var chain_mm: MultiMeshInstance3D = null
+func _refresh_chains() -> void:
+	if chain_mm == null:
+		chain_mm = MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.05
+		tm.outer_radius = 0.085
+		tm.rings = 8
+		tm.ring_segments = 5
+		mm.mesh = tm
+		mm.instance_count = 400
+		mm.visible_instance_count = 0
+		chain_mm.multimesh = mm
+		chain_mm.material_override = _vc_mat(0.3)
+		world.add_child(chain_mm)
+	var mm := chain_mm.multimesh
+	var n := 0
+	for c in game.chains_to_draw():
+		var fl: Vector2 = c[1] - c[0]
+		var start: Vector2 = c[0] + fl.limit_length(26.0)   # from his hand, a bit in front (not from the eyes)
+		var a := _to3(start, 0.9)
+		var b := _to3(c[1], 1.0)
+		var d := b - a
+		var links := mini(int(d.length() / 0.15) + 1, 400 - n - 1)
+		if links <= 0 or d.length() < 0.01:
+			continue
+		var dirn := d.normalized()
+		var side := dirn.cross(Vector3.UP).normalized() if absf(dirn.y) < 0.99 else Vector3.RIGHT
+		var col := Color(1.0, 0.8, 0.3) if c[2] == "bind" else Color(0.6, 0.6, 0.64)
+		for k in links:
+			var p := a + d * (float(k) / links)
+			var up := side if k % 2 == 0 else dirn.cross(side)
+			var bas := Basis.looking_at(dirn, up)
+			mm.set_instance_transform(n, Transform3D(bas * Basis(Vector3.RIGHT, PI / 2), p))
+			mm.set_instance_color(n, col)
+			n += 1
+		# the hook
+		mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * 1.3), b))
+		mm.set_instance_color(n, Color(1.0, 0.55, 0.15))
+		n += 1
+	mm.visible_instance_count = n
+
+
 func _refresh_waves() -> void:
 	var all: Array = game.waves
 	var ws: Array = all.filter(func(w): return w[w.size() - 1] != "steel")
@@ -1201,7 +1250,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

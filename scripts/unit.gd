@@ -509,6 +509,12 @@ func _player_control() -> void:
 			elif ability == "scan":   # VEX: mute wave
 				skill_cd = a.cd
 				game.vex_mute(self)
+			elif ability == "chain":   # REEL: chain, then F again dashes to the hooked enemy
+				if game.reel_hooked(self, "dash"):
+					game.reel_second(self, "dash")
+				elif not game.reel_busy(self, "dash"):
+					skill_cd = a.cd
+					game.reel_throw(self, "dash")
 			elif ability == "steel":   # BASTION: steel wall
 				skill_cd = a.cd
 				game.bastion_wall(self)
@@ -578,6 +584,12 @@ func _player_control() -> void:
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)
 					_throw_lob("ping")
+			elif ability == "chain":   # REEL: chain, then Q again pulls the hooked enemy
+				if game.reel_hooked(self, "pull"):
+					game.reel_second(self, "pull")
+				elif skill2_cd <= 0 and not game.reel_busy(self, "pull"):
+					skill2_cd = a.get("cd2", 12.0)
+					game.reel_throw(self, "pull")
 			elif ability == "steel":   # BASTION: leap up, slam down
 				if skill2_cd <= 0 and slam_t <= 0:
 					skill2_cd = a.get("cd2", 10.0)
@@ -602,6 +614,9 @@ func _player_control() -> void:
 			elif ability == "scan":   # VEX: glitch wave
 				ult_kills = 0
 				game.vex_glitch(self)
+			elif ability == "chain":   # REEL: binding chain
+				ult_kills = 0
+				game.reel_throw(self, "bind")
 			elif ability == "steel":   # BASTION: charge the steel-fist blast
 				if charge_t <= 0:
 					ult_kills = 0

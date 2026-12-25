@@ -1194,6 +1194,7 @@ func _draw_skill_box() -> void:
 		var annie: bool = u.ability == "ninja"
 		var bastion: bool = u.ability == "steel"
 		var vex: bool = u.ability == "scan"
+		var reel: bool = u.ability == "chain"
 		var tw := skill_box.size.x / 3.0 - 4
 		if u.mute_t > 0:   # VEX's mute wave hit me
 			var mtx := "SKILLS MUTED  %ds" % ceili(u.mute_t)
@@ -1223,12 +1224,12 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), u.skill_cd, Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else Color(0.7, 0.95, 1.0)))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else "wind")))))))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else Color(0.7, 0.95, 1.0))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, u.skill2_cd, a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else "wind"))))))))))))
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else Color(0.6, 1.0, 1.0)))))))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else Color(0.6, 1.0, 1.0))))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -1249,6 +1250,12 @@ func _draw_skill_box() -> void:
 			var gcol2 := xc if xready else Color(0.6, 0.6, 0.6)
 			for k in 4:
 				skill_box.draw_rect(Rect2(gc2 + Vector2(-10 + (k % 2) * 4, -9 + k * 5), Vector2(16, 3)), gcol2 if k % 2 == 0 else Color(0.3, 1.0, 1.0) if xready else gcol2)
+		elif reel:   # binding chain: gold links in a loop
+			var rc := xr.position + Vector2(16, xr.size.y / 2)
+			var rcol := Color(1.0, 0.8, 0.3) if xready else Color(0.6, 0.6, 0.6)
+			for k in 5:
+				var an := k * TAU / 5.0
+				skill_box.draw_arc(rc + Vector2(cos(an), sin(an)) * 7, 3, 0, TAU, 8, rcol, 2)
 		elif bastion:   # steel-fist blast: a fist with a blast line
 			var bc2 := xr.position + Vector2(16, xr.size.y / 2)
 			var bcol2 := xc if xready else Color(0.6, 0.6, 0.6)
@@ -1368,6 +1375,11 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		skill_box.draw_arc(ic, 8, 0, TAU, 14, ic_col, 1.5)
 		skill_box.draw_arc(ic, 12, -0.8, 0.8, 8, ic_col, 1.5)
 		skill_box.draw_arc(ic, 12, PI - 0.8, PI + 0.8, 8, ic_col, 1.5)
+	elif icon == "chain" or icon == "chain_dash":   # REEL: chain links with a hook
+		for k in 3:
+			skill_box.draw_arc(ic + Vector2(-9 + k * 7, -5 + k * 4), 4, 0, TAU, 10, ic_col, 2)
+		skill_box.draw_line(ic + Vector2(7, 5), ic + Vector2(12, 11), ic_col, 2)
+		skill_box.draw_arc(ic + Vector2(9, 12), 4, 0.3, PI + 0.6, 8, ic_col, 2)
 	elif icon == "slam":   # BASTION's leap-slam: a fist hitting the ground
 		skill_box.draw_rect(Rect2(ic + Vector2(-6, -12), Vector2(12, 12)), ic_col)
 		skill_box.draw_line(ic + Vector2(-12, 6), ic + Vector2(12, 6), ic_col, 3)
@@ -2015,6 +2027,7 @@ func _process(delta: float) -> void:
 		fx_layer = Node2D.new()
 		fx_layer.z_index = 6
 		fx_layer.draw.connect(_draw_blasts)
+		fx_layer.draw.connect(_draw_chains)
 		add_child(fx_layer)
 	for b in blasts:
 		b[1] += delta
@@ -2023,6 +2036,7 @@ func _process(delta: float) -> void:
 	_update_critters(delta)
 	_update_arena()
 	_update_waves(delta)
+	_update_chains(delta)
 	_update_recall_ui(delta)
 	fx_layer.queue_redraw()
 	_update_view()
@@ -2347,7 +2361,7 @@ func _send_state() -> void:
 	var wv := []
 	for w in waves:
 		wv.append([w[0], w[1], w[2], w[3], w[6]])
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round]])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view()])
 
 
 ## Friend: draw what the host sent.
@@ -2423,6 +2437,8 @@ func net_state(st: Array) -> void:
 		zones = st[9]
 	if st.size() > 10:
 		waves = st[10]
+	if st.size() > 14:
+		net_chains = st[14]
 	if st.size() > 11:
 		critters = st[11]
 	if st.size() > 12:
@@ -4369,3 +4385,144 @@ func _oam_tick(delta: float) -> void:
 				net_pick_done.rpc(picks)
 			else:
 				_finish_picks(picks)
+
+# ---------- REEL: chains ----------
+# F / Q throw a chain. If it hooks an enemy, press the key again (within 3 s):
+# F dashes Reel to them, Q pulls them to Reel; both deal 25 damage.
+# X: a binding chain: the enemy stays tethered and can't move or shoot for 4 s.
+const CHAIN_SPEED := 1100.0
+const CHAIN_RANGE := 560.0
+const CHAIN_WAIT := 3.0
+const CHAIN_DMG := 25
+const CHAIN_MOVE := 1300.0
+const BIND_TIME := 4.0
+var chains := []        # host: {u, head, dir, left, kind, target, t, state}
+var net_chains := []    # friends: [from, head, kind]
+
+
+func reel_throw(u, kind: String) -> void:
+	chains = chains.filter(func(c): return c.u != u or c.kind != kind)
+	chains.append({"u": u, "head": u.global_position + u.aim_dir * 18.0, "dir": u.aim_dir, "left": CHAIN_RANGE,
+			"kind": kind, "target": null, "t": 0.0, "state": "fly"})
+	on_ability_used(u)
+
+
+func _chain_of(u, kind: String):
+	for c in chains:
+		if c.u == u and c.kind == kind:
+			return c
+	return null
+
+
+## A chain of this kind is out (flying or hooked).
+func reel_busy(u, kind: String) -> bool:
+	return _chain_of(u, kind) != null
+
+
+func reel_hooked(u, kind: String) -> bool:
+	var c = _chain_of(u, kind)
+	return c != null and c.state == "hooked"
+
+
+## F / Q pressed again: dash to the enemy, or pull them in.
+func reel_second(u, kind: String) -> void:
+	var c = _chain_of(u, kind)
+	if c and c.state == "hooked":
+		c.state = "move"
+		c.t = 0.0
+
+
+func _update_chains(delta: float) -> void:
+	if together and not is_host:
+		return
+	for c in chains.duplicate():
+		var u = c.u
+		if not is_instance_valid(u) or not u.alive:
+			chains.erase(c)
+			continue
+		c.t += delta
+		var tg = c.target
+		if c.state != "fly" and (tg == null or not is_instance_valid(tg) or not tg.alive):
+			chains.erase(c)
+			continue
+		match c.state:
+			"fly":
+				var step: float = minf(CHAIN_SPEED * delta, c.left)
+				var a: Vector2 = c.head
+				var b: Vector2 = a + c.dir * step
+				c.left -= step
+				var hit = null
+				for e in units:
+					if e.team == u.team or not e.alive or e.gone or e.sub_t > 0 or e.ghost_t > 0:
+						continue
+					if Geometry2D.get_closest_point_to_segment(e.global_position, a, b).distance_to(e.global_position) < 24.0:
+						hit = e
+						break
+				c.head = b
+				if hit:
+					if hit.shield_t > 0:
+						chains.erase(c)
+						continue
+					c.target = hit
+					c.t = 0.0
+					if c.kind == "bind":
+						c.state = "bound"
+						hit.stun_t = maxf(hit.stun_t, BIND_TIME)
+						hit.lock_t = maxf(hit.lock_t, BIND_TIME)
+						if hit.carrying:
+							_drop_flag_of(hit)
+					else:
+						c.state = "hooked"
+				elif not is_free(b) or c.left <= 0.0:
+					chains.erase(c)
+			"hooked":
+				c.head = tg.global_position
+				if c.t > CHAIN_WAIT or u.global_position.distance_to(tg.global_position) > CHAIN_RANGE * 1.3:
+					chains.erase(c)
+			"bound":
+				c.head = tg.global_position
+				tg.stun_t = maxf(tg.stun_t, 0.05)
+				if c.t >= BIND_TIME:
+					chains.erase(c)
+			"move":
+				var mover = u if c.kind == "dash" else tg
+				var goal: Vector2 = tg.global_position if c.kind == "dash" else u.global_position
+				var to: Vector2 = goal - mover.global_position
+				var done: bool = to.length() < 44.0 or c.t > 0.8
+				if not done:
+					var col = mover.move_and_collide(to.normalized() * minf(CHAIN_MOVE * delta, to.length() - 40.0))
+					if col:
+						done = true
+				c.head = tg.global_position
+				if done:
+					tg.take_hit(CHAIN_DMG, u)
+					add_blast(tg.global_position)
+					chains.erase(c)
+
+
+func _drop_flag_of(u) -> void:
+	if u.carrying:
+		var f = u.carrying
+		u.carrying = null
+		drop_flag(f, u.global_position)
+
+
+## What everyone draws: [from, head, kind].
+func chain_view() -> Array:
+	var out := []
+	for c in chains:
+		if is_instance_valid(c.u):
+			out.append([c.u.global_position, c.head, c.kind])
+	return out
+
+
+func chains_to_draw() -> Array:
+	return net_chains if (together and not is_host) else chain_view()
+
+
+func _draw_chains() -> void:
+	for c in chains_to_draw():
+		var col := Color(1.0, 0.85, 0.3) if c[2] == "bind" else Color(0.85, 0.85, 0.9)
+		fx_layer.draw_line(c[0], c[1], Color(0.2, 0.2, 0.2), 4)
+		fx_layer.draw_dashed_line(c[0], c[1], col, 3, 6)
+		fx_layer.draw_circle(c[1], 5, Color(1.0, 0.6, 0.2))

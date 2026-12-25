@@ -3985,12 +3985,23 @@ func _pick_taken(i: int, ch: String) -> bool:
 
 
 func _free_chars(i: int) -> Array:
-	return Abilities.LIST.keys().filter(func(c): return not _pick_taken(i, c))
+	return _can_play(i).filter(func(c): return not _pick_taken(i, c))
+
+
+## The Snatchers unit i may get when time runs out: bots any, you the ones you own,
+## other players only the 5 free starters (this computer doesn't know what they bought).
+func _can_play(i: int) -> Array:
+	var u = units[i]
+	if not u.is_player:
+		return Abilities.LIST.keys()
+	if u.is_local():
+		return Abilities.owned()
+	return Abilities.STARTERS.duplicate()
 
 
 ## You clicked a character (lock = false) or LOCK IN (lock = true).
 func request_pick(ch: String, lock: bool) -> void:
-	if not picking:
+	if not picking or not ch in Abilities.owned():   # only Snatchers you own
 		return
 	if together and not is_host:
 		net_pick.rpc_id(1, ch, lock)
@@ -4088,7 +4099,7 @@ func _pick_tick(delta: float) -> void:
 			var ch: String = picks[j][0]
 			if ch == "" or _pick_taken(j, ch):
 				var free := _free_chars(j)
-				ch = free.pick_random() if not free.is_empty() else "dash"
+				ch = free.pick_random() if not free.is_empty() else Abilities.STARTERS.pick_random()
 			picks[j] = [ch, true]
 	var all_locked := picks.all(func(p): return p[1])
 	if all_locked and pick_end < 0 and pick_elapsed > 2.0:
@@ -4342,7 +4353,7 @@ func _oam_tick(delta: float) -> void:
 			if pick_left <= 0 and not picks[c][1]:   # time up: what the captain is on, or a random one
 				var ch: String = picks[c][0]
 				if not Abilities.LIST.has(ch):
-					ch = Abilities.LIST.keys().pick_random()
+					ch = _can_play(c).pick_random()
 				_oam_set(t, ch, true)
 		if picks.all(func(p): return p[1]) and pick_end < 0:
 			pick_end = 1.5

@@ -19,6 +19,7 @@ const BastionModel = preload("res://scripts/bastion_model.gd")
 const ReelModel = preload("res://scripts/reel_model.gd")
 const RioModel = preload("res://scripts/rio_model.gd")
 const MiguModel = preload("res://scripts/migu_model.gd")
+const NexusModel = preload("res://scripts/nexus_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -835,6 +836,16 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(1.2 + dk2 * 3.5, 0.5 + dk2 * 0.4, 1.2 + dk2 * 3.5)
 			cloud.position.y = 0.6
 			cm.albedo_color = Color(0.45, 0.4, 1.0, 0.45 * (1.0 - dk2))
+		elif z[1] == "portal":   # NEXUS's portal: a swirling purple disc standing up
+			var pt2 := Time.get_ticks_msec() / 1000.0
+			cloud.scale = Vector3(r * 1.3, 0.35 + 0.05 * sin(pt2 * 6.0), r * 1.3)
+			cloud.position.y = 0.0
+			cm.albedo_color = Color(0.55, 0.25, 1.0, 0.55 if int(pt2 * 8) % 2 == 0 else 0.45)
+		elif z[1] == "shear":   # NEXUS's void shear: a quick purple flash in front of her
+			var sk: float = 1.0 - z[3] / 0.3
+			cloud.scale = Vector3(1.5 + sk * 2.0, 0.25, 1.5 + sk * 2.0)
+			cloud.position.y = 1.0
+			cm.albedo_color = Color(0.8, 0.5, 1.0, 0.6 * (1.0 - sk))
 		elif z[1] == "orb":   # MIGU's electric orb: a crackling blue dome
 			var fl2: bool = (Time.get_ticks_msec() / 70) % 3 == 0
 			cloud.scale = Vector3(r, r * 0.75, r)
@@ -1357,7 +1368,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

@@ -1197,6 +1197,7 @@ func _draw_skill_box() -> void:
 		var reel: bool = u.ability == "chain"
 		var rio: bool = u.ability == "grav"
 		var migu: bool = u.ability == "volt"
+		var nexus: bool = u.ability == "void"
 		if u.shock_t > 0:   # MIGU's wire got me
 			var stx2 := ("SHOCKED: stunned %.1fs" % (u.shock_t - WIRE_SLOW)) if u.shock_t > WIRE_SLOW else ("SHOCKED: slowed %.1fs" % u.shock_t)
 			var sfn2 := ThemeDB.fallback_font
@@ -1244,15 +1245,15 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), (0.0 if reel and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else Color(0.7, 0.95, 1.0))))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else a.q_name, (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else "wind"))))))))))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else Color(0.7, 0.95, 1.0)))))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else "wind")))))))))))))))
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 			_draw_charges(Rect2(tw + 6, 0, tw, skill_box.size.y), u.q_charges, u.skill2_cd, a.cd2, qcol)
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS or u.orbs > 0
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else Color(0.6, 1.0, 1.0))))))))))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else (Color(0.8, 0.45, 1.0) if nexus else Color(0.6, 1.0, 1.0)))))))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -1279,6 +1280,12 @@ func _draw_skill_box() -> void:
 			for k in 3:
 				var filled: bool = u.orbs == 0 or k < u.orbs
 				skill_box.draw_circle(oc + Vector2(-8 + k * 8, (k % 2) * 4 - 2), 4, ocol if filled else Color(ocol, 0.25))
+		elif nexus:   # rift prison: a purple tear in a diamond
+			var nc := xr.position + Vector2(16, xr.size.y / 2)
+			var ncol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_polyline(PackedVector2Array([nc + Vector2(0, -12), nc + Vector2(10, 0), nc + Vector2(0, 12), nc + Vector2(-10, 0), nc + Vector2(0, -12)]), ncol, 2)
+			skill_box.draw_line(nc + Vector2(-2, -7), nc + Vector2(2, 7), Color(0.1, 0.03, 0.2), 4)
+			skill_box.draw_line(nc + Vector2(-2, -7), nc + Vector2(2, 7), ncol, 1.5)
 		elif rio:   # singularity well: a dark core with rings
 			var wc := xr.position + Vector2(16, xr.size.y / 2)
 			var wcol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -1433,6 +1440,13 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		skill_box.draw_line(ic + Vector2(-11, -6), ic + Vector2(-11, 8), ic_col, 3)
 		skill_box.draw_line(ic + Vector2(11, -6), ic + Vector2(11, 8), ic_col, 3)
 		skill_box.draw_polyline(PackedVector2Array([ic + Vector2(-11, -2), ic + Vector2(-5, 2), ic + Vector2(0, -3), ic + Vector2(5, 2), ic + Vector2(11, -2)]), ic_col, 2)
+	elif icon == "void":   # NEXUS's void shear: a crystal knife and a slash
+		skill_box.draw_arc(ic, 11, -2.4, -0.2, 12, Color(ic_col, 0.6), 2)
+		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(-8, 9), ic + Vector2(6, -9), ic + Vector2(9, -11), ic + Vector2(7, -6), ic + Vector2(-6, 10)]), ic_col)
+	elif icon == "portal":   # NEXUS's spatial link: two portals
+		skill_box.draw_arc(ic + Vector2(-7, 0), 6, 0, TAU, 12, ic_col, 2)
+		skill_box.draw_arc(ic + Vector2(7, 0), 6, 0, TAU, 12, ic_col, 2)
+		skill_box.draw_line(ic + Vector2(-3, -2), ic + Vector2(3, 2), ic_col, 1.5)
 	elif icon == "grav":   # RIO's dampen field: a pulse pressing down
 		for k in 3:
 			skill_box.draw_arc(ic + Vector2(-6 + k * 5, 0), 6.0 + k * 2, -0.9, 0.9, 8, ic_col, 2)
@@ -2774,6 +2788,10 @@ func zone_radius(kind: String) -> float:
 		return WELL_R
 	if kind == "damp":
 		return DAMP_RANGE
+	if kind == "portal":
+		return PORTAL_R
+	if kind == "shear":
+		return SHEAR_R
 	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
@@ -2817,7 +2835,11 @@ func _update_zones(delta: float) -> void:
 					z[4] = PING_EVERY
 					_ping_sweep(z[0], z[2])
 				continue
-			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb":
+			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear":
+				continue
+			if z[1] == "portal":
+				if z[3] <= 0:
+					_portal_closed(z)
 				continue
 			if z[4] <= 0:
 				# pollen: +5 HP every second; potion: +10 HP every second (as +5 twice a second)
@@ -2828,6 +2850,7 @@ func _update_zones(delta: float) -> void:
 					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < zone_radius(z[1]):
 						u.hp = mini(u.max_hp(), u.hp + 5)
 		zones = zones.filter(func(z): return z[3] > 0)
+		_portal_walk()
 	_sync_steel_walls()
 	# pink fog on your screen when you stand in a pollen cloud (thick if it is the enemy's)
 	if pollen_fog == null:
@@ -2878,6 +2901,12 @@ func _draw_zones() -> void:
 			fx_layer.draw_circle(z[0], r, Color(0.08, 0.05, 0.2, 0.6 * clampf(z[3], 0.0, 1.0)))
 		elif z[1] == "ping" or z[1] == "mute" or z[1] == "glitch" or z[1] == "damp":
 			pass   # drawn in 3D
+		elif z[1] == "portal":   # NEXUS's portal: a purple ring
+			fx_layer.draw_circle(z[0], r, Color(0.3, 0.1, 0.5, 0.6))
+			fx_layer.draw_arc(z[0], r, t * 3.0, t * 3.0 + 5.0, 16, Color(0.8, 0.5, 1.0), 3)
+		elif z[1] == "shear":   # NEXUS's void shear: a purple slash
+			var sa2: float = z[5]
+			fx_layer.draw_arc(z[0], r * 0.8, sa2 - 0.9, sa2 + 0.9, 16, Color(0.8, 0.5, 1.0, 0.9 * clampf(z[3] / 0.3, 0.0, 1.0)), 6)
 		elif z[1] == "orb":   # MIGU's electric orb
 			fx_layer.draw_circle(z[0], r, Color(0.35, 0.75, 1.0, 0.25 * a))
 			fx_layer.draw_arc(z[0], r, 0, TAU, 32, Color(0.6, 0.9, 1.0, 0.8 * a), 2)
@@ -3393,7 +3422,7 @@ static func _arena_pillar(tx: int, ty: int) -> bool:
 
 ## Is this unit one of Assox's enemies inside his arena? (slowed)
 func arena_slowed(u) -> bool:
-	return not arena.is_empty() and u.team != arena.team and in_arena_pos(u.global_position)
+	return not arena.is_empty() and not arena.get("rift", false) and u.team != arena.team and in_arena_pos(u.global_position)
 
 
 func in_arena_pos(p: Vector2) -> bool:
@@ -3442,12 +3471,14 @@ func _update_arena() -> void:
 		return
 	arena.victims = arena.victims.filter(func(i): return i < units.size() and units[i].alive and not units[i].gone)
 	arena.flash -= get_process_delta_time()
-	if arena.flash <= 0:   # the eyes flash: everyone fighting Assox is blinded
+	if arena.flash <= 0 and not arena.get("rift", false):   # the eyes flash: everyone fighting Assox is blinded
 		arena.flash = ARENA_FLASH_EVERY
 		for i in arena.victims:
 			units[i].blind_t = maxf(units[i].blind_t, ARENA_BLIND)
 	var o = units[arena.owner] if arena.owner < units.size() else null
 	if o == null or not o.alive or o.gone or arena.victims.is_empty() or game_over:
+		if arena.get("rift", false) and o != null and o.alive and not o.gone and arena.victims.is_empty():
+			o.skill2_cd *= (1.0 - RIFT_Q_CUT)   # NEXUS won the duel: Q comes back sooner
 		for i in arena.back:   # everyone still standing goes back to where they were
 			var u = units[i]
 			if u.alive and not u.gone and in_arena_pos(u.global_position):
@@ -4796,3 +4827,169 @@ func _draw_chains() -> void:
 		fx_layer.draw_line(c[0], c[1], Color(0.2, 0.2, 0.2), 4)
 		fx_layer.draw_dashed_line(c[0], c[1], col, 3, 6)
 		fx_layer.draw_circle(c[1], 5, Color(1.0, 0.6, 0.2))
+
+
+
+# ---------- NEXUS: void shear, spatial link portals, rift prison ----------
+const SHEAR_R := 130.0          # how far the knife slash reaches
+const SHEAR_DMG := 40
+const SHEAR_SWING := 0.3        # the swing; the 12 s cooldown starts after it
+const PORTAL_R := 22.0          # step this close to a portal to go through
+const PORTAL_REACH := 450.0     # the second portal goes up to this far ahead
+const PORTAL_WAIT := 8.0        # time to place the second portal
+const PORTAL_TIME := 10.0       # how long the linked pair stays open
+const RIFT_REACH := 600.0       # the rift takes the enemy in your crosshair, this far at most
+const RIFT_Q_CUT := 0.4         # win the rift duel: Q cooldown cut by 40%
+var portal_lock := {}           # unit index -> true until they step off the portal they came out of
+
+
+## F: a slash in front of Nexus. Hurts enemies and breaks enemy traps it cuts.
+func nexus_shear(u) -> void:
+	if together and not is_host:
+		return
+	var p: Vector2 = u.global_position
+	var fwd: Vector2 = u.aim_dir
+	zones.append([p + fwd * 30.0, "shear", u.team, 0.3, 99.0, fwd.angle()])
+	var space := get_world_2d().direct_space_state
+	var in_cut := func(q: Vector2) -> bool:
+		var to := q - p
+		if to.length() > SHEAR_R or (to.length() > 30 and fwd.dot(to.normalized()) < 0.45):
+			return false
+		var ray := PhysicsRayQueryParameters2D.create(p, q, 2)
+		return space.intersect_ray(ray).is_empty()
+	for e in units:
+		if e.team != u.team and e.alive and not e.gone and e.sub_t <= 0 and in_cut.call(e.global_position):
+			e.take_hit(SHEAR_DMG, u)
+			add_blast(e.global_position)
+	for c in critters:   # wires, cameras, eyes, animals, clones...
+		if c[2] != u.team and in_cut.call(c[0]):
+			c[3] = 0
+	for z in zones:      # roots, mushrooms, anchors, orbs...
+		if z[2] != u.team and z[1] in ["roots", "shroom", "anchor", "orb", "tide"] and in_cut.call(z[0]):
+			z[3] = 0.01
+	on_ability_used(u)
+
+
+## Nexus's portals: [first, second] zones (either can be null).
+func _portals_of(i: int) -> Array:
+	var out: Array = [null, null]
+	for z in zones:
+		if z[1] == "portal" and z[5] == i:
+			out[z[6]] = z
+	return out
+
+
+## Q: first press = portal at her feet, second = portal ahead, third = close them.
+func nexus_portal(u) -> void:
+	if together and not is_host:
+		return
+	var i := units.find(u)
+	var pr := _portals_of(i)
+	if pr[0] == null:
+		zones.append([u.global_position, "portal", u.team, PORTAL_WAIT, 0.0, i, 0])
+		portal_lock[i] = true   # she is standing on it
+	elif pr[1] == null:
+		var b := ahead_spot(u, PORTAL_REACH)
+		if b.distance_to(pr[0][0]) < PORTAL_R * 3:
+			return   # too close to the first one
+		zones.append([b, "portal", u.team, PORTAL_TIME, 0.0, i, 1])
+		pr[0][3] = PORTAL_TIME
+	else:
+		pr[0][3] = 0.0
+		pr[1][3] = 0.0
+		_portal_closed(pr[0])
+		return
+	on_ability_used(u)
+
+
+## A portal closed or ran out: the other one goes too, and the 22 s cooldown starts.
+func _portal_closed(z: Array) -> void:
+	var i: int = z[5]
+	for o in zones:
+		if o[1] == "portal" and o[5] == i:
+			o[3] = 0.0
+	if i >= 0 and i < units.size():
+		units[i].skill2_cd = Abilities.LIST["void"].cd2
+
+
+## Host: teammates (players, not bots) who step on one portal come out of the other.
+func _portal_walk() -> void:
+	var pairs := {}
+	for z in zones:
+		if z[1] == "portal":
+			if not pairs.has(z[5]):
+				pairs[z[5]] = [null, null]
+			pairs[z[5]][z[6]] = z
+	for k in units.size():
+		var u = units[k]
+		if not u.alive or u.gone:
+			portal_lock.erase(k)
+			continue
+		var near_any := false
+		for i in pairs:
+			var pr: Array = pairs[i]
+			for s in 2:
+				if pr[s] == null or u.global_position.distance_to(pr[s][0]) > PORTAL_R * 2:
+					continue
+				near_any = true
+				var other = pr[1 - s]
+				if other == null or u.team != pr[s][2] or not u.is_player or portal_lock.has(k):
+					continue
+				if u.global_position.distance_to(pr[s][0]) < PORTAL_R:
+					u.global_position = other[0]
+					u.velocity = Vector2.ZERO
+					portal_lock[k] = true
+					zones.append([pr[s][0], "shadow", u.team, 0.5, 99.0])
+		if not near_any:
+			portal_lock.erase(k)
+
+
+func portal_label(u) -> String:
+	var pr := _portals_of(units.find(u))
+	if pr[0] != null and pr[1] == null:
+		return "Q: EXIT %ds" % ceili(pr[0][3])
+	if pr[1] != null:
+		return "LINK %ds" % ceili(pr[1][3])
+	return Abilities.LIST["void"].q_name
+
+
+## X: the enemy in Nexus's crosshair (or the closest one near her) goes with her into a 1 vs 1 rift.
+func nexus_rift(u) -> bool:
+	if together and not is_host:
+		return false
+	if not arena.is_empty():
+		return false
+	var space := get_world_2d().direct_space_state
+	var best = null
+	var best_score := -1.0
+	for e in units:
+		if e.team == u.team or not e.alive or e.gone or e.sub_t > 0:
+			continue
+		var to: Vector2 = e.global_position - u.global_position
+		if to.length() > RIFT_REACH:
+			continue
+		var dot: float = u.aim_dir.dot(to.normalized())
+		if dot < 0.9 and to.length() > 200:
+			continue
+		var ray := PhysicsRayQueryParameters2D.create(u.global_position, e.global_position, 2)
+		if not space.intersect_ray(ray).is_empty():
+			continue
+		var score := dot * 2.0 - to.length() / RIFT_REACH
+		if score > best_score:
+			best_score = score
+			best = e
+	if best == null:
+		return false
+	var me_i := units.find(u)
+	var vi := units.find(best)
+	arena = {"owner": me_i, "victims": [vi], "back": {me_i: u.global_position, vi: best.global_position}, "team": u.team, "flash": 99.0, "rift": true}
+	for v in [u, best]:
+		if v.carrying:
+			drop_flag(v.carrying, v.global_position)
+		v.velocity = Vector2.ZERO
+		v.knock = Vector2.ZERO
+		zones.append([v.global_position, "shadow", u.team, 0.8, 99.0])
+	u.global_position = arena_center + Vector2(-6 * TILE, 0)
+	best.global_position = arena_center + Vector2(6 * TILE, 0)
+	on_ability_used(u)
+	return true

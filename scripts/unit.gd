@@ -574,6 +574,9 @@ func _player_control() -> void:
 				else:
 					volt_t = VOLT_TIME
 					game.on_ability_used(self)
+			elif ability == "void":   # NEXUS: void shear (the cooldown starts after the swing)
+				skill_cd = a.cd + game.SHEAR_SWING
+				game.nexus_shear(self)
 			elif ability == "grav":   # RIO: dampen field
 				skill_cd = a.cd
 				game.rio_dampen(self)
@@ -658,6 +661,9 @@ func _player_control() -> void:
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 15.0)
 					game.migu_wire(self)
+			elif ability == "void":   # NEXUS: portal 1, portal 2, then Q closes them (cooldown starts when they close)
+				if skill2_cd <= 0:
+					game.nexus_portal(self)
 			elif ability == "grav":   # RIO: grav anchor
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)
@@ -695,6 +701,9 @@ func _player_control() -> void:
 					orbs = 3
 				orbs -= 1
 				_throw_lob("orb")
+			elif ability == "void":   # NEXUS: rift prison (only if an enemy is in reach)
+				if game.nexus_rift(self):
+					ult_kills = 0
 			elif ability == "grav":   # RIO: singularity well
 				ult_kills = 0
 				game.rio_well(self)

@@ -63,7 +63,7 @@ const FREE_ALL := ["ram"]
 ## Roles (person's design, like agent classes): each character has one role.
 ## ATTACK (Kai, Shade) steals the flag, HELPER (Rex, Bruno) helps attack or defense, DEFENDER (Mia) guards the flag.
 const ROLES := {
-	"attack": {"name": "ATTACK",   "short": "ATK", "color": Color(1.0, 0.45, 0.35), "desc": "Steal the enemy flag."},
+	"attack": {"name": "ATTACKER", "short": "ATK", "color": Color(1.0, 0.45, 0.35), "desc": "Steal the enemy flag."},
 	"help":   {"name": "HELPER",   "short": "HLP", "color": Color(1.0, 0.85, 0.3),  "desc": "Help attack take the flag, or help defense."},
 	"defend": {"name": "DEFENDER", "short": "DEF", "color": Color(0.45, 0.8, 1.0),  "desc": "Guard your own flag."},
 }

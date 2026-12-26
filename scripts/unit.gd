@@ -129,7 +129,7 @@ const REND_CD := 10.0
 func _feral_leap() -> void:
 	var to: Vector2 = global_position + aim_dir * LEAP_DIST
 	if game.in_arena_pos(global_position):
-		var c: Vector2 = game.arena_center
+		var c: Vector2 = game.arena_center_at(global_position)
 		var lim: float = (game.ARENA_HALF - 1.5) * game.TILE
 		to = Vector2(clampf(to.x, c.x - lim, c.x + lim), clampf(to.y, c.y - lim, c.y + lim))
 	else:
@@ -661,9 +661,6 @@ func _player_control() -> void:
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 15.0)
 					game.migu_wire(self)
-			elif ability == "void":   # NEXUS: portal 1, portal 2, then Q closes them (cooldown starts when they close)
-				if skill2_cd <= 0:
-					game.nexus_portal(self)
 			elif ability == "grav":   # RIO: grav anchor
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)

@@ -31,7 +31,7 @@ func _ready() -> void:
 	# cards in a row you can scroll sideways (mouse wheel or drag the bar) when there are more characters
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(90, 150)
-	scroll.size = Vector2(1110, 430)
+	scroll.size = Vector2(1110, 470)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	scroll.gui_input.connect(func(e):
@@ -45,12 +45,12 @@ func _ready() -> void:
 	scroll.add_child(row)
 
 	msg = _label("", 20)
-	msg.position = Vector2(92, 580)
+	msg.position = Vector2(300, 640)
 	add_child(msg)
 
 	var back := Button.new()
 	back.text = "BACK"
-	back.position = Vector2(90, 630)
+	back.position = Vector2(90, 650)
 	back.custom_minimum_size = Vector2(180, 50)
 	back.add_theme_font_size_override("font_size", 24)
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://menu.tscn"))
@@ -71,7 +71,7 @@ func _card(id: String, picked: bool) -> PanelContainer:
 	var a: Dictionary = Abilities.LIST[id]
 	var col: Color = a.color
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(205, 410)
+	card.custom_minimum_size = Vector2(240, 455)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.05, 0.09, 0.9)
 	sb.border_color = Color(1, 0.95, 0.5) if picked else Color(col, 0.6)
@@ -83,10 +83,10 @@ func _card(id: String, picked: bool) -> PanelContainer:
 	v.add_theme_constant_override("separation", 6)
 	card.add_child(v)
 	var pic := Control.new()
-	pic.custom_minimum_size = Vector2(180, 130)
+	pic.custom_minimum_size = Vector2(216, 126)
 	var face: Texture2D = load(FACES[id]) if FACES.has(id) and ResourceLoader.exists(FACES[id]) else null
 	pic.draw.connect(func():
-		var c := Vector2(90, 62)
+		var c := Vector2(108, 62)
 		if face:   # mini face picture of the character's 3D model
 			pic.draw_circle(c, 62, col)
 			pic.draw_texture_rect(face, Rect2(c - Vector2(58, 58), Vector2(116, 116)), false)
@@ -110,21 +110,25 @@ func _card(id: String, picked: bool) -> PanelContainer:
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rl.add_theme_color_override("font_color", ri.color)
 	v.add_child(rl)
-	var ab := _label("Ability: " + a.name, 17)
+	var ab := _label("Ability: " + a.name, 15)
+	ab.autowrap_mode = TextServer.AUTOWRAP_WORD
+	ab.custom_minimum_size = Vector2(216, 0)
 	ab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(ab)
-	var d := _label(a.desc, 15)
+	# the skills text sits in its own box (scroll it if it is long), so the button always shows
+	var ds := ScrollContainer.new()
+	ds.custom_minimum_size = Vector2(216, 150)
+	ds.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(ds)
+	var d := _label(a.desc.replace(".  ", ".\n"), 14)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD
-	d.custom_minimum_size = Vector2(180, 60)
-	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.custom_minimum_size = Vector2(204, 0)
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	d.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
-	v.add_child(d)
-	var cd := _label("Wait %d s to use again" % int(a.cd), 14)
-	cd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cd.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	v.add_child(cd)
+	ds.add_child(d)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(180, 48)
+	b.custom_minimum_size = Vector2(216, 48)
 	b.add_theme_font_size_override("font_size", 20)
 	if picked:
 		b.text = "FREE - OWNED" if id in Abilities.STARTERS else "OWNED"

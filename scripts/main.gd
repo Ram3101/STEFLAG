@@ -1168,6 +1168,8 @@ func _draw_skill_box() -> void:
 		skill_box.draw_string(cf, Vector2(0, -52), "CAMERA EYE  -  Q to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.8, 0.35))
 	elif u.lock_t <= 0 and in_arena_pos(u.global_position):
 		var at := "OCULAR ARENA  -  " + ("win to get out" if u.ability == "eyes" else "beat Assox to get out")
+		if arena_center_at(u.global_position) == rift_center:
+			at = "RIFT PRISON  -  " + ("win the duel to get out" if u.ability == "void" else "beat Nexus to get out")
 		var df := ThemeDB.fallback_font
 		skill_box.draw_string_outline(df, Vector2(0, -52), at, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 		skill_box.draw_string(df, Vector2(0, -52), at, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.75, 0.3))
@@ -3388,6 +3390,7 @@ const ARENA_SLOW := 0.5          # Assox's enemies move at half speed in the are
 const ARENA_FLASH_EVERY := 4.0   # the eyes flash every 4 s ...
 const ARENA_BLIND := 2.0         # ... and blind his enemies for 2 s
 var arena_center := Vector2.ZERO
+var rift_center := Vector2.ZERO
 var arena := {}                  # {"owner": index, "victims": [indexes], "back": {index: position}}
 
 
@@ -3396,8 +3399,26 @@ func arena_spot() -> Vector2:
 	return Vector2((mcols + 60) * TILE, mrows * TILE / 2.0).floor()
 
 
+## NEXUS's rift room: below Assox's arena, same size, its own look.
+func rift_spot() -> Vector2:
+	return arena_spot() + Vector2(0, (ARENA_HALF * 2 + 30) * TILE)
+
+
+func arena_center_at(p: Vector2) -> Vector2:
+	var d := p - rift_center
+	if absf(d.x) < ARENA_HALF * TILE and absf(d.y) < ARENA_HALF * TILE:
+		return rift_center
+	return arena_center
+
+
 func _build_arena() -> void:
 	arena_center = arena_spot()
+	rift_center = rift_spot()
+	_build_arena_at(arena_center)
+	_build_arena_at(rift_center)
+
+
+func _build_arena_at(center: Vector2) -> void:
 	for ty in range(-ARENA_HALF, ARENA_HALF):
 		for tx in range(-ARENA_HALF, ARENA_HALF):
 			var edge := tx == -ARENA_HALF or ty == -ARENA_HALF or tx == ARENA_HALF - 1 or ty == ARENA_HALF - 1
@@ -3406,7 +3427,7 @@ func _build_arena() -> void:
 			var body := StaticBody2D.new()
 			body.collision_layer = 2
 			body.collision_mask = 0
-			body.position = arena_center + Vector2(tx * TILE + TILE / 2.0, ty * TILE + TILE / 2.0)
+			body.position = center + Vector2(tx * TILE + TILE / 2.0, ty * TILE + TILE / 2.0)
 			var cs := CollisionShape2D.new()
 			var shape := RectangleShape2D.new()
 			shape.size = Vector2(TILE, TILE)
@@ -3426,14 +3447,15 @@ func arena_slowed(u) -> bool:
 
 
 func in_arena_pos(p: Vector2) -> bool:
-	var d := p - arena_center
+	var d := p - arena_center_at(p)
 	return absf(d.x) < ARENA_HALF * TILE and absf(d.y) < ARENA_HALF * TILE
 
 
 ## Free floor inside the arena (for grenades, animals and eyes).
 func _arena_free(pos: Vector2) -> bool:
-	var tx := floori((pos.x - arena_center.x) / TILE)
-	var ty := floori((pos.y - arena_center.y) / TILE)
+	var ac := arena_center_at(pos)
+	var tx := floori((pos.x - ac.x) / TILE)
+	var ty := floori((pos.y - ac.y) / TILE)
 	return tx > -ARENA_HALF and ty > -ARENA_HALF and tx < ARENA_HALF - 1 and ty < ARENA_HALF - 1 and not _arena_pillar(tx, ty)
 
 
@@ -3537,6 +3559,26 @@ func _tp_input(ev: InputEvent) -> void:
 		if not _tp_rect().has_point(ev.position):
 			return
 		var p := _tp_world(ev.position)
+		if tp_mode == "portal":
+			if not is_free(p):
+				show_msg("A portal can't go in a wall", 1.2)
+				return
+			p = (Vector2(cell_of(p)) + Vector2(0.5, 0.5)) * TILE
+			if tsu_a.x < 0:
+				tsu_a = p   # 1st click: the first portal
+				tp_map.queue_redraw()
+				return
+			if p.distance_to(tsu_a) < PORTAL_R * 3:
+				return
+			tp_map.visible = false
+			var mp = _local_unit()
+			if mp == null:
+				return
+			if together and not is_host:
+				net_portals.rpc_id(1, tsu_a, p)
+			else:
+				nexus_portals(units.find(mp), tsu_a, p)
+			return
 		if tp_mode == "tsunami":
 			if tsu_a.x < 0:
 				tsu_a = p   # 1st click: where the wave starts
@@ -3958,13 +4000,24 @@ func _draw_tp() -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.03, 0.0, 0.06, 0.82))
 	var f := ThemeDB.fallback_font
 	var tsu := tp_mode == "tsunami"
+	var por := tp_mode == "portal"
 	var title := "SHADOW STEP  -  click where to go   (Esc / right click: cancel)"
+	if por:
+		title = ("SPATIAL LINK  -  click the first portal" if tsu_a.x < 0 else "SPATIAL LINK  -  click the second portal") + "   (Esc / right click: cancel)"
 	if tsu:
 		title = ("TSUNAMI  -  click where the wave starts" if tsu_a.x < 0 else "TSUNAMI  -  click which way it goes") + "   (Esc / right click: cancel)"
-	var tcol := Color(0.45, 0.85, 1.0) if tsu else Color(0.85, 0.65, 1.0)
+	var tcol := Color(0.45, 0.85, 1.0) if tsu or por else Color(0.85, 0.65, 1.0)
 	c.draw_string_outline(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, 6, Color.BLACK)
 	c.draw_string(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, tcol)
 	var r := _tp_rect()
+	if por:   # NEXUS: the map floats inside a glowing blue orb
+		var oc := r.get_center()
+		var orr := r.size.length() * 0.52
+		for k in 6:
+			c.draw_circle(oc, orr * (1.0 - k * 0.12), Color(0.1, 0.45, 1.0, 0.07 + k * 0.025))
+		c.draw_arc(oc, orr, 0, TAU, 64, Color(0.5, 0.85, 1.0, 0.8), 3)
+		c.draw_arc(oc, orr * 0.9, Time.get_ticks_msec() / 900.0, Time.get_ticks_msec() / 900.0 + 3.6, 40, Color(0.7, 0.4, 1.0, 0.6), 4)
+		tp_map.queue_redraw()
 	if minimap_tex:
 		c.draw_texture_rect(minimap_tex, r, false)
 	c.draw_rect(r, Color(0.75, 0.5, 1.0), false, 2)
@@ -3981,6 +4034,18 @@ func _draw_tp() -> void:
 		var me: bool = u.is_player and u.is_local()
 		c.draw_circle(p, 8 if me else 6, Color.WHITE if me else Color.BLACK)
 		c.draw_circle(p, 6 if me else 5, TEAM_COLORS[mine])
+	if por:
+		var ok2 := r.has_point(tp_hover) and is_free(_tp_world(tp_hover))
+		if tsu_a.x >= 0:   # the first portal, and a line to where the second one goes
+			var pa: Vector2 = r.position + tsu_a * k
+			if r.has_point(tp_hover):
+				c.draw_dashed_line(pa, tp_hover, Color(0.5, 0.85, 1.0, 0.8), 2, 8)
+			c.draw_circle(pa, 10, Color(0.15, 0.5, 1.0))
+			c.draw_arc(pa, 12, 0, TAU, 20, Color(0.7, 0.95, 1.0), 3)
+		if r.has_point(tp_hover):
+			var pc := Color(0.5, 0.85, 1.0) if ok2 else Color(1, 0.3, 0.3)
+			c.draw_arc(tp_hover, 12, 0, TAU, 20, pc, 3)
+		return
 	if tsu:
 		if tsu_a.x >= 0:   # the wave's path: from the start, as far as it goes
 			var a0: Vector2 = r.position + tsu_a * k
@@ -4038,6 +4103,21 @@ func _recall_key(key: int) -> bool:
 			tp_map.visible = false
 			return true
 		return false
+	if key == KEY_Q and not game_over:
+		var mq = _local_unit()
+		if mq and mq.alive and mq.ability == "void" and mq.mute_t <= 0 and not can_score(mq):
+			if not _portals_of(units.find(mq))[0] == null:
+				if together and not is_host:
+					net_portal_close.rpc_id(1)
+				else:
+					nexus_close(units.find(mq))
+			elif mq.skill2_cd > 0:
+				show_msg("SPATIAL LINK ready in %ds" % ceili(mq.skill2_cd), 1.2)
+			elif in_arena_pos(mq.global_position):
+				show_msg("No portals in here", 1.2)
+			else:
+				_open_tp("portal")
+			return true
 	if key == KEY_X and not game_over:
 		var me = _local_unit()
 		if me and me.alive and me.ability == "ghost":
@@ -4835,8 +4915,6 @@ const SHEAR_R := 130.0          # how far the knife slash reaches
 const SHEAR_DMG := 40
 const SHEAR_SWING := 0.3        # the swing; the 12 s cooldown starts after it
 const PORTAL_R := 22.0          # step this close to a portal to go through
-const PORTAL_REACH := 450.0     # the second portal goes up to this far ahead
-const PORTAL_WAIT := 8.0        # time to place the second portal
 const PORTAL_TIME := 10.0       # how long the linked pair stays open
 const RIFT_REACH := 600.0       # the rift takes the enemy in your crosshair, this far at most
 const RIFT_Q_CUT := 0.4         # win the rift duel: Q cooldown cut by 40%
@@ -4879,27 +4957,45 @@ func _portals_of(i: int) -> Array:
 	return out
 
 
-## Q: first press = portal at her feet, second = portal ahead, third = close them.
-func nexus_portal(u) -> void:
-	if together and not is_host:
+## Q: Nexus picked 2 spots on the map; the linked portals open there.
+func nexus_portals(i: int, a: Vector2, b: Vector2) -> void:
+	if i < 0 or i >= units.size():
 		return
-	var i := units.find(u)
-	var pr := _portals_of(i)
-	if pr[0] == null:
-		zones.append([u.global_position, "portal", u.team, PORTAL_WAIT, 0.0, i, 0])
-		portal_lock[i] = true   # she is standing on it
-	elif pr[1] == null:
-		var b := ahead_spot(u, PORTAL_REACH)
-		if b.distance_to(pr[0][0]) < PORTAL_R * 3:
-			return   # too close to the first one
-		zones.append([b, "portal", u.team, PORTAL_TIME, 0.0, i, 1])
-		pr[0][3] = PORTAL_TIME
-	else:
-		pr[0][3] = 0.0
-		pr[1][3] = 0.0
-		_portal_closed(pr[0])
+	var u = units[i]
+	if not u.alive or u.gone or u.ability != "void" or u.skill2_cd > 0 or _portals_of(i)[0] != null:
 		return
+	if not is_free(a) or not is_free(b) or in_arena_pos(a) or in_arena_pos(b) or a.distance_to(b) < PORTAL_R * 3:
+		return
+	zones.append([a, "portal", u.team, PORTAL_TIME, 0.0, i, 0])
+	zones.append([b, "portal", u.team, PORTAL_TIME, 0.0, i, 1])
 	on_ability_used(u)
+
+
+## Q again while they are open: close them now (the cooldown starts).
+func nexus_close(i: int) -> void:
+	var pr := _portals_of(i)
+	if pr[0] != null:
+		_portal_closed(pr[0])
+
+
+@rpc("any_peer", "reliable")
+func net_portals(a: Vector2, b: Vector2) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for i in units.size():
+		if units[i].peer_id == id:
+			nexus_portals(i, a, b)
+
+
+@rpc("any_peer", "reliable")
+func net_portal_close() -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for i in units.size():
+		if units[i].peer_id == id:
+			nexus_close(i)
 
 
 ## A portal closed or ran out: the other one goes too, and the 22 s cooldown starts.
@@ -4946,10 +5042,8 @@ func _portal_walk() -> void:
 
 func portal_label(u) -> String:
 	var pr := _portals_of(units.find(u))
-	if pr[0] != null and pr[1] == null:
-		return "Q: EXIT %ds" % ceili(pr[0][3])
-	if pr[1] != null:
-		return "LINK %ds" % ceili(pr[1][3])
+	if pr[0] != null:
+		return "LINK %ds" % ceili(pr[0][3])
 	return Abilities.LIST["void"].q_name
 
 
@@ -4989,7 +5083,7 @@ func nexus_rift(u) -> bool:
 		v.velocity = Vector2.ZERO
 		v.knock = Vector2.ZERO
 		zones.append([v.global_position, "shadow", u.team, 0.8, 99.0])
-	u.global_position = arena_center + Vector2(-6 * TILE, 0)
-	best.global_position = arena_center + Vector2(6 * TILE, 0)
+	u.global_position = rift_center + Vector2(-6 * TILE, 0)
+	best.global_position = rift_center + Vector2(6 * TILE, 0)
 	on_ability_used(u)
 	return true

@@ -228,6 +228,7 @@ func _build_map() -> void:
 		_build_festival(walls)
 	_lighten(world, 45.0)
 	_build_arena3d()
+	_build_rift3d()
 	# bases
 	for tm in 2:
 		var b := MeshInstance3D.new()
@@ -1159,6 +1160,79 @@ func _build_arena3d() -> void:
 			_eye_ball(ar, 0.25).position = Vector3(px + 0.5, 3.3, py + 0.5)
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.8, 0.5)
+	lamp.light_energy = 2.0
+	lamp.omni_range = 18.0
+	lamp.position = Vector3(0, 6, 0)
+	ar.add_child(lamp)
+
+
+
+## NEXUS's rift room: deep blue space, cyan lines, floating light specks. No eyes.
+func _build_rift3d() -> void:
+	var half: int = game.ARENA_HALF
+	var ar := Node3D.new()
+	ar.position = _to3(game.rift_spot())
+	world.add_child(ar)
+	var img := Image.create(half * 16, half * 16, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.03, 0.05, 0.13))
+	for y in half * 16:
+		for x in half * 16:
+			if x % 16 == 0 or y % 16 == 0:
+				img.set_pixel(x, y, Color(0.15, 0.6, 0.95))
+			elif (x * 7 + y * 13) % 97 == 0:
+				img.set_pixel(x, y, Color(0.8, 0.9, 1.0))   # little stars in the floor
+	var fm := _mat(Color.WHITE)
+	fm.albedo_texture = ImageTexture.create_from_image(img)
+	fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var fl := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(half * 2, half * 2)
+	fl.mesh = pm
+	fl.material_override = fm
+	ar.add_child(fl)
+	var wall := StandardMaterial3D.new()   # deep blue that stays dark in daylight
+	wall.albedo_color = Color(0.04, 0.07, 0.2)
+	wall.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var cyan := _nglow(Color(0.3, 0.85, 1.0), 1.0)
+	var white := _nglow(Color(0.85, 0.95, 1.0), 1.2)
+	var n := float(half * 2)
+	for side in 4:
+		var off := (half - 0.5) * (1.0 if side % 2 == 0 else -1.0)
+		var pos := Vector3(0, 2.0, off) if side < 2 else Vector3(off, 2.0, 0)
+		var sz := Vector3(n, 4.0, 1.0) if side < 2 else Vector3(1.0, 4.0, n)
+		_box3(ar, sz, pos, wall)
+		_box3(ar, sz * Vector3(1, 0, 1) + Vector3(0, 0.1, 0) + (Vector3(0, 0, 0.1) if side < 2 else Vector3(0.1, 0, 0)), pos + Vector3(0, 2.0, 0), cyan)
+		_box3(ar, sz * Vector3(1, 0, 1) + Vector3(0, 0.06, 0) + (Vector3(0, 0, 0.1) if side < 2 else Vector3(0.1, 0, 0)), pos + Vector3(0, -0.6, 0), cyan)
+	for px in [-4, 3]:
+		for py in [-4, 3]:
+			_box3(ar, Vector3(1, 3.0, 1), Vector3(px + 0.5, 1.5, py + 0.5), wall)
+			_box3(ar, Vector3(1.1, 0.12, 1.1), Vector3(px + 0.5, 3.0, py + 0.5), cyan)
+			var cr := MeshInstance3D.new()   # a crystal floating over each pillar
+			var pr := PrismMesh.new()
+			pr.size = Vector3(0.4, 0.7, 0.4)
+			cr.mesh = pr
+			cr.material_override = white
+			cr.position = Vector3(px + 0.5, 3.6, py + 0.5)
+			ar.add_child(cr)
+	var sky := StandardMaterial3D.new()   # a dark roof, so it feels like space
+	sky.albedo_color = Color(0.02, 0.03, 0.1)
+	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_box3(ar, Vector3(n, 0.2, n), Vector3(0, 4.2, 0), sky)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var dot := SphereMesh.new()
+	dot.radius = 0.05
+	dot.height = 0.1
+	dot.radial_segments = 6
+	dot.rings = 3
+	for k in 40:   # light specks floating in the air
+		var d := MeshInstance3D.new()
+		d.mesh = dot
+		d.material_override = white if k % 3 else cyan
+		d.position = Vector3(rng.randf_range(-half + 1.5, half - 1.5), rng.randf_range(0.8, 3.8), rng.randf_range(-half + 1.5, half - 1.5))
+		ar.add_child(d)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(0.5, 0.8, 1.0)
 	lamp.light_energy = 2.0
 	lamp.omni_range = 18.0
 	lamp.position = Vector3(0, 6, 0)

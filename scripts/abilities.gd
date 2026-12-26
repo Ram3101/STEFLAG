@@ -69,9 +69,18 @@ const TEAM_ROLES := ["attack", "attack", "help", "defend", "defend"]
 const SAVE_PATH := "user://accounts.cfg"
 
 
+## One-time SF gifts from the admin (added once, the first time that account is used after the update).
+const GIFTS := {"chippi": 5000}
+
+
 static func _cfg() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)
+	var k := _key()
+	if GIFTS.has(k) and cfg.has_section(k) and not cfg.get_value(k, "gift_given", false):
+		cfg.set_value(k, "coins", int(cfg.get_value(k, "coins", START_COINS)) + int(GIFTS[k]))
+		cfg.set_value(k, "gift_given", true)
+		cfg.save(SAVE_PATH)
 	return cfg
 
 

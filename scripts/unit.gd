@@ -661,6 +661,8 @@ func _player_control() -> void:
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 15.0)
 					game.migu_wire(self)
+			elif ability == "void":   # NEXUS: Q opens the portal map (main.gd), no wind here
+				pass
 			elif ability == "grav":   # RIO: grav anchor
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)

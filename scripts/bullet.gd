@@ -114,6 +114,16 @@ func _physics_process(delta: float) -> void:
 	if crow:
 		_steer_crows(delta)
 		queue_redraw()
+	if is_instance_valid(shooter):   # NEXUS's black hole: enemy bullets near it bend in and vanish
+		var bh: Vector2 = shooter.game.black_hole_near(position, team)
+		if bh.x < INF:
+			var to := bh - position
+			if to.length() < shooter.game.BH_EAT:
+				queue_free()
+				return
+			dir = dir.lerp(to.normalized(), clampf(10.0 * delta, 0.0, 1.0)).normalized()
+			vh = 0.0
+			h = lerpf(h, 1.0, clampf(6.0 * delta, 0.0, 1.0))
 	var osl := 1.0   # MIGU's electric orb: enemy bullets fly slowly through it
 	if is_instance_valid(shooter) and shooter.game.in_orb(position, team):
 		osl = shooter.game.ORB_SLOW

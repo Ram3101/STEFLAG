@@ -842,6 +842,25 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(r * 1.3, 0.35 + 0.05 * sin(pt2 * 6.0), r * 1.3)
 			cloud.position.y = 0.0
 			cm.albedo_color = Color(0.55, 0.25, 1.0, 0.55 if int(pt2 * 8) % 2 == 0 else 0.45)
+		elif z[1] == "blackhole":   # NEXUS's black hole: dark core with spinning rings
+			if root.get_meta("deco", "") != "blackhole":
+				if root.get_child_count() > 1:
+					root.get_child(1).queue_free()
+					root.remove_child(root.get_child(1))
+				var bd := _grav_deco("well", r)
+				bd.scale = Vector3.ONE * 0.6
+				root.add_child(bd)
+				root.set_meta("deco", "blackhole")
+			var bhd: Node3D = root.get_child(1)
+			bhd.visible = true
+			var bt := Time.get_ticks_msec() / 1000.0
+			for bi in bhd.get_child_count():
+				var bch := bhd.get_child(bi)
+				if bch.has_meta("spin"):
+					bch.rotation.y = bt * float(bch.get_meta("spin")) * 2.0
+			cloud.scale = Vector3(0.5, 0.5, 0.5)
+			cloud.position.y = 0.95
+			cm.albedo_color = Color(0.01, 0.0, 0.03, 0.95 * a)
 		elif z[1] == "shear":   # NEXUS's void shear: a quick purple flash in front of her
 			var sk: float = 1.0 - z[3] / 0.3
 			cloud.scale = Vector3(1.5 + sk * 2.0, 0.25, 1.5 + sk * 2.0)

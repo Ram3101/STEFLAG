@@ -1442,9 +1442,11 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		skill_box.draw_line(ic + Vector2(-11, -6), ic + Vector2(-11, 8), ic_col, 3)
 		skill_box.draw_line(ic + Vector2(11, -6), ic + Vector2(11, 8), ic_col, 3)
 		skill_box.draw_polyline(PackedVector2Array([ic + Vector2(-11, -2), ic + Vector2(-5, 2), ic + Vector2(0, -3), ic + Vector2(5, 2), ic + Vector2(11, -2)]), ic_col, 2)
-	elif icon == "void":   # NEXUS's void shear: a crystal knife and a slash
-		skill_box.draw_arc(ic, 11, -2.4, -0.2, 12, Color(ic_col, 0.6), 2)
-		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(-8, 9), ic + Vector2(6, -9), ic + Vector2(9, -11), ic + Vector2(7, -6), ic + Vector2(-6, 10)]), ic_col)
+	elif icon == "void":   # NEXUS's black hole: a dark core with swirls
+		skill_box.draw_circle(ic, 5, Color(0.03, 0.0, 0.08))
+		skill_box.draw_arc(ic, 6, 0, TAU, 12, ic_col, 1.5)
+		for k in 2:
+			skill_box.draw_arc(ic, 9 + k * 3, k * 2.0, k * 2.0 + 3.0, 12, ic_col, 2)
 	elif icon == "portal":   # NEXUS's spatial link: two portals
 		skill_box.draw_arc(ic + Vector2(-7, 0), 6, 0, TAU, 12, ic_col, 2)
 		skill_box.draw_arc(ic + Vector2(7, 0), 6, 0, TAU, 12, ic_col, 2)
@@ -2794,6 +2796,8 @@ func zone_radius(kind: String) -> float:
 		return PORTAL_R
 	if kind == "shear":
 		return SHEAR_R
+	if kind == "blackhole":
+		return BH_R
 	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
@@ -2837,7 +2841,7 @@ func _update_zones(delta: float) -> void:
 					z[4] = PING_EVERY
 					_ping_sweep(z[0], z[2])
 				continue
-			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear":
+			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear" or z[1] == "blackhole":
 				continue
 			if z[1] == "portal":
 				if z[3] <= 0:
@@ -2906,6 +2910,10 @@ func _draw_zones() -> void:
 		elif z[1] == "portal":   # NEXUS's portal: a purple ring
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.1, 0.5, 0.6))
 			fx_layer.draw_arc(z[0], r, t * 3.0, t * 3.0 + 5.0, 16, Color(0.8, 0.5, 1.0), 3)
+		elif z[1] == "blackhole":   # NEXUS's black hole: a dark core with a pull ring
+			fx_layer.draw_circle(z[0], r, Color(0.2, 0.1, 0.4, 0.18 * a))
+			fx_layer.draw_arc(z[0], r, -t * 2.0, -t * 2.0 + 5.0, 24, Color(0.75, 0.5, 1.0, 0.7 * a), 2)
+			fx_layer.draw_circle(z[0], 14, Color(0.02, 0.0, 0.05, a))
 		elif z[1] == "shear":   # NEXUS's void shear: a purple slash
 			var sa2: float = z[5]
 			fx_layer.draw_arc(z[0], r * 0.8, sa2 - 0.9, sa2 + 0.9, 16, Color(0.8, 0.5, 1.0, 0.9 * clampf(z[3] / 0.3, 0.0, 1.0)), 6)
@@ -4946,6 +4954,27 @@ func nexus_shear(u) -> void:
 		if z[2] != u.team and z[1] in ["roots", "shroom", "anchor", "orb", "tide"] and in_cut.call(z[0]):
 			z[3] = 0.01
 	on_ability_used(u)
+
+
+const BH_R := 150.0     # enemy bullets this close bend into the black hole
+const BH_EAT := 18.0    # ... and vanish here
+const BH_TIME := 5.0
+
+
+## F: a black hole ahead of Nexus for 5 s. Enemy bullets that fly near it are pulled in.
+func nexus_black_hole(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([ahead_spot(u, 110.0), "blackhole", u.team, BH_TIME, 0.0, units.find(u)])
+	on_ability_used(u)
+
+
+## The centre of an enemy black hole near this spot, or INF if there is none.
+func black_hole_near(p: Vector2, team: int) -> Vector2:
+	for z in zones:
+		if z[1] == "blackhole" and z[2] != team and p.distance_to(z[0]) < BH_R:
+			return z[0]
+	return Vector2.INF
 
 
 ## Nexus's portals: [first, second] zones (either can be null).

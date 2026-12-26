@@ -574,9 +574,9 @@ func _player_control() -> void:
 				else:
 					volt_t = VOLT_TIME
 					game.on_ability_used(self)
-			elif ability == "void":   # NEXUS: void shear (the cooldown starts after the swing)
-				skill_cd = a.cd + game.SHEAR_SWING
-				game.nexus_shear(self)
+			elif ability == "void":   # NEXUS: black hole that swallows enemy bullets
+				skill_cd = a.cd
+				game.nexus_black_hole(self)
 			elif ability == "grav":   # RIO: dampen field
 				skill_cd = a.cd
 				game.rio_dampen(self)

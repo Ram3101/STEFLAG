@@ -23,6 +23,7 @@ const MODELS := {
 	"grav": preload("res://scripts/rio_model.gd"),
 	"volt": preload("res://scripts/migu_model.gd"),
 	"void": preload("res://scripts/nexus_model.gd"),
+	"toxic": preload("res://scripts/heza_model.gd"),
 }
 const CARD := 58.0   # 5 per row (10 characters fit)
 const GOLD := Color(1.0, 0.85, 0.45)

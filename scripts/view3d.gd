@@ -20,6 +20,7 @@ const ReelModel = preload("res://scripts/reel_model.gd")
 const RioModel = preload("res://scripts/rio_model.gd")
 const MiguModel = preload("res://scripts/migu_model.gd")
 const NexusModel = preload("res://scripts/nexus_model.gd")
+const HezaModel = preload("res://scripts/heza_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -497,7 +498,7 @@ func refresh() -> void:
 			var lob: String = list[i][4]   # MIA's potion / pollen ball, REX's flash
 			if lob != "":
 				if not lob_mats.has(lob):
-					lob_mats[lob] = _glow(Color(1.0, 1.0, 0.75)) if lob == "flash" else _glow(Color(0.2, 0.95, 0.95)) if lob == "ping" else _glow(Color(0.4, 0.8, 1.0)) if lob == "orb" else _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
+					lob_mats[lob] = _glow(Color(0.5, 1.0, 0.3)) if lob == "miasma" else _glow(Color(1.0, 1.0, 0.75)) if lob == "flash" else _glow(Color(0.2, 0.95, 0.95)) if lob == "ping" else _glow(Color(0.4, 0.8, 1.0)) if lob == "orb" else _mat(Color(0.4, 1.0, 0.55) if lob == "potion" else Color(1.0, 0.6, 0.8))
 				bullet_pool[i].scale = Vector3.ONE * 1.8
 				bullet_pool[i].material_override = lob_mats[lob]
 			if list[i][6]:   # SHADE's crows: drawn as a flock below
@@ -842,6 +843,24 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(r * 1.3, 0.35 + 0.05 * sin(pt2 * 6.0), r * 1.3)
 			cloud.position.y = 0.0
 			cm.albedo_color = Color(0.55, 0.25, 1.0, 0.55 if int(pt2 * 8) % 2 == 0 else 0.45)
+		elif z[1] == "miasma" or z[1] == "biohazard":   # HEZA: a green toxic cloud
+			var hr3: float = (z[6] / TILE) if z[1] == "biohazard" else r
+			var wob3: float = 0.04 * sin(Time.get_ticks_msec() / 260.0)
+			cloud.scale = Vector3(hr3, hr3 * (0.55 + wob3), hr3)
+			cloud.position.y = 0.0
+			cm.albedo_color = Color(0.35, 0.85, 0.15, (0.42 if z[1] == "biohazard" else 0.36) * a)
+		elif z[1] == "acid":   # HEZA's hidden trap: a little green plate, only her team sees it
+			if z[2] != game._my_team():
+				root.visible = false
+				continue
+			cloud.scale = Vector3(0.35, 0.04, 0.35)
+			cloud.position.y = 0.03
+			cm.albedo_color = Color(0.45, 1.0, 0.25, 0.75)
+		elif z[1] == "acidburst":   # the trap goes off: a green splash
+			var ak: float = 1.0 - z[3] / 0.6
+			cloud.scale = Vector3.ONE * (0.5 + ak * r)
+			cloud.position.y = 0.3
+			cm.albedo_color = Color(0.5, 1.0, 0.2, 0.6 * (1.0 - ak))
 		elif z[1] == "blackhole":   # NEXUS's black hole: dark core with spinning rings
 			if root.get_meta("deco", "") != "blackhole":
 				if root.get_child_count() > 1:
@@ -1461,7 +1480,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel}
 
 
 ## Swap the plain capsule for the character's model (and back).

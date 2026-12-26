@@ -1200,6 +1200,12 @@ func _draw_skill_box() -> void:
 		var rio: bool = u.ability == "grav"
 		var migu: bool = u.ability == "volt"
 		var nexus: bool = u.ability == "void"
+		var heza: bool = u.ability == "toxic"
+		if u.corrode_t > 0:   # HEZA's acid trap got me
+			var ctx2 := "CORRODED: +15%% damage taken, you are seen  %.1fs" % u.corrode_t
+			var cfn2 := ThemeDB.fallback_font
+			skill_box.draw_string_outline(cfn2, Vector2(0, -172), ctx2, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(cfn2, Vector2(0, -172), ctx2, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.55, 1.0, 0.3))
 		if u.shock_t > 0:   # MIGU's wire got me
 			var stx2 := ("SHOCKED: stunned %.1fs" % (u.shock_t - WIRE_SLOW)) if u.shock_t > WIRE_SLOW else ("SHOCKED: slowed %.1fs" % u.shock_t)
 			var sfn2 := ThemeDB.fallback_font
@@ -1246,16 +1252,18 @@ func _draw_skill_box() -> void:
 			var wf := ThemeDB.fallback_font
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), (0.0 if reel and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else Color(0.7, 0.95, 1.0)))))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else "wind")))))))))))))))
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), (0.0 if (reel or heza) and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else (Color(0.55, 1.0, 0.3) if heza else Color(0.7, 0.95, 1.0))))))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else "wind"))))))))))))))))
+		if heza:   # HEZA: 2 trap charges under F
+			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 			_draw_charges(Rect2(tw + 6, 0, tw, skill_box.size.y), u.q_charges, u.skill2_cd, a.cd2, qcol)
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS or u.orbs > 0
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else (Color(0.8, 0.45, 1.0) if nexus else Color(0.6, 1.0, 1.0)))))))))))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else (Color(0.8, 0.45, 1.0) if nexus else (Color(0.5, 1.0, 0.3) if heza else Color(0.6, 1.0, 1.0))))))))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -1282,6 +1290,15 @@ func _draw_skill_box() -> void:
 			for k in 3:
 				var filled: bool = u.orbs == 0 or k < u.orbs
 				skill_box.draw_circle(oc + Vector2(-8 + k * 8, (k % 2) * 4 - 2), 4, ocol if filled else Color(ocol, 0.25))
+		elif heza:   # biohazard: the three-ring hazard sign, + bonus kills
+			var hc := xr.position + Vector2(16, xr.size.y / 2)
+			var hcol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_circle(hc, 3, hcol)
+			for k in 3:
+				var hn := k * TAU / 3.0 - PI / 2
+				skill_box.draw_arc(hc + Vector2(cos(hn), sin(hn)) * 6, 5, 0, TAU, 10, hcol, 2)
+			if u.bio_bonus > 0:
+				skill_box.draw_string(ThemeDB.fallback_font, xr.position + Vector2(xr.size.x - 34, xr.size.y - 6), "+%d" % u.bio_bonus, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hcol)
 		elif nexus:   # rift prison: a purple tear in a diamond
 			var nc := xr.position + Vector2(16, xr.size.y / 2)
 			var ncol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -1442,6 +1459,14 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		skill_box.draw_line(ic + Vector2(-11, -6), ic + Vector2(-11, 8), ic_col, 3)
 		skill_box.draw_line(ic + Vector2(11, -6), ic + Vector2(11, 8), ic_col, 3)
 		skill_box.draw_polyline(PackedVector2Array([ic + Vector2(-11, -2), ic + Vector2(-5, 2), ic + Vector2(0, -3), ic + Vector2(5, 2), ic + Vector2(11, -2)]), ic_col, 2)
+	elif icon == "toxic":   # HEZA's acid trap: a plate with a green drop
+		skill_box.draw_rect(Rect2(ic + Vector2(-11, 5), Vector2(22, 5)), ic_col)
+		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(0, -11), ic + Vector2(6, 0), ic + Vector2(0, 4), ic + Vector2(-6, 0)]), ic_col)
+	elif icon == "miasma":   # HEZA's gas: a canister and a cloud
+		skill_box.draw_rect(Rect2(ic + Vector2(-10, -4), Vector2(7, 14)), ic_col)
+		skill_box.draw_circle(ic + Vector2(4, -4), 5, Color(ic_col, 0.7))
+		skill_box.draw_circle(ic + Vector2(9, 1), 4, Color(ic_col, 0.7))
+		skill_box.draw_circle(ic + Vector2(3, 3), 4, Color(ic_col, 0.7))
 	elif icon == "void":   # NEXUS's black hole: a dark core with swirls
 		skill_box.draw_circle(ic, 5, Color(0.03, 0.0, 0.08))
 		skill_box.draw_arc(ic, 6, 0, TAU, 12, ic_col, 1.5)
@@ -2437,7 +2462,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2525,6 +2550,9 @@ func net_state(st: Array) -> void:
 				u.volt_t = d[47]
 			if d.size() > 48:
 				u.orbs = d[48]
+				if d.size() > 50:
+					u.corrode_t = d[49]
+					u.bio_bonus = d[50]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -2749,7 +2777,10 @@ const POTION_R := 70.0
 var pollen_fog: ColorRect = null
 
 
-func add_zone(kind: String, p: Vector2, team: int) -> void:
+func add_zone(kind: String, p: Vector2, team: int, who = null) -> void:
+	if kind == "miasma":   # HEZA's gas cloud
+		zones.append([p, kind, team, MIASMA_TIME, 0.0, units.find(who) if who else -1])
+		return
 	if kind == "orb":   # MIGU's electric orb
 		zones.append([p, kind, team, ORB_TIME, 0.0])
 		return
@@ -2798,6 +2829,14 @@ func zone_radius(kind: String) -> float:
 		return SHEAR_R
 	if kind == "blackhole":
 		return BH_R
+	if kind == "miasma":
+		return MIASMA_R
+	if kind == "acid":
+		return ACID_TRIGGER
+	if kind == "acidburst":
+		return ACID_R
+	if kind == "biohazard":
+		return BIO_R
 	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
@@ -2841,7 +2880,10 @@ func _update_zones(delta: float) -> void:
 					z[4] = PING_EVERY
 					_ping_sweep(z[0], z[2])
 				continue
-			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear" or z[1] == "blackhole":
+			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear" or z[1] == "blackhole" or z[1] == "acidburst":
+				continue
+			if z[1] == "miasma" or z[1] == "acid" or z[1] == "biohazard":
+				_heza_zone(z)
 				continue
 			if z[1] == "portal":
 				if z[3] <= 0:
@@ -2910,6 +2952,13 @@ func _draw_zones() -> void:
 		elif z[1] == "portal":   # NEXUS's portal: a purple ring
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.1, 0.5, 0.6))
 			fx_layer.draw_arc(z[0], r, t * 3.0, t * 3.0 + 5.0, 16, Color(0.8, 0.5, 1.0), 3)
+		elif z[1] == "miasma" or z[1] == "biohazard" or z[1] == "acidburst":   # HEZA: green toxic gas
+			var hr: float = z[6] if z[1] == "biohazard" else r
+			fx_layer.draw_circle(z[0], hr, Color(0.35, 0.85, 0.2, 0.35 * a))
+			fx_layer.draw_arc(z[0], hr, 0, TAU, 32, Color(0.6, 1.0, 0.3, 0.8 * a), 2)
+		elif z[1] == "acid":   # HEZA's trap: only her team can see it
+			if z[2] == _my_team():
+				fx_layer.draw_circle(z[0], 10, Color(0.4, 0.9, 0.2, 0.7))
 		elif z[1] == "blackhole":   # NEXUS's black hole: a dark core with a pull ring
 			fx_layer.draw_circle(z[0], r, Color(0.2, 0.1, 0.4, 0.18 * a))
 			fx_layer.draw_arc(z[0], r, -t * 2.0, -t * 2.0 + 5.0, 24, Color(0.75, 0.5, 1.0, 0.7 * a), 2)
@@ -5116,3 +5165,75 @@ func nexus_rift(u) -> bool:
 	best.global_position = rift_center + Vector2(6 * TILE, 0)
 	on_ability_used(u)
 	return true
+
+
+
+# ---------- HEZA: corrosive trap, miasma vent, biohazard lockdown ----------
+const MIASMA_R := 144.0         # 4.5 m
+const MIASMA_TIME := 6.0
+const MIASMA_DMG := 8           # per second
+const MIASMA_SLOW := 0.75       # 25% slower
+const ACID_TRIGGER := 34.0      # an enemy this close sets the trap off
+const ACID_R := 80.0            # everyone this close to it gets Corroded
+const CORRODE_TIME := 3.5
+const BIO_TIME := 8.0
+const BIO_R := 170.0            # base size, +25 px per bonus kill
+const BIO_DMG := 10             # per second, +3 per bonus kill
+const BIO_SLOW := 0.65
+
+
+## F: a hidden acid trap just in front of her (2 at most; the oldest goes).
+func heza_trap(u) -> void:
+	if together and not is_host:
+		return
+	var i := units.find(u)
+	var mine := zones.filter(func(z): return z[1] == "acid" and z[5] == i)
+	if mine.size() >= 2:
+		zones.erase(mine[0])
+	zones.append([ahead_spot(u, 50.0), "acid", u.team, 99999.0, 0.0, i])
+	on_ability_used(u)
+
+
+## X: the toxic lockdown, bigger and stronger with every kill after the first 8.
+func heza_bio(u) -> void:
+	if together and not is_host:
+		return
+	var b: int = u.bio_bonus
+	u.bio_bonus = 0
+	zones.append([ahead_spot(u, 160.0), "biohazard", u.team, BIO_TIME, 0.0, units.find(u), BIO_R + 25.0 * b, BIO_DMG + 3 * b])
+	on_ability_used(u)
+
+
+## How much HEZA's gas slows someone here (1.0 = not at all).
+func tox_slow(p: Vector2, team: int) -> float:
+	var f := 1.0
+	for z in zones:
+		if z[2] == team:
+			continue
+		if z[1] == "miasma" and p.distance_to(z[0]) < MIASMA_R:
+			f = minf(f, MIASMA_SLOW)
+		elif z[1] == "biohazard" and p.distance_to(z[0]) < z[6]:
+			f = minf(f, BIO_SLOW)
+	return f
+
+
+## Host: what Heza's areas do.
+func _heza_zone(z: Array) -> void:
+	match z[1]:
+		"miasma":
+			if z[4] <= 0:
+				z[4] = 1.0
+				for e in _enemies_in(z[0], z[2], MIASMA_R):
+					e.take_hit(MIASMA_DMG, _owner_of(z))
+		"biohazard":
+			if z[4] <= 0:
+				z[4] = 1.0
+				for e in _enemies_in(z[0], z[2], z[6]):
+					e.take_hit(z[7], _owner_of(z))
+		"acid":
+			if not _enemies_in(z[0], z[2], ACID_TRIGGER).is_empty():
+				for e in _enemies_in(z[0], z[2], ACID_R):
+					e.corrode_t = CORRODE_TIME
+					e.reveal_t = maxf(e.reveal_t, CORRODE_TIME)
+				z[1] = "acidburst"
+				z[3] = 0.6

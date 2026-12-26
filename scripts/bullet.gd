@@ -97,7 +97,7 @@ func _physics_process(delta: float) -> void:
 				if lob == "flash":
 					g.flash_at(position, team)
 				else:
-					g.add_zone(lob, position, team)
+					g.add_zone(lob, position, team, shooter)
 			queue_free()
 			return
 		if h <= 0.0:   # bounce on the ground, then roll and stop
@@ -295,6 +295,10 @@ static func draw_lob(ci: CanvasItem, c: Vector2, kind: String) -> void:
 	if kind == "flash":   # Rex's ball of sunlight
 		ci.draw_circle(c, 11, Color(1.0, 0.95, 0.6, 0.35))
 		ci.draw_circle(c, 6, Color(1.0, 1.0, 0.85))
+		return
+	if kind == "miasma":   # HEZA's gas canister
+		ci.draw_rect(Rect2(c + Vector2(-4, -7), Vector2(8, 14)), Color(0.25, 0.3, 0.2))
+		ci.draw_circle(c, 4, Color(0.5, 1.0, 0.3))
 		return
 	if kind == "orb":   # MIGU's electric orb
 		ci.draw_circle(c, 9, Color(0.4, 0.8, 1.0, 0.4))

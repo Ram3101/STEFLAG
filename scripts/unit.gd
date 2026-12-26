@@ -86,6 +86,8 @@ const VOLT_TIME := 6.0   # MIGU's speed boost: how long a full meter lasts
 const VOLT_SPEED := 1.6
 var volt_t := 0.0       # MIGU: speed meter left while the boost is on
 var orbs := 0           # MIGU: electric orbs left to throw (X)
+var corrode_t := 0.0    # HEZA's acid trap: takes 15% more damage
+var bio_bonus := 0      # HEZA: kills after her X was ready (bigger lockdown)
 var glitch_t := 0.0     # VEX's glitch wave: my screen is broken
 const CHAIN_CHARGES := 2   # REEL: F and Q can each be used 2 times, one comes back every 12 s
 var f_charges := CHAIN_CHARGES
@@ -280,13 +282,13 @@ func _physics_process(delta: float) -> void:
 	fire_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	skill2_cd = maxf(skill2_cd - delta, 0.0)
-	if ability == "chain":   # REEL: the cooldown refills one charge at a time
+	if ability == "chain" or ability == "toxic":   # REEL / HEZA: the cooldown refills one charge at a time
 		var a2: Dictionary = Abilities.LIST.get(ability, {})
 		if f_charges < CHAIN_CHARGES and skill_cd <= 0:
 			f_charges += 1
 			if f_charges < CHAIN_CHARGES:
 				skill_cd = a2.get("cd", 12.0)
-		if q_charges < CHAIN_CHARGES and skill2_cd <= 0:
+		if ability == "chain" and q_charges < CHAIN_CHARGES and skill2_cd <= 0:
 			q_charges += 1
 			if q_charges < CHAIN_CHARGES:
 				skill2_cd = a2.get("cd2", 12.0)
@@ -299,6 +301,7 @@ func _physics_process(delta: float) -> void:
 	slow_t = maxf(slow_t - delta, 0.0)
 	reveal_t = maxf(reveal_t - delta, 0.0)
 	mute_t = maxf(mute_t - delta, 0.0)
+	corrode_t = maxf(corrode_t - delta, 0.0)
 	damp_t = maxf(damp_t - delta, 0.0)
 	if volt_t > 0:   # MIGU's speed boost: the meter runs down, then it has to recharge
 		volt_t = maxf(volt_t - delta, 0.0)
@@ -387,6 +390,7 @@ func _physics_process(delta: float) -> void:
 		velocity *= TIDE_SLOW
 	elif slow_t > 0 or game.in_roots(global_position, team):   # NAYAR's roots / fox: slow
 		velocity *= game.ROOT_SLOW
+	velocity *= game.tox_slow(global_position, team)   # HEZA's gas: slower
 	if game.in_orb(global_position, team):   # MIGU's electric orb: 3 times slower
 		velocity *= game.ORB_SLOW
 	if game.arena_slowed(self):   # ASSOX's arena: half speed
@@ -528,7 +532,7 @@ func _player_control() -> void:
 		var f_new: bool = f_now and not keys_was.get("f", false) and mute_t <= 0
 		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false) and mute_t <= 0
 		keys_was = {"f": f_now, "q": inp.get("score", false), "x": keys_was.get("x", false)}
-		if f_new and (skill_cd <= 0 or (ability == "chain" and f_charges > 0)):
+		if f_new and (skill_cd <= 0 or ((ability == "chain" or ability == "toxic") and f_charges > 0)):
 			if ability == "heal":
 				skill_cd = a.cd
 				_throw_lob("potion")
@@ -574,6 +578,12 @@ func _player_control() -> void:
 				else:
 					volt_t = VOLT_TIME
 					game.on_ability_used(self)
+			elif ability == "toxic":   # HEZA: hidden acid trap (2 charges)
+				if f_charges > 0:
+					if f_charges == CHAIN_CHARGES:
+						skill_cd = a.cd
+					f_charges -= 1
+					game.heza_trap(self)
 			elif ability == "void":   # NEXUS: black hole that swallows enemy bullets
 				skill_cd = a.cd
 				game.nexus_black_hole(self)
@@ -661,6 +671,10 @@ func _player_control() -> void:
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 15.0)
 					game.migu_wire(self)
+			elif ability == "toxic":   # HEZA: gas canister
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 15.0)
+					_throw_lob("miasma")
 			elif ability == "void":   # NEXUS: Q opens the portal map (main.gd), no wind here
 				pass
 			elif ability == "grav":   # RIO: grav anchor
@@ -700,6 +714,9 @@ func _player_control() -> void:
 					orbs = 3
 				orbs -= 1
 				_throw_lob("orb")
+			elif ability == "toxic":   # HEZA: biohazard lockdown
+				ult_kills = 0
+				game.heza_bio(self)
 			elif ability == "void":   # NEXUS: rift prison (only if an enemy is in reach)
 				if game.nexus_rift(self):
 					ult_kills = 0
@@ -1154,6 +1171,8 @@ func _shoot(dir: Vector2, g := {}) -> void:
 func take_hit(dmg: int, from = null) -> void:
 	if not alive or shield_t > 0 or sub_t > 0:   # under the ground: nothing can hit KIFF
 		return
+	if corrode_t > 0:   # HEZA's acid: 15% more damage
+		dmg = int(round(dmg * 1.15))
 	if armor > 0:   # shields take the damage first
 		var a := minf(armor, float(dmg))
 		armor -= a
@@ -1176,6 +1195,8 @@ func _die(killer = null) -> void:
 	deaths += 1
 	if killer and is_instance_valid(killer):
 		killer.kills += 1
+		if killer.ability == "toxic" and killer.ult_kills >= ULT_KILLS:
+			killer.bio_bonus = mini(killer.bio_bonus + 1, 6)
 		killer.ult_kills = mini(killer.ult_kills + 1, ULT_KILLS)
 		killer.frenzy_refund()
 	var now := Time.get_ticks_msec()
@@ -1207,6 +1228,8 @@ func _respawn() -> void:
 	shock_t = 0.0
 	volt_t = 0.0
 	orbs = 0
+	corrode_t = 0.0
+	bio_bonus = 0
 	glitch_t = 0.0
 	reveal_t = 0.0
 	leaping = false

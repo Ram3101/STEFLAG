@@ -34,7 +34,10 @@ static func rank_of(rp: int) -> int:
 static func get_rp(account: String) -> int:
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)
-	return cfg.get_value(account.to_lower(), "rp", 0)
+	var rp: int = cfg.get_value(account.to_lower(), "rp", 0)
+	if account.to_lower() == "ram":   # the admin account (the game's owner) is always GOD
+		rp = maxi(rp, (NAMES.size() - 1) * RP_PER_RANK)
+	return rp
 
 
 static func my_rp() -> int:
@@ -52,7 +55,7 @@ static func add_my_rp(delta: int) -> int:
 	cfg.load(SAVE_PATH)
 	if key == "" or not cfg.has_section(key):
 		return 0
-	var rp: int = maxi(0, cfg.get_value(key, "rp", 0) + delta)
+	var rp: int = maxi(0, get_rp(key) + delta)
 	cfg.set_value(key, "rp", rp)
 	cfg.save(SAVE_PATH)
 	return rp

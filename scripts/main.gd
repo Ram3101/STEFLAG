@@ -4003,7 +4003,7 @@ func _draw_tp() -> void:
 	var por := tp_mode == "portal"
 	var title := "SHADOW STEP  -  click where to go   (Esc / right click: cancel)"
 	if por:
-		title = ("SPATIAL LINK  -  click the first portal" if tsu_a.x < 0 else "SPATIAL LINK  -  click the second portal") + "   (Esc / right click: cancel)"
+		title = ("SPATIAL LINK  -  click the first portal" if tsu_a.x < 0 else "SPATIAL LINK  -  click the second portal") + "   (Q / Esc / right click: close)"
 	if tsu:
 		title = ("TSUNAMI  -  click where the wave starts" if tsu_a.x < 0 else "TSUNAMI  -  click which way it goes") + "   (Esc / right click: cancel)"
 	var tcol := Color(0.45, 0.85, 1.0) if tsu or por else Color(0.85, 0.65, 1.0)
@@ -4099,7 +4099,7 @@ func _recall_key(key: int) -> bool:
 			return true
 		return false
 	if tp_map != null and tp_map.visible:
-		if key == KEY_ESCAPE or key == KEY_X:
+		if key == KEY_ESCAPE or key == KEY_X or (key == KEY_Q and tp_mode == "portal"):
 			tp_map.visible = false
 			return true
 		return false

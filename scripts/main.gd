@@ -46,7 +46,7 @@ const TEAM_NAMES := ["BLUE", "RED", "GREEN", "YELLOW", "PURPLE", "ORANGE", "CYAN
 # SWORDSMAN (MORE in the menu): 8 teams of 2, swords only, steal the flags
 const SWD_TEAMS := 8
 const SWD_TEAM_SIZE := 2
-const SWD_WIN_SCORE := 3
+const SWD_WIN_SCORE := 10
 const SWORD_DMG := 40
 const SWORD_RANGE := 90.0
 const SWORD_CD := 0.45
@@ -1872,6 +1872,11 @@ func _draw_top_bar() -> void:
 	var f := ThemeDB.fallback_font
 	var cx := COLS * TILE / 2.0
 	var t := int(ceil(maxf(match_time, 0.0)))
+	if swd:   # SWORDSMAN: 8 team boxes instead
+		_draw_swd_bar(cx, f)
+		if vote_t > 0 and not game_over:
+			_draw_vote_panel(cx)
+		return
 	# middle box: blue score | time | red score
 	var box := Rect2(cx - 105, 2, 210, 50)
 	top_bar.draw_rect(box, Color(0.04, 0.05, 0.09, 0.85))
@@ -1883,9 +1888,6 @@ func _draw_top_bar() -> void:
 	top_bar.draw_string(f, Vector2(cx - 50, 46), ("first to %d kills" if obo else "first to %d") % win_score, HORIZONTAL_ALIGNMENT_CENTER, 100, 11, Color(1, 1, 1, 0.6))
 	if vote_t > 0 and not game_over:
 		_draw_vote_panel(cx)
-	if swd:
-		_draw_swd_bar(cx, f)
-		return
 	for team in 2:
 		var list := units.filter(func(u): return u.team == team and not u.gone)
 		for i in list.size():

@@ -66,7 +66,7 @@ const FREE_ALL := ["ram"]
 ## Roles (person's design, like agent classes): each character has one role.
 ## ATTACK (Kai, Shade) steals the flag, HELPER (Rex, Bruno) helps attack or defense, DEFENDER (Mia) guards the flag.
 ## Characters that are made but not in the game yet (the person will say when they are ready).
-const HIDDEN := ["fox"]
+const HIDDEN := []
 
 
 ## Every character players can pick, buy or meet (the hidden ones left out).

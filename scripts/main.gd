@@ -4482,7 +4482,7 @@ func _free_chars(i: int) -> Array:
 func _can_play(i: int) -> Array:
 	var u = units[i]
 	if not u.is_player:
-		return Abilities.LIST.keys()
+		return Abilities.ids()
 	if u.is_local():
 		return Abilities.owned()
 	return Abilities.STARTERS.duplicate()
@@ -4838,7 +4838,7 @@ func _oam_tick(delta: float) -> void:
 			if not units[c].is_player:   # a bot captain picks any Snatcher
 				bot_pick_t[c] = bot_pick_t.get(c, 2.0) - delta
 				if bot_pick_t[c] <= 0:
-					_oam_set(t, Abilities.LIST.keys().pick_random(), true)
+					_oam_set(t, Abilities.ids().pick_random(), true)
 			if pick_left <= 0 and not picks[c][1]:   # time up: what the captain is on, or a random one
 				var ch: String = picks[c][0]
 				if not Abilities.LIST.has(ch):

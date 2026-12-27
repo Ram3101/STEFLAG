@@ -48,7 +48,7 @@ const LIST := {
 	"toxic":  {"char": "HEZA", "role": "attack", "name": "TOXIC", "price": 1850, "cd": 12.0, "time": 0.0, "color": Color(0.45, 0.95, 0.25),
 			"keys": true, "cd2": 15.0, "f_name": "CORROSIVE TRAP", "q_name": "MIASMA VENT", "x_name": "BIOHAZARD LOCKDOWN", "x_short": "BIOHAZARD",
 			"desc": "F: place a hidden acid trap (2 charges, 12 s each); an enemy who steps on it is Corroded for 3.5 s: takes 15% more damage and is shown to your team.  Q: throw a gas canister, a 4.5 m toxic cloud for 6 s, enemies inside lose 8 HP a second and are 25% slower (15 s).  X: a toxic cloud locks down the area for 8 s; every kill after the first 8 makes it bigger and stronger (8 kills)."},
-	"fox":    {"char": "ASTRAT", "role": "defend", "name": "KITSUNE", "price": 1850, "cd": 16.0, "time": 0.18, "color": Color(1.0, 0.5, 0.2),
+	"fox":    {"char": "ASTRAT", "role": "attack", "name": "KITSUNE", "price": 1850, "cd": 16.0, "time": 0.18, "color": Color(1.0, 0.5, 0.2),
 			"keys": true, "cd2": 14.0, "f_name": "MIRAGE STEP", "q_name": "FOXFIRE PING", "x_name": "KITSUNE TRANSFORMATION", "x_short": "KITSUNE",
 			"desc": "F: a quick dash that leaves a glowing fox decoy facing where you came from; enemies shoot at it (16 s).  Q: a fox spirit flame flies ahead through walls and marks every enemy it finds for your team; your team is told when it finds one (14 s).  X: turn into a white kitsune with 250 HP; claws instead of a gun; you turn back when the kitsune's HP is gone (8 kills)."},
 	"volt":   {"char": "MIGU", "role": "defend", "name": "ELECTRIC", "price": 1850, "cd": 12.0, "time": 0.0, "color": Color(0.3, 0.85, 1.0),
@@ -65,6 +65,15 @@ const STARTERS := ["dash", "shield", "heal", "rapid", "ghost"]
 const FREE_ALL := ["ram"]
 ## Roles (person's design, like agent classes): each character has one role.
 ## ATTACK (Kai, Shade) steals the flag, HELPER (Rex, Bruno) helps attack or defense, DEFENDER (Mia) guards the flag.
+## Characters that are made but not in the game yet (the person will say when they are ready).
+const HIDDEN := ["fox"]
+
+
+## Every character players can pick, buy or meet (the hidden ones left out).
+static func ids() -> Array:
+	return LIST.keys().filter(func(k): return not HIDDEN.has(k))
+
+
 const ROLES := {
 	"attack": {"name": "ATTACKER", "short": "ATK", "color": Color(1.0, 0.45, 0.35), "desc": "Steal the enemy flag."},
 	"help":   {"name": "HELPER",   "short": "HLP", "color": Color(1.0, 0.85, 0.3),  "desc": "Help attack take the flag, or help defense."},
@@ -110,7 +119,7 @@ static func add_coins(n: int) -> void:
 ## (The character you used before shops came back stays yours.)
 static func owned() -> Array:
 	if _key() in FREE_ALL:
-		return LIST.keys()
+		return ids()
 	var o: Array = _cfg().get_value(_key(), "owned", []).duplicate()
 	for id in STARTERS:   # the 5 starter characters are free for everyone
 		if not id in o:
@@ -122,7 +131,7 @@ static func owned() -> Array:
 static func char_of(ability: String, name: String) -> String:
 	if LIST.has(ability):
 		return ability
-	var keys := LIST.keys()
+	var keys := ids()
 	return keys[posmod(name.hash(), keys.size())]
 
 
@@ -175,8 +184,8 @@ static func role_of_char(id: String) -> String:
 
 ## A bot's character for a role: the n-th character with that role.
 static func char_for_role(r: String, n: int) -> String:
-	var ids: Array = LIST.keys().filter(func(k): return LIST[k].role == r)
-	return ids[posmod(n, ids.size())] if not ids.is_empty() else "dash"
+	var pool: Array = ids().filter(func(k): return LIST[k].role == r)
+	return pool[posmod(n, pool.size())] if not pool.is_empty() else "dash"
 
 
 static func set_role(r: String) -> void:

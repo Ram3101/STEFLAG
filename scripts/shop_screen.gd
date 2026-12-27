@@ -63,7 +63,7 @@ func _refresh() -> void:
 		c.queue_free()
 	coins_lbl.text = "%d SF" % Abilities.my_coins()
 	var own := Abilities.owned()
-	for id in Abilities.LIST:
+	for id in Abilities.ids():
 		row.add_child(_card(id, id in own))
 
 

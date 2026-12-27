@@ -164,7 +164,7 @@ func _on_input(e: InputEvent) -> void:
 	var mine := _my_pick()
 	if mine[1]:
 		return
-	var ids := Abilities.LIST.keys()
+	var ids := Abilities.ids()
 	for i in ids.size():
 		if _card_rect(i).has_point(e.position):
 			var id: String = ids[i]
@@ -246,7 +246,7 @@ func _draw_ui() -> void:
 		mode = "NORMAL"
 	_text(Vector2(34, 68), "STANDARD  -  " + mode, 14, Color(1, 1, 1, 0.7))
 	# character cards
-	var ids := Abilities.LIST.keys()
+	var ids := Abilities.ids()
 	for i in ids.size():
 		var id: String = ids[i]
 		var r := _card_rect(i)

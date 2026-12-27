@@ -55,6 +55,15 @@ func _tag() -> String:
 	return "NORMAL" if normal else "RANKED"
 
 
+## The map for the match (ONE BY ONE: the arena, SWORDSMAN: the tournament map with a shared seed).
+func _pick_map() -> String:
+	if obo:
+		return preload("res://scripts/main.gd").OBO_MAP
+	if swd:
+		return "Gauntlet:%d" % (randi() % 1000000)
+	return preload("res://scripts/main.gd").random_map()
+
+
 ## How many players a party can have (SWORDSMAN: teams of 2).
 func _party_max() -> int:
 	return 2 if swd else PARTY_SIZE
@@ -374,7 +383,7 @@ func _on_start() -> void:
 	if not multiplayer.is_server():
 		return
 	if (oam or obo or swd) and bots and not searching:   # bots fill the places: start right away
-		start_game.rpc(players, preload("res://scripts/main.gd").OBO_MAP if obo else preload("res://scripts/main.gd").random_map(), true, oam, true, obo, swd)
+		start_game.rpc(players, _pick_map(), true, oam, true, obo, swd)
 		return
 	if searching:
 		searching = false
@@ -445,7 +454,7 @@ func _process(delta: float) -> void:
 	if start_t > 0:
 		start_t -= delta
 		if start_t <= 0:
-			start_game.rpc(players, preload("res://scripts/main.gd").OBO_MAP if obo else preload("res://scripts/main.gd").random_map(), normal, oam, false, obo, swd)
+			start_game.rpc(players, _pick_map(), normal, oam, false, obo, swd)
 			return
 
 	# Answer other computers.

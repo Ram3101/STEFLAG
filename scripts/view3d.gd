@@ -73,6 +73,7 @@ func setup(g) -> void:
 		"Japan Town": [Color(0.98, 0.68, 0.6), Color(1.0, 0.86, 0.84), 0.62, Color(0.95, 0.74, 0.7), 0.013, 1.0, Color(1.0, 0.85, 0.7)],
 		"Floating Island City": [Color(0.55, 0.78, 1.0), Color(0.9, 0.95, 1.0), 0.7, Color(0.78, 0.88, 1.0), 0.008, 1.2, Color(1.0, 0.98, 0.92)],
 		"Cable Car Islands": [Color(0.55, 0.78, 0.98), Color(0.95, 0.95, 0.9), 0.62, Color(0.7, 0.85, 0.95), 0.006, 1.2, Color(1.0, 0.95, 0.85)],
+		"Gauntlet": [Color(0.55, 0.75, 0.98), Color(1.0, 0.95, 0.88), 0.62, Color(0.8, 0.82, 0.85), 0.006, 1.15, Color(1.0, 0.93, 0.8)],
 		"Grand Bridge": [Color(0.5, 0.7, 0.95), Color(0.95, 0.92, 0.88), 0.62, Color(0.72, 0.8, 0.9), 0.007, 1.2, Color(1.0, 0.92, 0.8)],
 		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
 	}
@@ -181,6 +182,8 @@ func _build_map() -> void:
 		_port_floor(img, cols, rows)
 	elif game.map_name == "Grand Bridge":
 		_bridge_floor(img, cols, rows)
+	elif game.map_name == "Gauntlet":
+		_gaunt_floor(img, cols, rows)
 	elif game.map_name == "Cable Car Islands":
 		img.convert(Image.FORMAT_RGBA8)
 		_cable_floor(img, cols, rows)
@@ -229,6 +232,8 @@ func _build_map() -> void:
 		_build_port()
 	elif game.map_name == "Grand Bridge":
 		_build_bridge()
+	elif game.map_name == "Gauntlet":
+		_build_gauntlet()
 	elif game.map_name == "Cable Car Islands":
 		_build_cable()
 	elif game.map_name == "Crystal Cave":
@@ -247,8 +252,8 @@ func _build_map() -> void:
 	_build_arena3d()
 	_build_rift3d()
 	_build_forest3d()
-	# bases
-	for tm in game.team_count():
+	# bases (none in the SWORDSMAN tournament: they move every round, the flags show them)
+	for tm in (0 if game.swd else game.team_count()):
 		var b := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 40 / TILE
@@ -3861,3 +3866,111 @@ func _build_cable() -> void:
 	water.material_override = wm
 	water.position = Vector3(cols / 2.0, -2.6, rows / 2.0)
 	world.add_child(water)
+
+
+# ---------- SWORDSMAN TOURNAMENT MAP: 9 rooms, each corner room in the style of a random map ----------
+# W stone walls between rooms, X gardens (unused rooms), O cover blocks (look depends on the room).
+const G_STYLE := {
+	"Japan Town": [Color(0.55, 0.42, 0.3), Color(0.92, 0.88, 0.78), Color(0.35, 0.25, 0.3), Color(1.0, 0.7, 0.8)],
+	"Jungle": [Color(0.3, 0.45, 0.22), Color(0.4, 0.42, 0.35), Color(0.2, 0.45, 0.18), Color(0.3, 0.6, 0.25)],
+	"Industrial Port": [Color(0.5, 0.5, 0.48), Color(0.75, 0.2, 0.15), Color(0.15, 0.4, 0.7), Color(0.95, 0.75, 0.1)],
+	"Crystal Cave": [Color(0.22, 0.2, 0.22), Color(0.32, 0.3, 0.33), Color(0.25, 0.23, 0.26), Color(0.4, 0.85, 1.0)],
+	"Lunar New Year": [Color(0.4, 0.16, 0.11), Color(0.75, 0.12, 0.1), Color(0.95, 0.75, 0.25), Color(1.0, 0.3, 0.2)],
+	"Village": [Color(0.5, 0.4, 0.28), Color(0.85, 0.75, 0.4), Color(0.45, 0.3, 0.18), Color(0.95, 0.85, 0.5)],
+	"Roman Arena": [Color(0.78, 0.7, 0.52), Color(0.85, 0.8, 0.7), Color(0.7, 0.62, 0.5), Color(0.95, 0.85, 0.4)],
+}
+
+
+func _g_room_at(x: int, y: int) -> int:
+	for i in 9:
+		if game.g_room(i).has_point(Vector2i(x, y)):
+			return i
+	return -1
+
+
+func _gaunt_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 81
+	var room_of := {}
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			if not room_of.has(t):
+				room_of[t] = _g_room_at(t.x, t.y)
+			var ri: int = room_of[t]
+			var col := Color(0.45, 0.44, 0.42)
+			if ri >= 0 and game.g_themes[ri] != "":
+				col = G_STYLE[game.g_themes[ri]][0]
+				if game.g_themes[ri] == "Roman Arena" and (x % 32 == 0 or y % 32 == 0):
+					col = col.darkened(0.12)
+				elif game.g_themes[ri] == "Japan Town" and x % 8 == 0:
+					col = col.darkened(0.2)   # wooden planks
+				elif game.g_themes[ri] == "Industrial Port" and (x % 64 == 0 or y % 64 == 0):
+					col = col.darkened(0.25)
+			elif ri >= 0:
+				col = Color(0.35, 0.55, 0.28)   # garden grass
+			img.set_pixel(x, y, col.darkened(rng.randf() * 0.1))
+
+
+func _build_gauntlet() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 83
+	var solid := []
+	var glow := []
+	var leaves := []
+	for g in _deco_groups("WXO"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		match ch:
+			"W":   # stone walls between the rooms, a gold line on top
+				solid.append(_rect_item(r, 3.6, Color(0.6, 0.58, 0.54)))
+				solid.append(_rect_item(r, 0.15, Color(0.85, 0.7, 0.3), 3.6, -0.05))
+			"X":   # garden (no fight here): grass, hedges and trees
+				solid.append(_rect_item(r, 0.5, Color(0.3, 0.5, 0.25)))
+				for k in 10:
+					var p := Vector3(r.position.x + rng.randf_range(2, r.size.x - 2), 0.5, r.position.y + rng.randf_range(2, r.size.y - 2))
+					solid.append([Transform3D(Basis().scaled(Vector3(0.4, 3.0, 0.4)), p + Vector3(0, 1.5, 0)), Color(0.45, 0.3, 0.2)])
+					leaves.append([Transform3D(Basis().scaled(Vector3(2.4, 2.0, 2.4)), p + Vector3(0, 3.6, 0)), Color(0.25, 0.5, 0.2)])
+			"O":   # cover, in the style of the room
+				var th: String = game.g_themes[_g_room_at(r.position.x, r.position.y)]
+				var st: Array = G_STYLE.get(th, G_STYLE["Roman Arena"])
+				match th:
+					"Japan Town":   # small house with a dark roof, cherry tree on top corner
+						solid.append(_rect_item(r, 2.2, st[1], 0.0, 0.1))
+						solid.append(_rect_item(r, 0.35, st[2], 2.2, -0.3))
+						leaves.append([Transform3D(Basis().scaled(Vector3(1.4, 1.0, 1.4)), Vector3(r.position.x + 0.5, 3.0, r.position.y + 0.5)), st[3]])
+					"Jungle":   # mossy rock with a bush
+						solid.append(_rect_item(r, 1.5, st[1], 0.0, 0.05))
+						leaves.append(_rect_item(r, 0.9, st[3], 1.5, 0.2))
+					"Industrial Port":   # shipping container
+						var c: Color = [st[1], st[2], st[3]][rng.randi() % 3]
+						solid.append(_rect_item(r, 2.5, c, 0.0, 0.08))
+						solid.append(_rect_item(r, 0.1, c.darkened(0.35), 2.5, 0.0))
+					"Crystal Cave":   # rock with a glowing crystal
+						solid.append(_rect_item(r, 1.8, st[1], 0.0, 0.05))
+						glow.append([Transform3D(Basis().scaled(Vector3(0.35, 1.4, 0.35)), Vector3(r.position.x + r.size.x / 2.0, 2.4, r.position.y + r.size.y / 2.0)), st[3]])
+					"Lunar New Year":   # red stall with gold trim and a lantern
+						solid.append(_rect_item(r, 1.1, st[1], 0.0, 0.1))
+						solid.append(_rect_item(r, 0.15, st[2], 1.1, 0.05))
+						glow.append([Transform3D(Basis().scaled(Vector3(0.4, 0.5, 0.4)), Vector3(r.position.x + r.size.x / 2.0, 2.2, r.position.y + r.size.y / 2.0)), st[3]])
+					"Village":   # hay bales / wooden shed
+						solid.append(_rect_item(r, 1.3, st[1], 0.0, 0.1))
+						solid.append(_rect_item(r, 0.25, st[2], 1.3, 0.3))
+					_:   # Roman Arena: stone pillar blocks
+						solid.append(_rect_item(r, 2.8, st[1], 0.0, 0.15))
+						solid.append(_rect_item(r, 0.3, st[2], 2.8, -0.05))
+	# a big banner over each fight room with its style colour
+	for i in 9:
+		var th: String = game.g_themes[i]
+		if th == "":
+			continue
+		var r: Rect2i = game.g_room(i)
+		var c: Color = G_STYLE[th][3]
+		glow.append([Transform3D(Basis().scaled(Vector3(r.size.x - 2.0, 0.12, 0.3)), Vector3(r.position.x + r.size.x / 2.0, 3.5, r.position.y + 0.3)), c])
+		glow.append([Transform3D(Basis().scaled(Vector3(r.size.x - 2.0, 0.12, 0.3)), Vector3(r.position.x + r.size.x / 2.0, 3.5, r.end.y - 0.3)), c])
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.8))
+	_multi(_box(Vector3.ONE), leaves, _vc_mat(0.85))
+	var gm := _mat(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)

@@ -184,7 +184,7 @@ const MODES := [
 	{"name": "ONE BY ONE", "color": Color(0.95, 0.8, 0.35), "ready": true, "id": "obo",
 		"desc": "1 vs 1 in a small Roman arena. No flags:\nthe first to 20 kills wins.\nBots ON: fight a bot.  Bots OFF: find a player."},
 	{"name": "SWORDSMAN", "color": Color(0.6, 0.9, 1.0), "ready": true, "id": "swd",
-		"desc": "Swords only, no guns. 8 teams of 2. Steal any other\nteam's flag and bring it home: first team to 10 wins.\nBots ON: bots fill the teams.  Bots OFF: only players."},
+		"desc": "Swords only, no guns, no skills. 8 teams of 2 in a tournament:\n4 fights in 4 arenas, then semifinals, then the final in the middle.\nSteal the other team's flag: first to 2 wins.  Bots ON / OFF."},
 ]
 var modes_board: Control = null
 func _show_modes(_btn: Button) -> void:

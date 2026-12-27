@@ -281,6 +281,8 @@ func _physics_process(delta: float) -> void:
 	if game.game_over:
 		return
 	if not alive:
+		if game.g_out_of(team):   # SWORDSMAN tournament: your team lost, no respawn
+			return
 		respawn_t -= delta
 		if respawn_t <= 0:
 			_respawn()
@@ -543,7 +545,7 @@ func _player_control() -> void:
 	if dir != Vector2.ZERO:
 		dash_dir = dir
 	var a: Dictionary = Abilities.LIST.get(ability, {})
-	if a.get("keys", false):
+	if a.get("keys", false) and not game.swd:   # SWORDSMAN: no skills
 		# KAI: F = dash, Q = wind (X = air lock). E only takes the flag.
 		var f_now: bool = inp.get("skill", false)
 		var f_new: bool = f_now and not keys_was.get("f", false) and mute_t <= 0
@@ -792,7 +794,7 @@ func _player_control() -> void:
 			else:
 				_use_air_blast()
 		keys_was["x"] = x_now
-	elif inp.get("skill", false) and ability != "" and skill_cd <= 0:
+	elif inp.get("skill", false) and ability != "" and skill_cd <= 0 and not game.swd:
 		_use_ability()
 	if wolf_t > 0:
 		velocity *= WOLF_SPEED

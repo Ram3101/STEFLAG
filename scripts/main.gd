@@ -626,7 +626,12 @@ func _ready() -> void:
 		map_name = Engine.get_meta("force_map")
 	if obo and not Engine.has_meta("force_map"):
 		map_name = OBO_MAP
-	if not MAPS.has(map_name):
+	if swd:   # SWORDSMAN tournament: its own map of 9 rooms; the host sends "Gauntlet:<seed>"
+		var raw: String = Engine.get_meta("map_name", "") if together else ""
+		g_seed = int(raw.get_slice(":", 1)) if raw.begins_with(G_MAP + ":") else randi()
+		map_name = G_MAP
+		match_time = 3600.0   # the rounds have their own clock
+	elif not MAPS.has(map_name):
 		map_name = random_map()
 	_build_map()
 	_build_hud()
@@ -636,8 +641,6 @@ func _ready() -> void:
 	add_child(touch)
 	base_pos[0] = Vector2(3.5 * TILE, mrows / 2.0 * TILE)
 	base_pos[1] = Vector2((mcols - 3.5) * TILE, mrows / 2.0 * TILE)
-	if swd:
-		_swd_bases()
 	# top-down view: the camera follows you (the map is bigger than the screen)
 	cam2d = Camera2D.new()
 	cam2d.limit_left = 0
@@ -737,9 +740,8 @@ func _ready() -> void:
 				_spawn(t, false, r).ability = Abilities.char_for_role(r, start + seen.get(r, 0))
 				seen[r] = seen.get(r, 0) + 1
 
-	if swd:   # only the teams that have players get a flag
-		for f in flags:
-			f.visible = units.any(func(u): return u.team == f.team)
+	if swd and (is_host or not together):   # SWORDSMAN: round 1 of the tournament
+		_g_start_round()
 	_update_score()
 	if not autoplay and not Engine.get_meta("skip_pick", false):
 		_start_picks()
@@ -757,9 +759,11 @@ func _ready() -> void:
 func _build_map() -> void:
 	# Letters (W, T, C, ...) are walls with a 3D look (train, container...): "#" for the game.
 	var re := RegEx.create_from_string("[^.]")
-	for row in MAPS[map_name]:
-		deco.append(row + row.reverse())
-		grid.append(re.sub(row + row.reverse(), "#", true))
+	var src: Array = _gauntlet_rows(g_seed) if swd else MAPS[map_name]
+	for row in src:
+		var full: String = row if swd else row + row.reverse()
+		deco.append(full)
+		grid.append(re.sub(full, "#", true))
 
 	mcols = grid[0].length()
 	mrows = grid.size()
@@ -976,6 +980,8 @@ func _physics_process(delta: float) -> void:
 			return
 	_update_potions(delta)
 	_update_cars()
+	if swd and (is_host or not together):
+		_g_update(delta)
 	for f in flags:
 		if f.state == "dropped":
 			f.return_t -= delta
@@ -994,6 +1000,8 @@ func _physics_process(delta: float) -> void:
 		var taking := false
 		for f in flags:
 			if not f.visible:   # SWORDSMAN: a team nobody plays has no flag
+				continue
+			if swd and f.team != u.team and g_opp[u.team] != f.team:   # only the team you fight now
 				continue
 			var d: float = u.global_position.distance_to(f.global_position)
 			if f.team != u.team:
@@ -1068,7 +1076,9 @@ func _score(u) -> void:
 	score[u.team] += 1
 	u.caps += 1
 	_update_score()
-	if score[u.team] >= win_score:
+	if swd:   # the tournament checks the fight in _g_update
+		show_msg("%s team steals a flag! (%d / %d)" % [TEAM_NAMES[u.team], score[u.team], G_CAPS])
+	elif score[u.team] >= win_score:
 		_end_match(u.team)
 	else:
 		show_msg("%s team scores!" % TEAM_NAMES[u.team])
@@ -1294,6 +1304,8 @@ func _draw_skill_box() -> void:
 	if u == null or u.ability == "" or not u.alive or game_over:
 		return
 	_draw_flag_timeline(u)
+	if swd:   # SWORDSMAN: no skills to show
+		return
 	if u.lock_t > 0:   # hit by an air blast
 		var lt := ("FROZEN + " if u.stun_t > 0 else "") + "GUN LOCKED  %ds" % ceili(u.lock_t)
 		var lf := ThemeDB.fallback_font
@@ -2658,7 +2670,7 @@ func _send_state() -> void:
 	var wv := []
 	for w in waves:
 		wv.append([w[0], w[1], w[2], w[3], w[6]])
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view()])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view(), [g_round, g_round_t, g_out, g_duels, g_opp]])
 
 
 ## Friend: draw what the host sent.
@@ -2770,6 +2782,12 @@ func net_state(st: Array) -> void:
 		score = st[3]
 		_update_score()
 	match_time = st[6]
+	if st.size() > 14:   # SWORDSMAN tournament
+		g_round = st[14][0]
+		g_round_t = st[14][1]
+		g_out = st[14][2]
+		g_duels = st[14][3]
+		g_opp = st[14][4]
 	if st[4] and not game_over:
 		game_over = true
 		winner = st[7]
@@ -4614,7 +4632,9 @@ func _update_recall_ui(delta: float) -> void:
 ## The key help at the bottom, for the character you play.
 func _update_help(ab: String) -> void:
 	var my_ab: Dictionary = Abilities.LIST.get(ab, {})
-	if my_ab.get("keys", false):
+	if swd:   # SWORDSMAN: no guns, no skills
+		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   Esc menu"
+	elif my_ab.get("keys", false):
 		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
 		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   Esc menu"
@@ -5683,6 +5703,8 @@ func _lead_team() -> int:
 func _score_line() -> String:
 	if not swd:
 		return "BLUE  %d  -  %d  RED" % [score[0], score[1]]
+	if game_over and winner >= 0:
+		return "%s team wins the tournament!" % TEAM_NAMES[winner]
 	var parts := []
 	for t in _team_order():
 		parts.append("%s %d" % [TEAM_NAMES[t], score[t]])
@@ -5691,18 +5713,34 @@ func _score_line() -> String:
 
 ## SWORDSMAN top bar: the time in the middle, a box for each team (score + 2 players).
 func _draw_swd_bar(cx: float, f: Font) -> void:
-	var t := int(ceil(maxf(match_time, 0.0)))
+	var t := int(ceil(maxf(g_round_t, 0.0)))
 	var box := Rect2(cx - 60, 2, 120, 50)
 	top_bar.draw_rect(box, Color(0.04, 0.05, 0.09, 0.85))
-	top_bar.draw_string(f, Vector2(box.position.x, 30), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 24, Color.WHITE)
-	top_bar.draw_string(f, Vector2(box.position.x, 46), "first to %d flags" % win_score, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 11, Color(1, 1, 1, 0.6))
+	top_bar.draw_string(f, Vector2(box.position.x, 20), g_round_name(), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 13, Color(1, 0.9, 0.4))
+	top_bar.draw_string(f, Vector2(box.position.x, 40), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 20, Color.WHITE)
+	top_bar.draw_string(f, Vector2(box.position.x, 51), "first to %d flags" % G_CAPS, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 10, Color(1, 1, 1, 0.6))
 	var mine := _my_team()
+	# my fight, under the bar: MY TEAM 1 - 0 THEIR TEAM (or OUT)
+	var o: int = g_opp[mine] if mine < g_opp.size() else -1
+	var line := ""
+	var lc := Color.WHITE
+	if g_out[mine]:
+		line = "YOUR TEAM IS OUT - watching"
+		lc = Color(1, 0.5, 0.5)
+	elif o >= 0:
+		line = "%s  %d  -  %d  %s" % [TEAM_NAMES[mine], score[mine], score[o], TEAM_NAMES[o]]
+	elif not g_duels.is_empty():
+		line = "You won this fight! Waiting for the next round..."
+		lc = Color(0.6, 1, 0.6)
+	if line != "":
+		top_bar.draw_string_outline(f, Vector2(cx - 300, 76), line, HORIZONTAL_ALIGNMENT_CENTER, 600, 18, 4, Color.BLACK)
+		top_bar.draw_string(f, Vector2(cx - 300, 76), line, HORIZONTAL_ALIGNMENT_CENTER, 600, 18, lc)
 	for tm in SWD_TEAMS:
 		var side := -1 if tm % 2 == 0 else 1
 		var k := tm / 2
 		var x: float = cx + side * (66 + k * 64) - (60 if side < 0 else 0)
 		var r := Rect2(x, 2, 60, 50)
-		var on := units.any(func(u): return u.team == tm and not u.gone)
+		var on: bool = units.any(func(u): return u.team == tm and not u.gone) and not g_out[tm]
 		var c: Color = TEAM_COLORS[tm]
 		top_bar.draw_rect(r, Color(0.04, 0.05, 0.09, 0.85 if on else 0.4))
 		top_bar.draw_rect(Rect2(r.position, Vector2(r.size.x, 4)), c if on else c.darkened(0.6))
@@ -5719,6 +5757,13 @@ func _draw_swd_bar(cx: float, f: Font) -> void:
 
 ## SWORDSMAN bots: the flag to go steal (the closest one that is not carried).
 func target_flag(u):
+	var o: int = g_opp[u.team]
+	if o >= 0 and flags[o].visible:
+		return flags[o]
+	return flags[u.team]
+
+
+func _old_target_flag(u):
 	var best = null
 	var bd := INF
 	for f in flags:
@@ -5822,3 +5867,218 @@ func ride_pos(u):
 			if r[0] == u:
 				return car_state(line)[0] + r[1]
 	return null
+
+
+# ---------- SWORDSMAN TOURNAMENT (person's ask: like a gauntlet) ----------
+# A map of 3 x 3 rooms. Round 1: four 2 vs 2 fights in the corner rooms (each looks like a random map).
+# The winners go to the 2 middle rooms (semifinals), then the final is in the center room.
+# Each fight: steal the other team's flag, first to 2 wins. After 3 minutes: more flags, then more kills.
+# The losing team is out (no respawn) and watches. No F / Q / X skills in this mode.
+const G_MAP := "Gauntlet"
+const G_RW := 26
+const G_RH := 18
+const G_CAPS := 2
+const G_ROUND_TIME := 180.0
+const G_THEMES := ["Japan Town", "Jungle", "Industrial Port", "Crystal Cave", "Lunar New Year", "Village"]
+var g_seed := 0
+var g_themes := []        # theme of each room (index = cy * 3 + cx), "" = not used
+var g_round := 0
+var g_round_t := 0.0
+var g_wait := 0.0
+var g_out := [false, false, false, false, false, false, false, false]
+var g_opp := [-1, -1, -1, -1, -1, -1, -1, -1]
+var g_duels := []         # [team a, team b, room index, winner (-1 = still fighting)]
+var g_kbase := [0, 0, 0, 0, 0, 0, 0, 0]
+
+
+func g_room(i: int) -> Rect2i:
+	var cx := i % 3
+	var cy := i / 3
+	return Rect2i(1 + cx * (G_RW + 1), 1 + cy * (G_RH + 1), G_RW, G_RH)
+
+
+## The 9-room map. Corner rooms get a random theme, the middle rooms are Roman arenas.
+func _gauntlet_rows(seed: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var w := 3 * (G_RW + 1) + 1
+	var h := 3 * (G_RH + 1) + 1
+	var cells := []
+	for y in h:
+		var row := []
+		row.resize(w)
+		row.fill("W")
+		cells.append(row)
+	var themes: Array = G_THEMES.duplicate()
+	for i in themes.size():   # shuffle with the shared seed (same on every computer)
+		var j := rng.randi_range(i, themes.size() - 1)
+		var tmp = themes[i]
+		themes[i] = themes[j]
+		themes[j] = tmp
+	g_themes = ["", "", "", "", "", "", "", "", ""]
+	var corner := 0
+	for i in 9:
+		var r := g_room(i)
+		if i == 3 or i == 5:   # left and right middle: gardens (not used)
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					cells[y][x] = "X"
+			continue
+		g_themes[i] = themes[corner] if i in [0, 2, 6, 8] else "Roman Arena"
+		if i in [0, 2, 6, 8]:
+			corner += 1
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				cells[y][x] = "."
+		# cover: blocks placed on the left half and copied to the right half (fair for both teams)
+		var tries := 0
+		var placed := 0
+		while placed < 6 and tries < 60:
+			tries += 1
+			var bw := rng.randi_range(1, 3)
+			var bh := rng.randi_range(1, 3)
+			var bx := rng.randi_range(5, G_RW / 2 - 1 - bw)
+			var by := rng.randi_range(1, G_RH - 1 - bh)
+			var ok := true
+			for y in range(by - 1, by + bh + 1):
+				for x in range(bx - 1, bx + bw + 1):
+					if y < 0 or y >= G_RH or cells[r.position.y + y][r.position.x + x] != ".":
+						ok = false
+			if not ok:
+				continue
+			for y in range(by, by + bh):
+				for x in range(bx, bx + bw):
+					cells[r.position.y + y][r.position.x + x] = "O"
+					cells[r.position.y + y][r.position.x + G_RW - 1 - x] = "O"
+			placed += 1
+	var out := []
+	for row in cells:
+		out.append("".join(row))
+	return out
+
+
+## The rooms of a round: 4 fights in the corners, 2 in the middle, 1 in the center.
+func _g_rooms(n: int) -> Array:
+	if n >= 3:
+		return [0, 2, 6, 8]
+	if n == 2:
+		return [1, 7]
+	return [4]
+
+
+func _g_start_round() -> void:
+	g_round += 1
+	var teams := []
+	for t in SWD_TEAMS:
+		if not g_out[t] and units.any(func(u): return u.team == t and not u.gone):
+			teams.append(t)
+	var pairs := []
+	for i in range(0, teams.size(), 2):
+		pairs.append([teams[i], teams[i + 1] if i + 1 < teams.size() else -1])
+	var rooms := _g_rooms(pairs.size())
+	g_duels = []
+	g_opp = [-1, -1, -1, -1, -1, -1, -1, -1]
+	for f in flags:
+		f.visible = false
+	for i in pairs.size():
+		var a: int = pairs[i][0]
+		var b: int = pairs[i][1]
+		var r := g_room(rooms[mini(i, rooms.size() - 1)])
+		var mid := (r.position.y + G_RH / 2.0) * TILE
+		base_pos[a] = Vector2((r.position.x + 2.5) * TILE, mid)
+		if b >= 0:
+			base_pos[b] = Vector2((r.end.x - 2.5) * TILE, mid)
+			g_opp[a] = b
+			g_opp[b] = a
+		g_duels.append([a, b, rooms[mini(i, rooms.size() - 1)], a if b < 0 else -1])   # no opponent: wins at once
+		for t in ([a] if b < 0 else [a, b]):
+			score[t] = 0
+			var f = flags[t]
+			if f.carrier:
+				f.carrier.carrying = null
+			f.home = base_pos[t]
+			_return_flag(f)
+			f.visible = true
+			g_kbase[t] = 0
+			for u in units:
+				if u.team == t:
+					g_kbase[t] += u.kills
+					u.carrying = null
+					if u.alive:
+						u.global_position = spawn_point(t)
+						u.hp = u.max_hp()
+						u.velocity = Vector2.ZERO
+					else:
+						u.respawn_t = minf(u.respawn_t, 1.0)
+	g_round_t = G_ROUND_TIME
+	var names := ["", "ROUND 1", "SEMIFINAL", "FINAL"]
+	var label: String = "FINAL" if pairs.size() == 1 else ("SEMIFINAL" if pairs.size() == 2 else "ROUND 1")
+	show_msg("%s! Steal the other team's flag: first to %d wins the fight." % [label, G_CAPS], 4.0)
+	_update_score()
+
+
+func g_round_name() -> String:
+	var n := 0
+	for d in g_duels:
+		n += 1
+	return "FINAL" if n == 1 else ("SEMIFINAL" if n == 2 else "ROUND 1")
+
+
+func _g_update(delta: float) -> void:
+	if game_over or g_duels.is_empty():
+		return
+	if g_wait > 0:
+		g_wait -= delta
+		if g_wait <= 0:
+			var alive_teams := g_duels.map(func(d): return d[3])
+			if alive_teams.size() <= 1:
+				_end_match(alive_teams[0] if alive_teams.size() == 1 else -1)
+			else:
+				_g_start_round()
+		return
+	g_round_t = maxf(g_round_t - delta, 0.0)
+	var all_done := true
+	for d in g_duels:
+		if d[3] != -1:
+			continue
+		var a: int = d[0]
+		var b: int = d[1]
+		var w := -1
+		if score[a] >= G_CAPS:
+			w = a
+		elif score[b] >= G_CAPS:
+			w = b
+		elif g_round_t <= 0:
+			var ka := _g_round_kills(a)
+			var kb := _g_round_kills(b)
+			if score[a] != score[b]:
+				w = a if score[a] > score[b] else b
+			elif ka != kb:
+				w = a if ka > kb else b
+			else:
+				w = a if randf() < 0.5 else b
+		if w == -1:
+			all_done = false
+			continue
+		d[3] = w
+		var l: int = b if w == a else a
+		g_out[l] = true
+		flags[l].visible = false
+		for u in units:
+			if u.team == l and u.alive:
+				u._die(null)
+		show_msg("%s team wins the fight! %s team is out." % [TEAM_NAMES[w], TEAM_NAMES[l]], 3.0)
+	if all_done:
+		g_wait = 4.0
+
+
+func _g_round_kills(t: int) -> int:
+	var k := 0
+	for u in units:
+		if u.team == t:
+			k += u.kills
+	return k - g_kbase[t]
+
+
+func g_out_of(team: int) -> bool:
+	return swd and g_out[team]

@@ -73,6 +73,7 @@ func _ready() -> void:
 		Engine.set_meta("normal", false)
 		Engine.set_meta("oam", false)
 		Engine.set_meta("obo", false)
+		Engine.set_meta("swd", false)
 		get_tree().change_scene_to_file("res://party.tscn"))
 	box.add_child(find)
 	ban_find = find

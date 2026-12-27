@@ -166,7 +166,7 @@ func _leap_tick(delta: float) -> void:
 	_lunge_hits(LEAP_PATH_DMG, 45.0)
 	if leap_t <= 0:   # pounce: damage and a short stun where he lands
 		leap_t = 0.0
-		collision_mask = 2
+		collision_mask = 6
 		game.add_blast(global_position)
 		for u in game.units:
 			if u.team != team and u.alive and u.global_position.distance_to(global_position) < 80.0:
@@ -250,7 +250,7 @@ var shape_node: CollisionShape2D
 
 func _ready() -> void:
 	collision_layer = 1   # layer 1 = units
-	collision_mask = 2    # only bump into walls
+	collision_mask = 6    # only bump into walls
 	shape_node = CollisionShape2D.new()
 	var shape := CircleShape2D.new()
 	shape.radius = RADIUS
@@ -266,7 +266,7 @@ func _ready() -> void:
 
 ## Bots pick the top, middle or bottom path so they don't all run the same way.
 func pick_lane() -> void:
-	if is_player or role != "attack":
+	if is_player or role != "attack" or game.cars_on():   # cable car map: no middle lanes (it's the sea)
 		return
 	var h: float = game.mrows * game.TILE
 	var ys := [64.0, h / 2.0, h - 64.0]
@@ -438,7 +438,12 @@ func _physics_process(delta: float) -> void:
 		knock *= exp(-delta * 6.0)
 	else:
 		knock = Vector2.ZERO
-	move_and_slide()
+	var rp = game.ride_pos(self)
+	if rp != null:   # CABLE CAR: riding over the sea
+		global_position = rp
+		velocity = Vector2.ZERO
+	else:
+		move_and_slide()
 	queue_redraw()
 
 
@@ -831,6 +836,10 @@ func _player_control() -> void:
 				if u.team != team and u.alive and to.length() < CLAW_RANGE and to.normalized().dot(aim_dir) > 0.35:
 					u.take_hit(CLAW_DMG, self)
 			game.hit_critter(global_position + aim_dir * 45.0, 0.6, team, CLAW_DMG)
+	elif game.swd:   # SWORDSMAN: a sword swing, no gun
+		if inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and lock_t <= 0:
+			fire_cd = game.SWORD_CD * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
+			_sword_swing()
 	elif inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 		var g: Dictionary = Guns.get_gun(cur_gun)
 		var spread: float = g.spread
@@ -841,7 +850,19 @@ func _player_control() -> void:
 		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0) * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 
 
-var claw_t := 0.0   # FENIR's wolf: a claw swipe is showing
+var claw_t := 0.0   # FENIR's wolf: a claw swipe is showing (also the SWORDSMAN sword swing)
+
+
+## SWORDSMAN: swing the sword. Hits every enemy close in front.
+func _sword_swing() -> void:
+	if lock_t > 0 or charge_t > 0 or game.cam_open(self):
+		return
+	claw_t = 0.25
+	for u in game.units:
+		var to: Vector2 = u.global_position - global_position
+		if u.team != team and u.alive and to.length() < game.SWORD_RANGE and (to.length() < 30.0 or to.normalized().dot(aim_dir) > 0.3):
+			u.take_hit(game.SWORD_DMG, self)
+	game.hit_critter(global_position + aim_dir * 50.0, 0.6, team, game.SWORD_DMG)
 
 
 ## FENIR turns back into a human (the wolf lost all its HP).
@@ -1065,7 +1086,7 @@ func _bot_control(delta: float) -> void:
 		if foe:
 			var to_f: Vector2 = foe.global_position - global_position
 			aim_dir = to_f.normalized()
-			velocity = (aim_dir * speed if to_f.length() > 170 else aim_dir.orthogonal() * speed * 0.6)
+			velocity = (aim_dir * speed if to_f.length() > (50.0 if game.swd else 170.0) else aim_dir.orthogonal() * speed * 0.6)
 			if fire_cd <= 0:
 				_shoot(aim_dir.rotated(randf_range(-0.16, 0.16)))
 				fire_cd = randf_range(0.45, 0.75)
@@ -1084,6 +1105,12 @@ func _bot_control(delta: float) -> void:
 	velocity = to.normalized() * speed if to.length() > 4 else Vector2.ZERO
 
 	var enemy = game.nearest_visible_enemy(self, 380.0)
+	if game.swd and enemy:   # SWORDSMAN: run at the enemy (a flag carrier only fights when they come close)
+		var to_e: Vector2 = enemy.global_position - global_position
+		if (not carrying or to_e.length() < 120.0):
+			velocity = to_e.normalized() * speed if to_e.length() > 50.0 else Vector2.ZERO
+			if to_e.length() > game.SWORD_RANGE - 5.0:
+				fire_cd = maxf(fire_cd, 0.05)   # too far to swing yet
 	var bait = game.nearest_decoy(self, 380.0)   # ANNIE's clones and decoys fool the bots
 	if bait != null and (enemy == null or global_position.distance_to(bait) < global_position.distance_to(enemy.global_position)):
 		aim_dir = (bait - global_position).normalized()
@@ -1103,7 +1130,7 @@ func _bot_control(delta: float) -> void:
 
 func _choose_goal() -> Vector2:
 	var my_flag = game.flags[team]
-	var enemy_flag = game.flags[1 - team]
+	var enemy_flag = game.target_flag(self) if game.swd else game.flags[1 - team]
 	var home: Vector2 = game.base_pos[team]
 
 	# ONE BY ONE (1 vs 1): no flags, hunt the enemy (or grab a potion when hurt).
@@ -1141,7 +1168,8 @@ func _choose_goal() -> Vector2:
 		return _helper_goal(home, enemy_flag)
 	if role == "defend":
 		if patrol == Vector2.ZERO or global_position.distance_to(patrol) < 20:
-			patrol = _random_spot_near(home + Vector2(70 if team == 0 else -70, 0), 110)
+			var out: Vector2 = (Vector2(game.mcols, game.mrows) * game.TILE / 2.0 - home).normalized() * 70.0
+			patrol = _random_spot_near(home + out, 110)
 		return patrol
 	# A teammate has the enemy flag: stay close to protect them.
 	if enemy_flag.carrier:
@@ -1190,6 +1218,10 @@ func _random_spot_near(center: Vector2, r: float) -> Vector2:
 # ---------- shared ----------
 
 func _shoot(dir: Vector2, g := {}) -> void:
+	if game.swd:   # SWORDSMAN: bots swing the sword instead
+		aim_dir = dir.normalized()
+		_sword_swing()
+		return
 	if lock_t > 0 or charge_t > 0 or game.cam_open(self):
 		return   # gun locked by an air blast (or looking through the camera eye)
 	var b = BulletScript.new()
@@ -1278,7 +1310,7 @@ func _respawn() -> void:
 	leap_t = 0.0
 	rend_t = 0.0
 	bleed_t = 0.0
-	collision_mask = 2
+	collision_mask = 6
 	frenzy_t = 0.0
 	frenzy_cost = 0
 	scent_t = 0.0

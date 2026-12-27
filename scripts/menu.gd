@@ -183,6 +183,8 @@ const MODES := [
 		"desc": "Bots ON: start at once. Bots OFF: find other players.\nYour team votes a captain, and the captain picks\none Snatcher that the whole team plays."},
 	{"name": "ONE BY ONE", "color": Color(0.95, 0.8, 0.35), "ready": true, "id": "obo",
 		"desc": "1 vs 1 in a small Roman arena. No flags:\nthe first to 20 kills wins.\nBots ON: fight a bot.  Bots OFF: find a player."},
+	{"name": "SWORDSMAN", "color": Color(0.6, 0.9, 1.0), "ready": true, "id": "swd", "hidden": true,   # not finished: hidden
+		"desc": "Swords only, no guns. 8 teams of 2. Steal any other\nteam's flag and bring it home: first team to 3 wins.\nBots ON: bots fill the teams.  Bots OFF: only players."},
 ]
 var modes_board: Control = null
 func _show_modes(_btn: Button) -> void:
@@ -216,6 +218,8 @@ func _show_modes(_btn: Button) -> void:
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	col.add_child(title)
 	for m in MODES:
+		if m.get("hidden", false):
+			continue
 		var card := PanelContainer.new()
 		var cs := StyleBoxFlat.new()
 		cs.bg_color = Color(m.color, 0.18)
@@ -247,7 +251,7 @@ func _show_modes(_btn: Button) -> void:
 			play.alignment = HORIZONTAL_ALIGNMENT_CENTER
 			play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			play.disabled = OS.has_feature("web")   # online modes need the PC version
-			play.pressed.connect(_play_normal.bind(m.get("id", "") == "oam", m.get("id", "") == "obo"))
+			play.pressed.connect(_play_normal.bind(m.get("id", "") == "oam", m.get("id", "") == "obo", m.get("id", "") == "swd"))
 			row.add_child(play)
 	var close := _make_button("Back", Color(0.6, 0.6, 0.6))
 	close.custom_minimum_size = Vector2(200, 56)
@@ -257,7 +261,8 @@ func _show_modes(_btn: Button) -> void:
 
 
 ## NORMAL: the Ranked party screen, without rank points.
-func _play_normal(oam := false, obo := false) -> void:
+func _play_normal(oam := false, obo := false, swd := false) -> void:
+	Engine.set_meta("swd", swd)   # SWORDSMAN: teams of 2, same party screen with a BOTS button
 	Engine.set_meta("mode", "together")
 	Engine.set_meta("ranked", false)
 	Engine.set_meta("normal", true)
@@ -272,5 +277,6 @@ func _start(mode: String) -> void:
 	Engine.set_meta("normal", false)
 	Engine.set_meta("oam", false)
 	Engine.set_meta("obo", false)
+	Engine.set_meta("swd", false)
 	# Together goes to the team board first.
 	get_tree().change_scene_to_file("res://lobby.tscn" if mode == "together" else "res://main.tscn")

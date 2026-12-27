@@ -62,6 +62,14 @@ func _build(id: String) -> void:
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	match id:
+		"sword":   # SWORDSMAN: a straight sword, blade along -Z, with a glowing edge
+			glow.albedo_color = Color(0.6, 0.9, 1.0)
+			box(Vector3(0.012, 0.05, 0.78), Vector3(0, 0, -0.5), steel)
+			box(Vector3(0.004, 0.012, 0.74), Vector3(0, 0.026, -0.49), glow)
+			box(Vector3(0.012, 0.035, 0.08), Vector3(0, 0, -0.93), steel, Vector3(0.6, 0, 0))
+			box(Vector3(0.16, 0.03, 0.035), Vector3(0, 0, -0.1), _m(Color(0.75, 0.6, 0.25), 0.8, 0.3))
+			tube(0.017, 0.16, Vector3(0, 0, 0.0), grip)
+			tube(0.024, 0.03, Vector3(0, 0, 0.09), _m(Color(0.75, 0.6, 0.25), 0.8, 0.3))
 		"spark":   # compact pistol with a cyan sight line
 			glow.albedo_color = Color(0.3, 0.95, 1.0)
 			box(Vector3(0.035, 0.045, 0.2), Vector3(0, 0.07, -0.06), grey)

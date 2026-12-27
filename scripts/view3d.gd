@@ -37,6 +37,7 @@ var cam: Camera3D
 var world: Node3D
 var unit_nodes := {}     # unit -> {root, body, label, hp_bar}
 var flag_nodes := []
+var car_nodes := []   # CABLE CAR ISLANDS: the two cabins
 var potion_nodes := []
 var bullet_pool: Array[MeshInstance3D] = []
 var bullet_mat: StandardMaterial3D
@@ -71,6 +72,8 @@ func setup(g) -> void:
 		"Village": [Color(0.62, 0.78, 0.95), Color(0.95, 0.9, 0.8), 0.6, Color(0.75, 0.82, 0.85), 0.01, 1.15, Color(1.0, 0.92, 0.78)],
 		"Japan Town": [Color(0.98, 0.68, 0.6), Color(1.0, 0.86, 0.84), 0.62, Color(0.95, 0.74, 0.7), 0.013, 1.0, Color(1.0, 0.85, 0.7)],
 		"Floating Island City": [Color(0.55, 0.78, 1.0), Color(0.9, 0.95, 1.0), 0.7, Color(0.78, 0.88, 1.0), 0.008, 1.2, Color(1.0, 0.98, 0.92)],
+		"Cable Car Islands": [Color(0.55, 0.78, 0.98), Color(0.95, 0.95, 0.9), 0.62, Color(0.7, 0.85, 0.95), 0.006, 1.2, Color(1.0, 0.95, 0.85)],
+		"Grand Bridge": [Color(0.5, 0.7, 0.95), Color(0.95, 0.92, 0.88), 0.62, Color(0.72, 0.8, 0.9), 0.007, 1.2, Color(1.0, 0.92, 0.8)],
 		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
 	}
 	var lk: Array = looks.get(game.map_name, looks["Lunar New Year"])
@@ -106,7 +109,9 @@ func setup(g) -> void:
 	cam.add_child(gun)
 	vm_gun = gun
 
-	team_mats = [_mat(game.TEAM_COLORS[0]), _mat(game.TEAM_COLORS[1])]
+	team_mats = []
+	for c in game.TEAM_COLORS:   # 2 teams (8 in SWORDSMAN)
+		team_mats.append(_mat(c))
 	bullet_mat = _mat(Color(1, 0.9, 0.4))
 	bullet_mat.emission_enabled = true
 	bullet_mat.emission = Color(1, 0.85, 0.3)
@@ -174,6 +179,11 @@ func _build_map() -> void:
 		_station_floor(img, cols, rows)
 	elif game.map_name == "Industrial Port":
 		_port_floor(img, cols, rows)
+	elif game.map_name == "Grand Bridge":
+		_bridge_floor(img, cols, rows)
+	elif game.map_name == "Cable Car Islands":
+		img.convert(Image.FORMAT_RGBA8)
+		_cable_floor(img, cols, rows)
 	elif game.map_name == "Crystal Cave":
 		_cave_floor(img, cols, rows)
 	elif game.map_name == "Japan Town":
@@ -196,7 +206,7 @@ func _build_map() -> void:
 	var floor_m := _mat(Color.WHITE)
 	floor_m.albedo_texture = ImageTexture.create_from_image(img)
 	floor_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	if game.map_name == "Floating Island City":
+	if game.map_name == "Floating Island City" or game.map_name == "Cable Car Islands":
 		floor_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR   # holes where the island ends
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -217,6 +227,10 @@ func _build_map() -> void:
 		_build_station()
 	elif game.map_name == "Industrial Port":
 		_build_port()
+	elif game.map_name == "Grand Bridge":
+		_build_bridge()
+	elif game.map_name == "Cable Car Islands":
+		_build_cable()
 	elif game.map_name == "Crystal Cave":
 		_build_cave()
 	elif game.map_name == "Japan Town":
@@ -234,7 +248,7 @@ func _build_map() -> void:
 	_build_rift3d()
 	_build_forest3d()
 	# bases
-	for tm in 2:
+	for tm in game.team_count():
 		var b := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 40 / TILE
@@ -245,7 +259,7 @@ func _build_map() -> void:
 		b.position = _to3(game.base_pos[tm], 0.02)
 		world.add_child(b)
 	# flags: pole + cloth
-	for tm in 2:
+	for tm in game.team_count():
 		var root := Node3D.new()
 		var pole := MeshInstance3D.new()
 		var pc := CylinderMesh.new()
@@ -337,7 +351,7 @@ func refresh() -> void:
 	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else 80.0, minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
 	if vm_gun:
 		vm_gun.visible = false   # old placeholder; the real gun model is below
-		var gid: String = Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small()
+		var gid: String = "sword" if game.swd else (Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small())
 		if gid != vm_id:   # switched gun (1 / 2 / mouse wheel): build the new model
 			vm_id = gid
 			if vm_model:
@@ -355,6 +369,10 @@ func refresh() -> void:
 			else:
 				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
 			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
+			if game.swd:   # SWORDSMAN: the sword swings across on click
+				var sw: float = clampf(me2.claw_t / 0.25, 0.0, 1.0) if me2 else 0.0
+				vm_model.position = Vector3(0.22 - sw * 0.25, -0.2 + sw * 0.06, -0.4)
+				vm_model.rotation = Vector3(0.35 - sw * 0.9, 0.1 + sw * 0.6, -0.25 + sw * 1.1)
 			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and me2.wolf_t <= 0 and not game.scoped and game.spectate_target() == null and game.cam_view() == null
 			# FENIR's wolf form: two furry clawed arms instead of the gun; they swipe on click
 			var wolf_on: bool = me2 != null and me2.alive and me2.wolf_t > 0 and game.spectate_target() == null
@@ -433,8 +451,11 @@ func refresh() -> void:
 				var w: MeshInstance3D = node.get_child(k)
 				w.position = Vector3(0.4 + q * 3.6, 0.6 + k * 0.08, 0)
 				w.scale = Vector3(1, 1, 0.6 + q * 3.5)
-	for i in 2:
+	for i in car_nodes.size():   # CABLE CAR ISLANDS: the cabins move
+		car_nodes[i].position = _to3(game.car_state(i)[0], 0.0)
+	for i in mini(flag_nodes.size(), game.flags.size()):
 		var f = game.flags[i]
+		flag_nodes[i].visible = f.visible   # no flag for empty SWORDSMAN teams (and none in 1 vs 1)
 		flag_nodes[i].position = _to3(f.global_position, 0.6 if f.state == "carried" else 0.0)
 	if potion_nodes.size() != game.potions.size():
 		for pn in potion_nodes:
@@ -1653,6 +1674,11 @@ func _set_kai(d: Dictionary, u, ch: String) -> void:
 		_lighten(k, 0.0)
 		_merge_parts(k)
 		d.kai = k
+		if game.swd and k.get("arms") and k.arms.size() > 1:   # SWORDSMAN: a sword in the right hand
+			var sword: Node3D = GunModel.make("sword")
+			sword.rotation_degrees.x = -90   # the blade points out of the hand (down the forearm)
+			sword.position = Vector3(0, -0.32, 0.02)
+			k.arms[1][1].add_child(sword)
 		if d.ring == null:
 			var ring := MeshInstance3D.new()   # team colour under the feet
 			var rm := CylinderMesh.new()
@@ -2194,6 +2220,8 @@ func _cyl(r: float, h: float) -> CylinderMesh:
 # The map rows use letters for the walls (main.deco), so each block gets its own look.
 
 func _deco(x: int, y: int) -> String:
+	if y < 0 or x < 0 or y >= game.deco.size() or x >= game.deco[y].length():
+		return "~" if game.cars_on() else ""   # past the edge (CABLE CAR ISLANDS: the sea)
 	return game.deco[y][x]
 
 
@@ -3483,3 +3511,353 @@ func _build_sky() -> void:
 	gm.emission_enabled = false
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_multi(_box(Vector3.ONE), glow, gm)
+
+
+# ---------- GRAND BRIDGE (person's ask: "a map on the bridge") ----------
+# A big suspension bridge over the sea. R railing, E land at the ends, F concrete barriers (bases),
+# B toll booths, P tower legs, K trucks, C cars, U the broken bus, J jersey barriers.
+
+func _bridge_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 51
+	var mid := rows * 4   # pixel row between the two middle lanes
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col := Color(0.2, 0.2, 0.22).lightened(rng.randf() * 0.06)   # asphalt
+			if (t.x <= 10 or t.x >= cols - 11) and t.y >= 14 and t.y <= rows - 15:
+				col = Color(0.52, 0.52, 0.5).darkened(rng.randf() * 0.1)   # concrete base
+				if x % 32 == 0 or y % 32 == 0:
+					col = col.darkened(0.2)
+			elif t.x == 0 or t.x == cols - 1:
+				col = Color(0.35, 0.45, 0.25)
+			elif absi(y - mid) == 2 and t.x > 11 and t.x < cols - 12:
+				col = Color(0.95, 0.75, 0.1)   # double yellow line in the middle
+			elif (y == 11 * 8 or y == (rows - 11) * 8 or y == 32 * 8) and (x / 12) % 2 == 0 and t.x > 11 and t.x < cols - 12:
+				col = Color(0.9, 0.9, 0.88)   # dashed lane lines
+			elif (y == 12 or y == rows * 8 - 12) and t.x > 0 and t.x < cols - 1:
+				col = Color(0.9, 0.9, 0.88)   # edge lines
+			elif (t.x == 12 or t.x == cols - 13) and (y / 6) % 2 == 0 and (t.y < 14 or t.y > rows - 15):
+				col = Color(0.9, 0.9, 0.88)   # toll plaza stop line
+			img.set_pixel(x, y, col)
+
+
+func _seg(a: Vector3, b: Vector3, w: float, c: Color) -> Array:
+	var d := b - a
+	var x := d.normalized()
+	var z := x.cross(Vector3.UP).normalized()
+	if z.length() < 0.5:
+		z = Vector3.FORWARD
+	var y := z.cross(x)
+	return [Transform3D(Basis(x * d.length(), y * w, z * w), (a + b) / 2.0), c]
+
+
+func _build_bridge() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61
+	var solid := []
+	var cars := []
+	var glass := []
+	var glow := []
+	var steel := []
+	var red := Color(0.72, 0.18, 0.12)
+	var car_cols := [Color(0.85, 0.1, 0.1), Color(0.1, 0.3, 0.75), Color(0.92, 0.92, 0.92), Color(0.15, 0.15, 0.16), Color(0.95, 0.75, 0.1), Color(0.3, 0.55, 0.3), Color(0.6, 0.6, 0.65)]
+	var legs := []
+	for g in _deco_groups("REFBPKCUJ"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		match ch:
+			"R":   # railing: concrete lip, posts and a steel rail
+				solid.append(_rect_item(r, 0.5, Color(0.6, 0.6, 0.58)))
+				for x in range(r.position.x, r.end.x, 2):
+					steel.append([Transform3D(Basis().scaled(Vector3(0.1, 1.1, 0.1)), Vector3(x + 0.5, 0.55, r.position.y + 0.5)), Color(0.75, 0.76, 0.78)])
+				steel.append(_rect_item(r, 0.08, Color(0.8, 0.8, 0.82), 1.1, 0.8))
+			"E":   # land at the end of the bridge: a rocky grass bank
+				solid.append(_rect_item(r, 2.2, Color(0.35, 0.42, 0.25)))
+			"F":   # concrete barrier with red and white stripes
+				solid.append(_rect_item(r, 1.2, Color(0.75, 0.75, 0.72), 0.0, 0.1))
+				solid.append(_rect_item(r, 0.15, red, 0.9, 0.05))
+			"B":   # toll booth: walls, windows, roof and a light
+				solid.append(_rect_item(r, 2.4, Color(0.85, 0.85, 0.82), 0.0, 0.3))
+				glass.append(_rect_item(r, 1.0, Color(0.5, 0.75, 0.9), 1.0, 0.22))
+				solid.append(_rect_item(r, 0.25, Color(0.2, 0.45, 0.7), 2.4, -0.4))
+				glow.append(_rect_item(r, 0.1, Color(0.4, 1.0, 0.4), 2.65, 1.4))
+			"P":   # tower leg (goes high up)
+				steel.append(_rect_item(r, 40.0, red, 0.0, 0.2))
+				legs.append(Vector2(r.position.x + r.size.x / 2.0, r.position.y + r.size.y / 2.0))
+			"K":   # truck: cab + big cargo box
+				var along := r.size.x >= r.size.y
+				var c: Color = car_cols[rng.randi() % car_cols.size()]
+				var cab := Rect2i(r.position, Vector2i(1, r.size.y)) if along else Rect2i(r.position, Vector2i(r.size.x, 1))
+				var box := Rect2i(r.position + (Vector2i(1, 0) if along else Vector2i(0, 1)), r.size - (Vector2i(1, 0) if along else Vector2i(0, 1)))
+				cars.append(_rect_item(cab, 2.0, c, 0.3, 0.2))
+				glass.append(_rect_item(cab, 0.6, Color(0.3, 0.45, 0.55), 1.4, 0.15))
+				cars.append(_rect_item(box, 2.8, Color(0.9, 0.9, 0.88) if rng.randf() < 0.5 else Color(0.8, 0.45, 0.15), 0.4, 0.1))
+				cars.append(_rect_item(r, 0.35, Color(0.08, 0.08, 0.08), 0.0, 0.3))   # wheels
+			"C":   # car: body, cabin with windows, wheels
+				var c: Color = car_cols[rng.randi() % car_cols.size()]
+				cars.append(_rect_item(r, 0.65, c, 0.25, 0.15))
+				cars.append(_rect_item(r, 0.5, c.darkened(0.1), 0.9, 0.7))
+				glass.append(_rect_item(r, 0.42, Color(0.25, 0.35, 0.45), 0.92, 0.6))
+				cars.append(_rect_item(r, 0.3, Color(0.06, 0.06, 0.06), 0.0, 0.35))
+				glow.append([Transform3D(Basis().scaled(Vector3(0.05, 0.12, 0.2)), Vector3(r.position.x + 0.03, 0.65, r.position.y + 0.25)), Color(1, 0.95, 0.7)])
+				glow.append([Transform3D(Basis().scaled(Vector3(0.05, 0.12, 0.2)), Vector3(r.position.x + 0.03, 0.65, r.position.y + 0.75)), Color(1, 0.95, 0.7)])
+			"U":   # the broken bus: long yellow body, a row of windows, a flat tyre
+				cars.append(_rect_item(r, 2.6, Color(0.95, 0.7, 0.1), 0.35, 0.1))
+				glass.append(_rect_item(r, 0.7, Color(0.25, 0.35, 0.45), 1.6, 0.06))
+				cars.append(_rect_item(r, 0.12, Color(0.9, 0.9, 0.9), 2.95, 0.2))
+				cars.append(_rect_item(r, 0.4, Color(0.06, 0.06, 0.06), 0.0, 0.3))
+			"J":   # jersey barrier
+				solid.append(_rect_item(r, 0.9, Color(0.68, 0.68, 0.65), 0.0, 0.2))
+				solid.append(_rect_item(r, 0.25, Color(0.72, 0.72, 0.7), 0.0, -0.05))
+	# towers: an outer leg past each railing, beams across the top and the middle
+	var tower_x := {}
+	for l in legs:
+		tower_x[l.x] = true
+	var tops := []
+	for tx in tower_x.keys():
+		for z in [-2.0, rows + 2.0]:
+			steel.append([Transform3D(Basis().scaled(Vector3(2.4, 70.0, 2.4)), Vector3(tx, 5.0, z)), red])   # outer leg, down into the sea
+		for hy in [18.0, 39.0]:
+			steel.append([Transform3D(Basis().scaled(Vector3(2.0, 2.2, rows + 6.0)), Vector3(tx, hy, rows / 2.0)), red])
+		steel.append([Transform3D(Basis().scaled(Vector3(3.0, 1.2, 3.0)), Vector3(tx, 40.6, -2.0)), red.darkened(0.2)])
+		steel.append([Transform3D(Basis().scaled(Vector3(3.0, 1.2, 3.0)), Vector3(tx, 40.6, rows + 2.0)), red.darkened(0.2)])
+		glow.append([Transform3D(Basis().scaled(Vector3(0.5, 0.5, 0.5)), Vector3(tx, 41.5, -2.0)), Color(1, 0.2, 0.2)])
+		glow.append([Transform3D(Basis().scaled(Vector3(0.5, 0.5, 0.5)), Vector3(tx, 41.5, rows + 2.0)), Color(1, 0.2, 0.2)])
+		tops.append(tx)
+	tops.sort()
+	# main cables: from the land, over both tower tops, sagging in between; hangers down to the deck edge
+	var cable := Color(0.85, 0.3, 0.2)
+	for z in [-2.0, rows + 2.0]:
+		var pts := []
+		var xs := [-12.0]
+		xs.append_array(tops)
+		xs.append(cols + 12.0)
+		for i in xs.size() - 1:
+			var a: float = xs[i]
+			var b: float = xs[i + 1]
+			var ha := 3.0 if i == 0 else 40.0
+			var hb := 3.0 if i == xs.size() - 2 else 40.0
+			var low := maxf(ha, hb) * 0.55 if (i == 0 or i == xs.size() - 2) else 4.0
+			for k in 16:
+				var f := k / 16.0
+				var lin := lerpf(ha, hb, f)
+				var sag := 4.0 * f * (1.0 - f) * (lerpf(ha, hb, 0.5) - low)
+				pts.append(Vector3(lerpf(a, b, f), lin - sag, z))
+		pts.append(Vector3(xs[-1], 3.0, z))
+		for i in pts.size() - 1:
+			steel.append(_seg(pts[i], pts[i + 1], 0.45, cable))
+			if i % 2 == 0 and pts[i].y > 2.5 and pts[i].x > -1 and pts[i].x < cols + 1:
+				steel.append([Transform3D(Basis().scaled(Vector3(0.06, pts[i].y - 0.5, 0.06)), Vector3(pts[i].x, (pts[i].y + 0.5) / 2.0, z)), Color(0.75, 0.75, 0.78)])
+		# deck edge girder under the road
+		steel.append([Transform3D(Basis().scaled(Vector3(cols, 3.0, 1.2)), Vector3(cols / 2.0, -1.5, -0.6 if z < 0 else rows + 0.6)), red.darkened(0.15)])
+	solid.append([Transform3D(Basis().scaled(Vector3(cols, 1.0, rows + 4.0)), Vector3(cols / 2.0, -0.55, rows / 2.0)), Color(0.4, 0.4, 0.42)])   # deck slab
+	# street lamps on the railings
+	for x in range(6, cols - 5, 10):
+		for side in [0, 1]:
+			var z := 0.5 if side == 0 else rows - 0.5
+			var inward := 0.6 if side == 0 else -0.6
+			steel.append([Transform3D(Basis().scaled(Vector3(0.14, 5.0, 0.14)), Vector3(x, 2.5, z)), Color(0.55, 0.57, 0.6)])
+			steel.append([Transform3D(Basis().scaled(Vector3(0.12, 0.12, 1.2)), Vector3(x, 5.0, z + inward / 2.0)), Color(0.55, 0.57, 0.6)])
+			glow.append([Transform3D(Basis().scaled(Vector3(0.35, 0.12, 0.5)), Vector3(x, 4.9, z + inward)), Color(1.0, 0.92, 0.7)])
+	# far away: hills at both ends and a city skyline on one bank
+	var outside := []
+	for side in [0, 1]:
+		var x0 := -20.0 if side == 0 else cols + 20.0
+		outside.append([Transform3D(Basis().scaled(Vector3(40.0, 8.0, rows + 120.0)), Vector3(x0, 1.0, rows / 2.0)), Color(0.32, 0.45, 0.26)])
+		outside.append([Transform3D(Basis().scaled(Vector3(30.0, 10.0, 40.0)), Vector3(x0 + (-14.0 if side == 0 else 14.0), 4.0, rows / 2.0 + 45.0)), Color(0.3, 0.42, 0.25)])
+	for i in 18:
+		var h := rng.randf_range(15.0, 55.0)
+		outside.append([Transform3D(Basis().scaled(Vector3(rng.randf_range(6, 10), h, rng.randf_range(6, 10))), Vector3(cols + 25.0 + rng.randf_range(0, 30), h / 2.0, rows / 2.0 - 60.0 + i * 7.0)), Color(0.55, 0.6, 0.68).darkened(rng.randf() * 0.3)])
+	var sea_boats := []
+	for i in 5:
+		var bx := rng.randf_range(0, cols)
+		var bz := (-40.0 if i % 2 == 0 else rows + 40.0) + rng.randf_range(-15, 15)
+		sea_boats.append([Transform3D(Basis().scaled(Vector3(6.0, 1.5, 2.2)), Vector3(bx, -27.5, bz)), Color(0.9, 0.9, 0.9)])
+		sea_boats.append([Transform3D(Basis().scaled(Vector3(2.5, 1.5, 1.6)), Vector3(bx - 0.8, -26.0, bz)), Color(0.2, 0.35, 0.6)])
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.85))
+	_multi(_box(Vector3.ONE), cars, _vc_mat(0.35))
+	_multi(_box(Vector3.ONE), steel, _vc_mat(0.45))
+	_multi(_box(Vector3.ONE), outside, _vc_mat(0.9))
+	_multi(_box(Vector3.ONE), sea_boats, _vc_mat(0.5))
+	var gl := _vc_mat(0.1)
+	gl.metallic = 0.6
+	_multi(_box(Vector3.ONE), glass, gl)
+	var gm := _mat(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)
+	# the sea far below
+	var water := MeshInstance3D.new()
+	var wp := PlaneMesh.new()
+	wp.size = Vector2(cols + 400, rows + 400)
+	water.mesh = wp
+	var wm := _mat(Color(0.1, 0.32, 0.45))
+	wm.metallic = 0.4
+	wm.roughness = 0.12
+	water.material_override = wm
+	water.position = Vector3(cols / 2.0, -28.0, rows / 2.0)
+	world.add_child(water)
+
+
+# ---------- CABLE CAR ISLANDS (person's ask): blue island, red island, cable cars over the sea ----------
+# ~ sea (a hole in the floor, water below), W cliff edge, F wooden fence (bases), S station walls,
+# H houses, T palm trees, K rocks, L lighthouse.
+
+func _cable_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 71
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var ch := _deco(t.x, t.y)
+			var col := Color(0.42, 0.62, 0.3).darkened(rng.randf() * 0.15)   # grass
+			if ch == "~":
+				col = Color(0, 0, 0, 0)   # sea: a hole, the water is below
+			elif (t.x <= 10 or t.x >= cols - 11) and t.y >= 14 and t.y <= rows - 15:
+				col = Color(0.55, 0.5, 0.42).darkened(rng.randf() * 0.1)   # base: stone tiles
+				if x % 16 == 0 or y % 16 == 0:
+					col = col.darkened(0.2)
+			elif (t.x >= 18 and t.x <= 23 or t.x >= cols - 24 and t.x <= cols - 19) and ((t.y >= 7 and t.y <= 10) or (t.y >= rows - 11 and t.y <= rows - 8)):
+				col = Color(0.6, 0.6, 0.62).darkened(rng.randf() * 0.08)   # station platform
+				if (t.x == 22 or t.x == cols - 23) and x % 8 == 0:
+					col = Color(0.95, 0.8, 0.1)   # yellow line: stand here for the cabin
+			else:
+				var near_sea := false
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					if _deco(t.x + d.x, t.y + d.y) == "~":
+						near_sea = true
+				if near_sea:
+					col = Color(0.88, 0.8, 0.58).darkened(rng.randf() * 0.08)   # sand at the coast
+			img.set_pixel(x, y, col)
+
+
+func _build_cable() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 73
+	var solid := []
+	var leaves := []
+	var glow := []
+	var steel := []
+	for g in _deco_groups("WFSHTKL"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		match ch:
+			"W":   # cliff edge: rough rocks
+				solid.append(_rect_item(r, 1.4, Color(0.45, 0.42, 0.38), 0.0, 0.05))
+			"F":   # wooden fence
+				solid.append(_rect_item(r, 1.1, Color(0.5, 0.33, 0.18), 0.0, 0.5))
+				for x in range(r.position.x, r.end.x):
+					for y in range(r.position.y, r.end.y):
+						solid.append([Transform3D(Basis().scaled(Vector3(0.18, 1.4, 0.18)), Vector3(x + 0.5, 0.7, y + 0.5)), Color(0.42, 0.27, 0.14)])
+			"S":   # station side wall
+				solid.append(_rect_item(r, 3.2, Color(0.88, 0.88, 0.85), 0.0, 0.2))
+				solid.append(_rect_item(r, 0.25, Color(0.8, 0.15, 0.12), 2.4, 0.1))
+			"H":   # beach house: walls, a darker roof, a door, windows
+				var c: Color = [Color(0.95, 0.9, 0.75), Color(0.6, 0.8, 0.9), Color(0.95, 0.75, 0.6)][rng.randi() % 3]
+				solid.append(_rect_item(r, 2.8, c, 0.0, 0.1))
+				solid.append(_rect_item(r, 0.5, Color(0.55, 0.25, 0.15), 2.8, -0.3))
+				solid.append(_rect_item(r, 0.4, Color(0.5, 0.22, 0.13), 3.3, 0.8))
+				glow.append(_rect_item(r, 0.5, Color(1.0, 0.9, 0.6), 1.3, 0.06))
+			"T":   # palm tree: trunk and leaves
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				solid.append([Transform3D(Basis().scaled(Vector3(0.3, 4.0, 0.3)), p + Vector3(0, 2.0, 0)), Color(0.55, 0.4, 0.25)])
+				for k in 5:
+					var a := k * TAU / 5.0
+					var dir := Vector3(cos(a), 0, sin(a))
+					leaves.append([Transform3D(Basis(Vector3.UP, -a).rotated(dir.cross(Vector3.UP).normalized(), 0.35) * Basis().scaled(Vector3(1.8, 0.1, 0.5)), p + Vector3(0, 4.0, 0) + dir * 0.8), Color(0.25, 0.6, 0.2)])
+			"K":   # rocks
+				solid.append(_rect_item(r, 1.2, Color(0.5, 0.5, 0.48), 0.0, 0.1))
+				solid.append(_rect_item(r, 0.7, Color(0.45, 0.45, 0.43), 1.2, 0.6))
+			"L":   # lighthouse: white and red tower with a light on top
+				var p := Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0)
+				for k in 5:
+					solid.append([Transform3D(Basis().scaled(Vector3(1.6 - k * 0.12, 1.6, 1.6 - k * 0.12)), p + Vector3(0, 0.8 + k * 1.6, 0)), Color(0.95, 0.95, 0.95) if k % 2 == 0 else Color(0.85, 0.15, 0.12)])
+				glow.append([Transform3D(Basis().scaled(Vector3(0.9, 0.9, 0.9)), p + Vector3(0, 8.6, 0)), Color(1.0, 0.95, 0.6)])
+				solid.append([Transform3D(Basis().scaled(Vector3(1.4, 0.3, 1.4)), p + Vector3(0, 9.2, 0)), Color(0.85, 0.15, 0.12)])
+	# cliffs under the coast (the sea is lower than the islands)
+	for y in rows:
+		for x in cols:
+			if _deco(x, y) == "~":
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if _deco(x + d.x, y + d.y) == "~":
+					solid.append([Transform3D(Basis().scaled(Vector3(1.0, 3.0, 1.0)), Vector3(x + 0.5, -1.52, y + 0.5)), Color(0.5, 0.45, 0.38)])
+					break
+	# station roofs, big wheels, cables and towers in the sea
+	for line in 2:
+		var z: float = game.car_rows()[line]
+		for side in [0, 1]:
+			var x0 := 18.0 if side == 0 else cols - 24.0
+			solid.append([Transform3D(Basis().scaled(Vector3(6.4, 0.35, 6.4)), Vector3(x0 + 3.0, 3.35, z)), Color(0.8, 0.15, 0.12)])
+			glow.append([Transform3D(Basis().scaled(Vector3(2.4, 0.5, 0.1)), Vector3(x0 + 3.0, 2.8, z - 3.0 + (0.0 if line == 0 else 6.0))), Color(1.0, 0.95, 0.7)])
+			var wx := 23.0 if side == 0 else cols - 23.0
+			steel.append([Transform3D(Basis().scaled(Vector3(1.6, 0.2, 1.6)), Vector3(wx, 4.55, z)), Color(0.3, 0.3, 0.33)])   # bull wheel
+		for zz in [z - 0.3, z + 0.3]:   # two steel cables over the sea
+			steel.append([Transform3D(Basis().scaled(Vector3(cols - 46.0, 0.06, 0.06)), Vector3(cols / 2.0, 4.6, zz)), Color(0.2, 0.2, 0.22)])
+		for tx in [cols / 2.0 - 9.0, cols / 2.0 + 9.0]:
+			steel.append([Transform3D(Basis().scaled(Vector3(0.7, 9.5, 0.7)), Vector3(tx, 0.3, z - 1.2)), Color(0.75, 0.75, 0.78)])
+			steel.append([Transform3D(Basis().scaled(Vector3(0.7, 9.5, 0.7)), Vector3(tx, 0.3, z + 1.2)), Color(0.75, 0.75, 0.78)])
+			steel.append([Transform3D(Basis().scaled(Vector3(0.6, 0.4, 3.2)), Vector3(tx, 5.0, z)), Color(0.75, 0.75, 0.78)])
+			solid.append([Transform3D(Basis().scaled(Vector3(2.4, 1.0, 4.0)), Vector3(tx, -2.4, z)), Color(0.5, 0.5, 0.5)])
+	# boats and small rocks in the sea
+	for i in 6:
+		var bx := rng.randf_range(28.0, cols - 28.0)
+		var bz := rng.randf_range(14.0, rows - 14.0)
+		solid.append([Transform3D(Basis().scaled(Vector3(3.0, 0.8, 1.2)), Vector3(bx, -2.2, bz)), Color(0.95, 0.95, 0.95)])
+		solid.append([Transform3D(Basis().scaled(Vector3(0.08, 2.5, 0.08)), Vector3(bx, -0.6, bz)), Color(0.6, 0.45, 0.3)])
+		leaves.append([Transform3D(Basis().scaled(Vector3(1.2, 1.8, 0.05)), Vector3(bx + 0.6, -0.4, bz)), Color(0.95, 0.95, 0.9)])
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.85))
+	_multi(_box(Vector3.ONE), leaves, _vc_mat(0.8))
+	_multi(_box(Vector3.ONE), steel, _vc_mat(0.4))
+	var gm := _mat(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)
+	# the cabins (moved every frame)
+	for line in 2:
+		var cab := Node3D.new()
+		var red := _mat(Color(0.85, 0.15, 0.12))
+		var white := _mat(Color(0.95, 0.95, 0.92))
+		var glass := _mat(Color(0.6, 0.85, 1.0, 0.22))
+		var parts := [
+			[Vector3(2.8, 0.14, 2.8), Vector3(0, 0.07, 0), red],
+			[Vector3(3.0, 0.25, 3.0), Vector3(0, 2.6, 0), red],
+			[Vector3(2.8, 0.22, 0.06), Vector3(0, 0.25, -1.37), white],
+			[Vector3(2.8, 0.22, 0.06), Vector3(0, 0.25, 1.37), white],
+			[Vector3(0.06, 0.22, 2.8), Vector3(-1.37, 0.25, 0), white],
+			[Vector3(0.06, 0.22, 2.8), Vector3(1.37, 0.25, 0), white],
+			[Vector3(0.12, 0.25, 0.12), Vector3(0, 2.85, 0), white],
+			[Vector3(0.14, 1.9, 0.14), Vector3(0, 3.65, 0), _mat(Color(0.3, 0.3, 0.33))],
+			[Vector3(0.9, 0.3, 0.4), Vector3(0, 4.62, 0), _mat(Color(0.3, 0.3, 0.33))],
+		]
+		for sx in [-1, 1]:
+			for sz in [-1, 1]:
+				parts.append([Vector3(0.12, 2.5, 0.12), Vector3(sx * 1.35, 1.3, sz * 1.35), white])
+		parts.append([Vector3(2.8, 2.1, 0.04), Vector3(0, 1.45, -1.38), glass])
+		parts.append([Vector3(2.8, 2.1, 0.04), Vector3(0, 1.45, 1.38), glass])
+		parts.append([Vector3(0.04, 2.1, 2.8), Vector3(-1.38, 1.45, 0), glass])
+		parts.append([Vector3(0.04, 2.1, 2.8), Vector3(1.38, 1.45, 0), glass])
+		for pt in parts:
+			var mi := MeshInstance3D.new()
+			mi.mesh = _box(pt[0])
+			mi.position = pt[1]
+			mi.material_override = pt[2]
+			cab.add_child(mi)
+		world.add_child(cab)
+		car_nodes.append(cab)
+	# the sea
+	var water := MeshInstance3D.new()
+	var wp := PlaneMesh.new()
+	wp.size = Vector2(cols + 400, rows + 400)
+	water.mesh = wp
+	var wm := _mat(Color(0.1, 0.45, 0.6))
+	wm.metallic = 0.35
+	wm.roughness = 0.1
+	water.material_override = wm
+	water.position = Vector3(cols / 2.0, -2.6, rows / 2.0)
+	world.add_child(water)

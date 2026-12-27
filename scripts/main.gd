@@ -40,8 +40,16 @@ static func map_names() -> Array:
 	keys.erase(OBO_MAP)
 	return keys
 const HOLD_TIME := 2.0   # seconds to hold E (take flag) or Q (score)
-const TEAM_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.35, 0.35)]
-const TEAM_NAMES := ["BLUE", "RED"]
+const TEAM_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.35, 0.35), Color(0.35, 0.9, 0.4), Color(1.0, 0.85, 0.25),
+		Color(0.7, 0.45, 1.0), Color(1.0, 0.6, 0.2), Color(0.3, 0.95, 0.95), Color(1.0, 0.5, 0.8)]
+const TEAM_NAMES := ["BLUE", "RED", "GREEN", "YELLOW", "PURPLE", "ORANGE", "CYAN", "PINK"]
+# SWORDSMAN (MORE in the menu): 8 teams of 2, swords only, steal the flags
+const SWD_TEAMS := 8
+const SWD_TEAM_SIZE := 2
+const SWD_WIN_SCORE := 3
+const SWORD_DMG := 40
+const SWORD_RANGE := 90.0
+const SWORD_CD := 0.45
 const POTION_HEAL := 50        # HP a healing potion gives back
 const POTION_TIME := 20.0      # seconds before a taken potion comes back
 
@@ -359,6 +367,98 @@ const MAPS := {
 		"W.......................................",
 		"WAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 	],
+	"Grand Bridge": [
+		"ERRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+		"E.......................................",
+		"E.......................................",
+		"E................CC.....................",
+		"E............BB...........PPP.....KKKK..",
+		"E............BB...........PPP.....KKKK..",
+		"E.........................PPP...........",
+		"E..................KKKK..............CC.",
+		"E..................KKKK.................",
+		"E............BB................KKKK.....",
+		"E............BB..JJJJ..........KKKK.....",
+		"E......................CC...............",
+		"E...................CC..........JJJCC...",
+		"E.........................PPP...........",
+		"EFFF...FFFF...............PPP...........",
+		"E.........F...............PPP.CC........",
+		"E.........F...........KKKK..............",
+		"E.........F...........KKKK..........UUUU",
+		"E.........F.....CC..........CC......UUUU",
+		"E.........F.............................",
+		"E.......................................",
+		"E.......................................",
+		"E.......................................",
+		"E.......................................",
+		"E.........F.............................",
+		"E.........F.....CC..........CC......UUUU",
+		"E.........F...........KKKK..........UUUU",
+		"E.........F...........KKKK..............",
+		"E.........F...............PPP.CC........",
+		"EFFF...FFFF...............PPP...........",
+		"E.........................PPP...........",
+		"E...................CC..........JJJCC...",
+		"E......................CC...............",
+		"E............BB..JJJJ..........KKKK.....",
+		"E............BB................KKKK.....",
+		"E..................KKKK.................",
+		"E..................KKKK..............CC.",
+		"E.........................PPP...........",
+		"E............BB...........PPP.....KKKK..",
+		"E............BB...........PPP.....KKKK..",
+		"E................CC.....................",
+		"E.......................................",
+		"E.......................................",
+		"ERRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+	],
+	"Cable Car Islands": [
+		"WWWWWWWWWWWWWWWWWWWWWWWW~~~~~~~~~~~~~~~~",
+		"W.......................~~~~~~~~~~~~~~~~",
+		"W...........HHH.....LL~~~~~~~~~~~~~~~~~~",
+		"W........T..HHH.....LL.~~~~~~~~~~~~~~~~~",
+		"W...HHHH....HHH.T.......~~~~~~~~~~~~~~~~",
+		"W...HHHH................~~~~~~~~~~~~~~~~",
+		"W...HHHH..........SSSSSS~~~~~~~~~~~~~~~~",
+		"W.......................~~~~~~~~~~~~~~~~",
+		"W..........KK...........~~~~~~~~~~~~~~~~",
+		"W.T........KK...........~~~~~~~~~~~~~~~~",
+		"W.......T...............~~~~~~~~~~~~~~~~",
+		"W.................SSSSSS~~~~~~~~~~~~~~~~",
+		"W.T............T........~~~~~~~~~~~~~~~~",
+		"W.......................~~~~~~~~~~~~~~~~",
+		"WFFF...FFFF.........KK.~~~~~~~~~~~~~~~~~",
+		"W.........F...........~~~~~~~~~~~~~~~~~~",
+		"W.........F..HHH.......~~~~~~~~~~~~~~~~~",
+		"W.........F..HHH...T....~~~~~~~~~~~~~~~~",
+		"W.........F..HHH........~~~~~~~~~~~~~~~~",
+		"W.....KK..F.............~~~~~~~~~~~~~~~~",
+		"W................T.....~~~~~~~~~~~~~~~~~",
+		"W...........T..........~~~~~~~~~~~~~~~~~",
+		"W...........T..........~~~~~~~~~~~~~~~~~",
+		"W................T.....~~~~~~~~~~~~~~~~~",
+		"W.....KK..F.............~~~~~~~~~~~~~~~~",
+		"W.........F..HHH........~~~~~~~~~~~~~~~~",
+		"W.........F..HHH...T....~~~~~~~~~~~~~~~~",
+		"W.........F..HHH.......~~~~~~~~~~~~~~~~~",
+		"W.........F...........~~~~~~~~~~~~~~~~~~",
+		"WFFF...FFFF.........KK.~~~~~~~~~~~~~~~~~",
+		"W.......................~~~~~~~~~~~~~~~~",
+		"W.T............T........~~~~~~~~~~~~~~~~",
+		"W.................SSSSSS~~~~~~~~~~~~~~~~",
+		"W.......T...............~~~~~~~~~~~~~~~~",
+		"W.T........KK...........~~~~~~~~~~~~~~~~",
+		"W..........KK...........~~~~~~~~~~~~~~~~",
+		"W.......................~~~~~~~~~~~~~~~~",
+		"W...HHHH..........SSSSSS~~~~~~~~~~~~~~~~",
+		"W...HHHH................~~~~~~~~~~~~~~~~",
+		"W...HHHH....HHH.T.......~~~~~~~~~~~~~~~~",
+		"W........T..HHH.....LL.~~~~~~~~~~~~~~~~~",
+		"W...........HHH.....LL~~~~~~~~~~~~~~~~~~",
+		"W.......................~~~~~~~~~~~~~~~~",
+		"WWWWWWWWWWWWWWWWWWWWWWWW~~~~~~~~~~~~~~~~",
+	],
 	"Jungle": [
 		"################################",
 		"#...............................",
@@ -440,14 +540,14 @@ const MAPS := {
 var grid: Array[String] = []
 var deco: Array[String] = []   # same as grid but walls keep their letter (3D look)
 var map_name := ""
-var bot_count := [0, 0]
+var bot_count := [0, 0, 0, 0, 0, 0, 0, 0]
 var board: PanelContainer   # kill board (hold Tab)
 var board_t := 0.0
 var astar := AStarGrid2D.new()
-var base_pos := [Vector2.ZERO, Vector2.ZERO]
+var base_pos := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var flags := []
 var units := []
-var score := [0, 0]
+var score := [0, 0, 0, 0, 0, 0, 0, 0]
 var game_over := false
 var together := false   # Together = play with friends online
 var is_host := true      # Together: the host runs the game, friends only send keys
@@ -491,6 +591,7 @@ const CAP_TIME := 15.0
 const OAM_PICK_TIME := 25.0
 var oam := false
 var obo := false   # ONE BY ONE: 1 vs 1 in the Roman Arena
+var swd := false   # SWORDSMAN: 8 teams of 2, swords only
 var win_score := WIN_SCORE
 var cap_phase := false
 var cap_left := 0.0
@@ -510,6 +611,9 @@ func _ready() -> void:
 	obo = together and Engine.get_meta("obo", false)
 	if obo:
 		win_score = OBO_WIN_SCORE
+	swd = Engine.get_meta("swd", false)
+	if swd:
+		win_score = SWD_WIN_SCORE
 	if together:
 		is_host = multiplayer.is_server()
 		multiplayer.peer_disconnected.connect(_on_friend_left)
@@ -532,6 +636,8 @@ func _ready() -> void:
 	add_child(touch)
 	base_pos[0] = Vector2(3.5 * TILE, mrows / 2.0 * TILE)
 	base_pos[1] = Vector2((mcols - 3.5) * TILE, mrows / 2.0 * TILE)
+	if swd:
+		_swd_bases()
 	# top-down view: the camera follows you (the map is bigger than the screen)
 	cam2d = Camera2D.new()
 	cam2d.limit_left = 0
@@ -545,7 +651,7 @@ func _ready() -> void:
 	_place_potions()
 	_build_arena()
 
-	for t in 2:
+	for t in team_count():
 		var f = Flag.new()
 		f.team = t
 		f.home = base_pos[t]
@@ -574,7 +680,7 @@ func _ready() -> void:
 		# BOTS: ON in the room: bots take the empty places, up to 5 a team.
 		# Every computer adds the same bots in the same order; the host moves them.
 		if Engine.get_meta("fill_bots", false):
-			for t in 2:
+			for t in team_count():
 				var used := {}
 				var roles: Array = Abilities.TEAM_ROLES.duplicate()
 				for u in units:
@@ -586,7 +692,7 @@ func _ready() -> void:
 					if players[id].team == t:
 						n += 1
 				var i := 0
-				while n < (1 if obo else 5):
+				while n < (1 if obo else (SWD_TEAM_SIZE if swd else 5)):
 					var r: String = roles[i] if i < roles.size() else Abilities.TEAM_ROLES[i % Abilities.TEAM_ROLES.size()]
 					var ch := Abilities.char_for_role(r, 0)
 					for k in 8:   # a character nobody on the team has yet
@@ -605,6 +711,16 @@ func _ready() -> void:
 			bullet_layer.z_index = 4
 			bullet_layer.draw.connect(_draw_net_bullets)
 			add_child(bullet_layer)
+	elif swd:
+		# SWORDSMAN alone: you + 1 bot, and 7 more teams of 2 bots.
+		var me = _spawn(0, not autoplay, Abilities.my_role())
+		if me and not autoplay:
+			me.admin = Abilities._key() in Abilities.FREE_ALL
+		var roles: Array = Abilities.TEAM_ROLES
+		for t in SWD_TEAMS:
+			for n in range(1 if t == 0 else 0, SWD_TEAM_SIZE):
+				var r: String = roles[(t + n) % roles.size()]
+				_spawn(t, false, r).ability = Abilities.char_for_role(r, randi() % 3)
 	else:
 		# 5 vs 5. You play your role; bots fill the other roles of the team.
 		var mine: String = Abilities.my_role()
@@ -621,10 +737,15 @@ func _ready() -> void:
 				_spawn(t, false, r).ability = Abilities.char_for_role(r, start + seen.get(r, 0))
 				seen[r] = seen.get(r, 0) + 1
 
+	if swd:   # only the teams that have players get a flag
+		for f in flags:
+			f.visible = units.any(func(u): return u.team == f.team)
 	_update_score()
 	if not autoplay and not Engine.get_meta("skip_pick", false):
 		_start_picks()
-	if together:
+	if swd:
+		show_msg("SWORDSMAN - Map: %s\nSwords only! Steal any other team's flag. First team to %d wins." % [map_name, win_score], 5.0)
+	elif together:
 		show_msg("Map: %s\nSteal the other team's flag!" % map_name, 4.0)
 	else:
 		var ri: Dictionary = Abilities.role_of(Abilities.my_role())
@@ -653,7 +774,7 @@ func _build_map() -> void:
 			if grid[y][x] == "#":
 				astar.set_point_solid(Vector2i(x, y))
 				var body := StaticBody2D.new()
-				body.collision_layer = 2   # layer 2 = walls
+				body.collision_layer = 4 if deco[y][x] == "~" else 2   # layer 2 = walls, layer 3 = sea (bullets fly over it)
 				body.collision_mask = 0
 				body.position = Vector2(x * TILE + TILE / 2.0, y * TILE + TILE / 2.0)
 				var cs := CollisionShape2D.new()
@@ -671,6 +792,10 @@ func _build_map() -> void:
 func _place_potions() -> void:
 	# On the middle line: one near the top wall, one near the bottom wall.
 	var x := mcols * TILE / 2.0
+	if cars_on():   # CABLE CAR ISLANDS: the middle is the sea, one potion on each island
+		potions = [{"pos": Vector2(16.5 * TILE, 8.5 * TILE), "wait": 0.0},
+				{"pos": Vector2((mcols - 16.5) * TILE, (mrows - 8.5) * TILE), "wait": 0.0}]
+		return
 	potions = [{"pos": Vector2(x, 2.5 * TILE), "wait": 0.0},
 			{"pos": Vector2(x, (mrows - 2.5) * TILE), "wait": 0.0}]
 
@@ -722,7 +847,7 @@ func _draw() -> void:
 	for y in range(0, mrows + 1, 2):
 		draw_line(Vector2(0, y * TILE), Vector2(mcols * TILE, y * TILE), Color(1, 0.8, 0.3, 0.07))
 	draw_line(Vector2(mcols * TILE / 2.0, 0), Vector2(mcols * TILE / 2.0, mrows * TILE), Color(1, 1, 1, 0.08), 2)
-	for t in 2:
+	for t in team_count():
 		var c: Color = TEAM_COLORS[t]
 		draw_circle(base_pos[t], 40, Color(c, 0.18))
 		draw_arc(base_pos[t], 40, 0, TAU, 48, Color(c, 0.8), 3)
@@ -765,6 +890,8 @@ func cell_of(pos: Vector2) -> Vector2i:
 
 ## Returns a list of points to walk through, avoiding walls.
 func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
+	if cars_on() and island_of(from) != island_of(to):   # the other island: go to the cable car first
+		to = nearest_dock(from)
 	var a := cell_of(from)
 	var b := cell_of(to)
 	if not is_free(from) or not is_free(to):
@@ -848,6 +975,7 @@ func _physics_process(delta: float) -> void:
 		if game_over:
 			return
 	_update_potions(delta)
+	_update_cars()
 	for f in flags:
 		if f.state == "dropped":
 			f.return_t -= delta
@@ -865,6 +993,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		var taking := false
 		for f in flags:
+			if not f.visible:   # SWORDSMAN: a team nobody plays has no flag
+				continue
 			var d: float = u.global_position.distance_to(f.global_position)
 			if f.team != u.team:
 				# Taking the enemy flag: hold E for 2 seconds (bots wait 2 seconds too).
@@ -920,6 +1050,13 @@ func _physics_process(delta: float) -> void:
 func _my_hint() -> String:
 	for u in units:
 		if u.is_player and u.is_local():
+			if u.hint == "" and cars_on() and u.alive:
+				if ride_pos(u) != null:
+					return "Riding the cable car..."
+				for line in 2:
+					var st := car_state(line)
+					if not st[1] and u.global_position.distance_to(st[0]) < 120.0:
+						return "Stand in the cable car: it leaves soon"
 			return u.hint
 	return ""
 
@@ -996,7 +1133,7 @@ func _on_next() -> void:
 
 ## [mvp, smvp]: best player on the winning (or leading) team, best on the other team.
 func _mvp_pair() -> Array:
-	var lead := 0 if score[0] >= score[1] else 1
+	var lead := _lead_team()
 	if game_over and winner != -1:
 		lead = winner
 	var mvp = null
@@ -1049,7 +1186,7 @@ func _draw_banner() -> void:
 		var f := ThemeDB.fallback_font
 		var a := clampf((end_t - 0.35) / 0.3, 0.0, 1.0) * fade
 		banner.draw_string(f, Vector2(0, cy + 34), word, HORIZONTAL_ALIGNMENT_CENTER, w, 96, Color(c.lightened(0.5), a))
-		banner.draw_string(f, Vector2(0, cy + 115), "BLUE  %d  -  %d  RED" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
+		banner.draw_string(f, Vector2(0, cy + 115), _score_line(), HORIZONTAL_ALIGNMENT_CENTER, w, 28, Color(1, 1, 1, 0.85 * a))
 		banner.draw_string(f, Vector2(0, cy + 160), "NEXT = see MVP     R = find a new match     L = leave     Esc = menu", HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 1, 0.7 * a))
 
 
@@ -1407,6 +1544,12 @@ func _draw_gun_box() -> void:
 	if u == null or not u.alive or game_over:
 		return
 	var f := ThemeDB.fallback_font
+	if swd:   # SWORDSMAN: only the sword
+		var r0 := Rect2(Vector2.ZERO, gun_box.size)
+		gun_box.draw_rect(r0, Color(0, 0, 0, 0.7))
+		gun_box.draw_rect(r0, Color(0.6, 0.9, 1.0), false, 2)
+		gun_box.draw_string(f, Vector2(10, 23), "SWORD  -  click to swing", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+		return
 	var ids := [Guns.my_big(), Guns.my_small()]
 	var w := gun_box.size.x / 2.0 - 3
 	for i in 2:
@@ -1740,6 +1883,9 @@ func _draw_top_bar() -> void:
 	top_bar.draw_string(f, Vector2(cx - 50, 46), ("first to %d kills" if obo else "first to %d") % win_score, HORIZONTAL_ALIGNMENT_CENTER, 100, 11, Color(1, 1, 1, 0.6))
 	if vote_t > 0 and not game_over:
 		_draw_vote_panel(cx)
+	if swd:
+		_draw_swd_bar(cx, f)
+		return
 	for team in 2:
 		var list := units.filter(func(u): return u.team == team and not u.gone)
 		for i in list.size():
@@ -1932,6 +2078,8 @@ func _draw_minimap() -> void:
 		return
 	var k := sc / TILE
 	for i in flags.size():
+		if not flags[i].visible:
+			continue
 		var fp: Vector2 = flags[i].global_position * k
 		minimap.draw_rect(Rect2(fp - Vector2(4, 4), Vector2(8, 8)), Color.BLACK)
 		minimap.draw_rect(Rect2(fp - Vector2(3, 3), Vector2(6, 6)), TEAM_COLORS[i].lightened(0.2))
@@ -2158,7 +2306,7 @@ func _build_hud() -> void:
 
 func _update_score() -> void:
 	var t := int(ceil(match_time))
-	score_label.text = "BLUE  %d  -  %d  RED      %d:%02d      (first to %d)" % [score[0], score[1], t / 60, t % 60, win_score]
+	score_label.text = "%s      %d:%02d      (first to %d)" % [_score_line(), t / 60, t % 60, win_score]
 
 
 func show_msg(text: String, secs := 2.5) -> void:
@@ -2229,7 +2377,7 @@ func _process(delta: float) -> void:
 # ---------- sounds ----------
 # A sound plays when something changes, so friends hear the same as the host.
 var snd_hp := {}
-var snd_flags := ["base", "base"]
+var snd_flags := ["base", "base", "base", "base", "base", "base", "base", "base"]
 var snd_score := [0, 0]
 var snd_bullets := 0
 var snd_pots := [0.0, 0.0]
@@ -2253,7 +2401,7 @@ func _sounds() -> void:
 	if me:
 		snd_skill_cd = me.skill_cd
 		snd_skill2_cd = me.skill2_cd
-	for i in 2:
+	for i in flags.size():
 		if flags[i].state == "carried" and snd_flags[i] != "carried":
 			sfx.play("take")
 		snd_flags[i] = flags[i].state
@@ -2751,7 +2899,7 @@ func _fill_board() -> void:
 	var pair := _mvp_pair()
 	var mvp = pair[0]
 	var smvp = pair[1]
-	var lead := 0 if score[0] >= score[1] else 1
+	var lead := _lead_team()
 	if game_over and winner != -1:
 		lead = winner
 
@@ -2762,12 +2910,18 @@ func _fill_board() -> void:
 	v.add_child(grid)
 	for h in ["", "NAME", "ROLE", "K", "D", "A", "FLAGS", "POINTS"]:
 		grid.add_child(_cell(h, Color(0.7, 0.7, 0.75), 16))
-	for t in [lead, 1 - lead]:
+	var order: Array = [lead, 1 - lead]
+	if swd:   # 8 teams: the best team first
+		order = _team_order()
+		order.erase(lead)
+		order.push_front(lead)
+	var fs := 16 if swd else 20   # 16 players: smaller rows
+	for t in order:
 		var list := units.filter(func(u): return u.team == t and not u.gone)
 		list.sort_custom(func(a, b): return board_points(a) > board_points(b))
-		grid.add_child(_cell(TEAM_NAMES[t], TEAM_COLORS[t], 20))
+		grid.add_child(_cell(TEAM_NAMES[t] + ("  %d" % score[t] if swd else ""), TEAM_COLORS[t], fs))
 		for i in 7:
-			grid.add_child(_cell("", Color.WHITE, 8))
+			grid.add_child(_cell("", Color.WHITE, 4 if swd else 8))
 		for u in list:
 			var badge := ""
 			var badge_color := Color.WHITE
@@ -2779,15 +2933,15 @@ func _fill_board() -> void:
 				badge_color = Color(0.75, 0.85, 1.0)
 			var me: bool = u.is_player and u.is_local()
 			var nc: Color = Color(1, 0.95, 0.5) if me else Color.WHITE
-			grid.add_child(_cell(badge, badge_color, 18))
-			grid.add_child(_cell(u.board_name, nc, 20))
+			grid.add_child(_cell(badge, badge_color, fs - 2))
+			grid.add_child(_cell(u.board_name, nc, fs))
 			var ri: Dictionary = Abilities.role_of(u.role)
-			grid.add_child(_cell(ri.name, ri.color, 16))
-			grid.add_child(_cell(str(u.kills), nc, 20))
-			grid.add_child(_cell(str(u.deaths), nc, 20))
-			grid.add_child(_cell(str(u.assists), nc, 20))
-			grid.add_child(_cell(str(u.caps), nc, 20))
-			grid.add_child(_cell(str(board_points(u)), nc, 20))
+			grid.add_child(_cell(ri.name, ri.color, fs - 4))
+			grid.add_child(_cell(str(u.kills), nc, fs))
+			grid.add_child(_cell(str(u.deaths), nc, fs))
+			grid.add_child(_cell(str(u.assists), nc, fs))
+			grid.add_child(_cell(str(u.caps), nc, fs))
+			grid.add_child(_cell(str(board_points(u)), nc, fs))
 	var tip := _cell("K = kills   D = deaths   A = assists   MVP: best of the %s team   SMVP: best of the other team" % ("winning" if game_over else "leading"), Color(0.7, 0.7, 0.75), 13)
 	v.add_child(tip)
 	board.reset_size()
@@ -4152,6 +4306,8 @@ func _draw_tp() -> void:
 	c.draw_rect(r, Color(0.75, 0.5, 1.0), false, 2)
 	var k := r.size.x / (mcols * TILE)
 	for i in flags.size():
+		if not flags[i].visible:
+			continue
 		var fp: Vector2 = r.position + flags[i].global_position * k
 		c.draw_rect(Rect2(fp - Vector2(7, 7), Vector2(14, 14)), Color.BLACK)
 		c.draw_rect(Rect2(fp - Vector2(5, 5), Vector2(10, 10)), TEAM_COLORS[i].lightened(0.2))
@@ -5467,3 +5623,200 @@ func astrat_ally(u) -> void:
 ## Astrat's enemies inside her forest: thick mist and no mini-map.
 func in_forest_lost(u) -> bool:
 	return not arena.is_empty() and arena.get("forest", false) and u.team != arena.get("team", -1) and in_arena_pos(u.global_position) and arena_center_at(u.global_position) == forest_center
+
+
+# ---------- SWORDSMAN: 8 teams of 2 ----------
+
+func team_count() -> int:
+	return SWD_TEAMS if swd else 2
+
+
+## The 8 bases: the two normal ones (left and right), the 4 corners, the middle of the top and bottom.
+func _swd_bases() -> void:
+	var spots := [Vector2(0.06, 0.5), Vector2(0.94, 0.5), Vector2(0.08, 0.12), Vector2(0.92, 0.88),
+			Vector2(0.92, 0.12), Vector2(0.08, 0.88), Vector2(0.5, 0.1), Vector2(0.5, 0.9)]
+	var ref := Vector2i(int(base_pos[0].x / TILE), int(base_pos[0].y / TILE))
+	for t in range(2, SWD_TEAMS):
+		var want := Vector2i(int(spots[t].x * mcols), int(spots[t].y * mrows))
+		base_pos[t] = _open_spot_near(want, ref)
+
+
+## The free spot (3 x 3 tiles of floor) nearest to a tile, that you can walk to.
+func _open_spot_near(want: Vector2i, ref: Vector2i) -> Vector2:
+	for r in 20:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var c := want + Vector2i(dx, dy)
+				if c.x < 2 or c.y < 2 or c.x > mcols - 3 or c.y > mrows - 3:
+					continue
+				var ok := true
+				for oy in range(-1, 2):
+					for ox in range(-1, 2):
+						if grid[c.y + oy][c.x + ox] == "#":
+							ok = false
+				if ok and astar.get_id_path(ref, c).size() > 0:
+					return Vector2((c.x + 0.5) * TILE, (c.y + 0.5) * TILE)
+	return base_pos[0]
+
+
+## Teams in the match (that have players), best score first.
+func _team_order() -> Array:
+	var list := []
+	for t in team_count():
+		if units.any(func(u): return u.team == t and not u.gone):
+			list.append(t)
+	list.sort_custom(func(a, b): return score[a] > score[b])
+	return list
+
+
+func _lead_team() -> int:
+	if not swd:
+		return 0 if score[0] >= score[1] else 1
+	var order := _team_order()
+	return order[0] if order.size() > 0 else 0
+
+
+func _score_line() -> String:
+	if not swd:
+		return "BLUE  %d  -  %d  RED" % [score[0], score[1]]
+	var parts := []
+	for t in _team_order():
+		parts.append("%s %d" % [TEAM_NAMES[t], score[t]])
+	return "   ".join(parts)
+
+
+## SWORDSMAN top bar: the time in the middle, a box for each team (score + 2 players).
+func _draw_swd_bar(cx: float, f: Font) -> void:
+	var t := int(ceil(maxf(match_time, 0.0)))
+	var box := Rect2(cx - 60, 2, 120, 50)
+	top_bar.draw_rect(box, Color(0.04, 0.05, 0.09, 0.85))
+	top_bar.draw_string(f, Vector2(box.position.x, 30), "%d:%02d" % [t / 60, t % 60], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 24, Color.WHITE)
+	top_bar.draw_string(f, Vector2(box.position.x, 46), "first to %d flags" % win_score, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 11, Color(1, 1, 1, 0.6))
+	var mine := _my_team()
+	for tm in SWD_TEAMS:
+		var side := -1 if tm % 2 == 0 else 1
+		var k := tm / 2
+		var x: float = cx + side * (66 + k * 64) - (60 if side < 0 else 0)
+		var r := Rect2(x, 2, 60, 50)
+		var on := units.any(func(u): return u.team == tm and not u.gone)
+		var c: Color = TEAM_COLORS[tm]
+		top_bar.draw_rect(r, Color(0.04, 0.05, 0.09, 0.85 if on else 0.4))
+		top_bar.draw_rect(Rect2(r.position, Vector2(r.size.x, 4)), c if on else c.darkened(0.6))
+		if tm == mine:
+			top_bar.draw_rect(r, Color.WHITE, false, 2)
+		if not on:
+			top_bar.draw_string(f, Vector2(r.position.x, 34), "-", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Color(1, 1, 1, 0.3))
+			continue
+		top_bar.draw_string(f, Vector2(r.position.x, 32), str(score[tm]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, c.lightened(0.3))
+		var list := units.filter(func(u): return u.team == tm and not u.gone)
+		for i in list.size():
+			top_bar.draw_circle(Vector2(r.position.x + 22 + i * 16, 43), 5, c if list[i].alive else Color(0.3, 0.3, 0.3))
+
+
+## SWORDSMAN bots: the flag to go steal (the closest one that is not carried).
+func target_flag(u):
+	var best = null
+	var bd := INF
+	for f in flags:
+		if f.team == u.team or not f.visible or f.state == "carried":
+			continue
+		var d: float = u.global_position.distance_to(f.global_position)
+		if d < bd:
+			bd = d
+			best = f
+	if best == null:
+		for f in flags:
+			if f.team != u.team and f.visible:
+				return f
+		return flags[u.team]
+	return best
+
+
+# ---------- CABLE CAR ISLANDS (person's ask): two islands, the sea between, moving cable cars ----------
+# Each line has one cabin going back and forth: it waits at a station, then crosses the sea.
+# Everyone standing in the cabin when it leaves rides with it (and can still shoot).
+# The time comes from match_time, so every computer sees the cabins in the same place.
+const CAR_MAP := "Cable Car Islands"
+const CAR_WAIT := 4.0
+const CAR_TRAVEL := 10.0
+const CAR_RADIUS := 42.0   # how close to the cabin's middle you must stand to get in
+var car_riders := [[], []]   # per line: [unit, offset]
+var car_moving := [false, false]
+
+
+func cars_on() -> bool:
+	return map_name == CAR_MAP
+
+
+func car_rows() -> Array:
+	return [9.0, mrows - 9.0]
+
+
+## Where the cabin of a line is now, and whether it is moving.
+func car_state(line: int) -> Array:
+	var a := Vector2(23.0 * TILE, car_rows()[line] * TILE)
+	var b := Vector2((mcols - 23.0) * TILE, a.y)
+	var cycle := 2.0 * (CAR_WAIT + CAR_TRAVEL)
+	var el := fposmod(MATCH_TIME - match_time + line * cycle / 2.0, cycle)
+	if el < CAR_WAIT:
+		return [a, false]
+	el -= CAR_WAIT
+	if el < CAR_TRAVEL:
+		return [a.lerp(b, smoothstep(0.0, 1.0, el / CAR_TRAVEL)), true]
+	el -= CAR_TRAVEL
+	if el < CAR_WAIT:
+		return [b, false]
+	el -= CAR_WAIT
+	return [b.lerp(a, smoothstep(0.0, 1.0, el / CAR_TRAVEL)), true]
+
+
+func island_of(p: Vector2) -> int:
+	return 0 if p.x < mcols * TILE / 2.0 else 1
+
+
+## The cable car station on the same island, closest to p.
+func nearest_dock(p: Vector2) -> Vector2:
+	var x := 22.5 * TILE if island_of(p) == 0 else (mcols - 22.5) * TILE
+	var best := Vector2.ZERO
+	for r in car_rows():
+		var d := Vector2(x, r * TILE)
+		if best == Vector2.ZERO or p.distance_to(d) < p.distance_to(best):
+			best = d
+	return best
+
+
+## Every frame (host / single): cabins that leave take everyone inside; cabins that arrive let them out.
+func _update_cars() -> void:
+	if not cars_on() or (together and not is_host):
+		return
+	for line in 2:
+		var st := car_state(line)
+		var pos: Vector2 = st[0]
+		if st[1] and not car_moving[line]:   # leaving the station
+			car_riders[line] = []
+			for u in units:
+				if u.alive and not u.gone and u.global_position.distance_to(pos) < CAR_RADIUS:
+					var off: Vector2 = (u.global_position - pos).limit_length(22.0)
+					car_riders[line].append([u, off])
+					u.collision_mask = 0
+		elif not st[1] and car_moving[line]:   # arrived
+			for r in car_riders[line]:
+				if is_instance_valid(r[0]):
+					r[0].collision_mask = 6
+					r[0].global_position = pos + r[1]
+			car_riders[line] = []
+		car_moving[line] = st[1]
+		car_riders[line] = car_riders[line].filter(func(r): return is_instance_valid(r[0]) and r[0].alive)
+
+
+## A rider's place in the cabin (null = not riding).
+func ride_pos(u):
+	if not cars_on():
+		return null
+	for line in 2:
+		for r in car_riders[line]:
+			if r[0] == u:
+				return car_state(line)[0] + r[1]
+	return null

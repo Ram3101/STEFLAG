@@ -18,6 +18,7 @@ const MODELS := {
 	"wolf": preload("res://scripts/fenir_model.gd"),
 	"ninja": preload("res://scripts/annie_model.gd"),
 	"steel": preload("res://scripts/bastion_model.gd"),
+	"iron": preload("res://scripts/gallahad_model.gd"),
 	"scan": preload("res://scripts/vex_model.gd"),
 	"chain": preload("res://scripts/reel_model.gd"),
 	"grav": preload("res://scripts/rio_model.gd"),

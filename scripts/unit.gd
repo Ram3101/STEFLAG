@@ -212,6 +212,10 @@ var keys_was := {}      # E / Q last frame (to catch a new press)
 const WIND_RANGE := 140.0   # pixels (about 4 tiles)
 const WIND_DAMAGE := 10
 var shield_t := 0.0
+var iron_hp := 0.0    # GALLAHAD: what is left of his iron bastion HP
+var iron_t := 0.0
+const IRON_HP := 100.0
+const IRON_TIME := 10.0
 var armor := 0.0      # BRUNO's shields: extra HP lost before real HP (50 per shield)
 const ARMOR_MAX := 200.0
 var ghost_t := 0.0
@@ -309,6 +313,12 @@ func _physics_process(delta: float) -> void:
 	stun_t = maxf(stun_t - delta, 0.0)
 	slow_t = maxf(slow_t - delta, 0.0)
 	reveal_t = maxf(reveal_t - delta, 0.0)
+	if iron_t > 0:   # GALLAHAD's extra HP runs out: take back what is left of it
+		iron_t -= delta
+		iron_hp = minf(iron_hp, armor)
+		if iron_t <= 0:
+			armor = maxf(armor - iron_hp, 0.0)
+			iron_hp = 0.0
 	mute_t = maxf(mute_t - delta, 0.0)
 	corrode_t = maxf(corrode_t - delta, 0.0)
 	if gather_t > 0:   # ASTRAT kitsune: the nine tails' fire goes off
@@ -612,6 +622,9 @@ func _player_control() -> void:
 			elif ability == "steel":   # BASTION: steel wall
 				skill_cd = a.cd
 				game.bastion_wall(self)
+			elif ability == "iron":   # GALLAHAD: sword slash wave
+				skill_cd = a.cd
+				game.gallahad_slash(self)
 			elif ability == "fox" and wolf_t > 0:   # ASTRAT kitsune: tail bind
 				skill_cd = BIND_CD
 				game.astrat_bind(self)
@@ -718,6 +731,13 @@ func _player_control() -> void:
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)
 					game.rio_anchor(self)
+			elif ability == "iron":   # GALLAHAD: iron bastion, +100 HP for a while
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 25.0)
+					iron_hp = IRON_HP
+					iron_t = IRON_TIME
+					armor = minf(armor + IRON_HP, ARMOR_MAX + IRON_HP)
+					game.on_ability_used(self)
 			elif ability == "steel":   # BASTION: leap up, slam down
 				if skill2_cd <= 0 and slam_t <= 0:
 					skill2_cd = a.get("cd2", 10.0)
@@ -760,6 +780,9 @@ func _player_control() -> void:
 			elif ability == "grav":   # RIO: singularity well
 				ult_kills = 0
 				game.rio_well(self)
+			elif ability == "iron":   # GALLAHAD: iron eclipse
+				ult_kills = 0
+				game.gallahad_eclipse(self)
 			elif ability == "steel":   # BASTION: charge the steel-fist blast
 				if charge_t <= 0:
 					ult_kills = 0
@@ -1324,6 +1347,8 @@ func _respawn() -> void:
 	dash_t = 0.0
 	shield_t = 0.0
 	armor = 0.0
+	iron_hp = 0.0
+	iron_t = 0.0
 	ghost_t = 0.0
 	tp_t = 0.0
 	rapid_t = 0.0

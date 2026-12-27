@@ -57,6 +57,9 @@ const LIST := {
 	"steel":  {"char": "BASTION", "role": "defend", "name": "WALL + SLAM + BLAST", "price": 1850, "cd": 15.0, "time": 0.0, "color": Color(1.0, 0.55, 0.15),
 			"keys": true, "cd2": 10.0, "f_name": "STEEL WALL", "q_name": "LEAP-SLAM", "x_name": "STEEL-FIST BLAST", "x_short": "BLAST",
 			"desc": "F: slam the ground, a thick steel wall rises in front of you for 10 s (15 s).  Q: leap up and slam both fists down, 35 damage around you and enemies are stunned 1.2 s (10 s).  X: charge, then fire a steel-fist blast through walls: 70 damage, stun 1.5 s and blind (8 kills)."},
+	"iron":   {"char": "GALLAHAD", "role": "defend", "name": "IRON KNIGHT", "price": 1850, "cd": 12.0, "time": 0.0, "color": Color(0.95, 0.2, 0.2),
+			"keys": true, "cd2": 25.0, "f_name": "SWORD SLASH", "q_name": "IRON BASTION", "x_name": "IRON ECLIPSE", "x_short": "ECLIPSE",
+			"desc": "F: swing your sword, a slash wave flies forward and hits enemies for 35 damage (12 s).  Q: +100 extra HP for 10 s (25 s).  X: a shadow wave spreads across the map for 2 s and marks every enemy it reaches in red for your team; then enemies' screens go black for 10 s while the red marks stay (8 kills)."},
 }
 const START_COINS := 300
 ## Free for every player (newbies too). New characters added later go to the shop.

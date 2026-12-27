@@ -16,6 +16,7 @@ const AssoxModel = preload("res://scripts/assox_model.gd")
 const FenirModel = preload("res://scripts/fenir_model.gd")
 const AnnieModel = preload("res://scripts/annie_model.gd")
 const BastionModel = preload("res://scripts/bastion_model.gd")
+const GallahadModel = preload("res://scripts/gallahad_model.gd")
 const ReelModel = preload("res://scripts/reel_model.gd")
 const RioModel = preload("res://scripts/rio_model.gd")
 const MiguModel = preload("res://scripts/migu_model.gd")
@@ -573,6 +574,7 @@ func _steel_wall() -> Node3D:
 ## BASTION's X uses the same list: a glowing orange steel-fist blast.
 var wave_pool := []
 var fist_pool := []
+var slash_pool := []
 ## REEL's chains: links from his hand to the hook (gold for the binding chain).
 var chain_mm: MultiMeshInstance3D = null
 func _refresh_chains() -> void:
@@ -622,7 +624,26 @@ func _refresh_chains() -> void:
 
 func _refresh_waves() -> void:
 	var all: Array = game.waves
-	var ws: Array = all.filter(func(w): return w[w.size() - 1] != "steel")
+	var ws: Array = all.filter(func(w): return w[w.size() - 1] != "steel" and w[w.size() - 1] != "slash")
+	var sl: Array = all.filter(func(w): return w[w.size() - 1] == "slash")
+	while slash_pool.size() < sl.size():   # GALLAHAD's sword wave: a thin red-white crescent
+		var sn := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.9
+		tm.outer_radius = 1.15
+		tm.rings = 24
+		tm.ring_segments = 6
+		sn.mesh = tm
+		sn.scale = Vector3(1.0, 0.25, 0.55)
+		sn.material_override = _glow(Color(1.0, 0.35, 0.3))
+		world.add_child(sn)
+		slash_pool.append(sn)
+	for i in slash_pool.size():
+		var sn: MeshInstance3D = slash_pool[i]
+		sn.visible = i < sl.size()
+		if i < sl.size():
+			sn.position = _to3(sl[i][0], 0.9)
+			sn.rotation.y = -sl[i][1].angle() - PI / 2.0
 	var bl: Array = all.filter(func(w): return w[w.size() - 1] == "steel")
 	while fist_pool.size() < bl.size():
 		var bn := Node3D.new()
@@ -966,6 +987,11 @@ func _refresh_zones() -> void:
 				cloud.scale = Vector3(r, 0.03, r)
 				cloud.position.y = 0.03
 				cm.albedo_color = Color(0.35, 0.25, 0.85, 0.28 * a)
+		elif z[1] == "eclipse":   # GALLAHAD's shadow wave: a dark red dome spreading for 2 s
+			var ek: float = clampf((game.ECLIPSE_SPREAD + game.ECLIPSE_DARK - z[3]) / game.ECLIPSE_SPREAD, 0.0, 1.0)
+			cloud.scale = Vector3.ONE * (maxf(r * ek, 0.1) if ek < 1.0 else 0.01)
+			cloud.position.y = 0.0
+			cm.albedo_color = Color(0.25, 0.0, 0.02, 0.45 * (1.0 - ek))
 		elif z[1] == "glitch":   # VEX's glitch wave: a flickering teal / pink dome
 			var gk: float = 1.0 - z[3] / 0.8
 			cloud.scale = Vector3.ONE * r * gk
@@ -1659,7 +1685,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "iron": GallahadModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel}
 
 
 ## Swap the plain capsule for the character's model (and back).
@@ -2925,6 +2951,16 @@ func _refresh_scent() -> void:
 		for e in game.units:
 			if e.team != me.team and e.reveal_t > 0 and e.alive and not e.gone:
 				revealed[e] = maxf(revealed.get(e, 0.0), minf(e.reveal_t, 0.25))
+	var red_on := false   # GALLAHAD's iron eclipse: the marks are red
+	if me:
+		for z in game.zones:
+			if z[1] == "eclipse" and z[2] == me.team:
+				red_on = true
+	if red_on and xray_red == null:
+		xray_red = _mat(Color(1.0, 0.12, 0.1, 0.8))
+		xray_red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		xray_red.no_depth_test = true
+		xray_red.render_priority = 10
 	for e in revealed.keys():
 		revealed[e] -= dt
 		var on: bool = revealed[e] > 0 and e.alive and not e.gone
@@ -2932,6 +2968,9 @@ func _refresh_scent() -> void:
 			xray_nodes[e] = _make_xray()
 		var x: Node3D = xray_nodes[e]
 		x.visible = on
+		if on:
+			for c in x.get_children():
+				c.material_override = xray_red if red_on else xray_mat
 		if on:
 			x.position = _to3(e.global_position, e.jump_h())
 			x.scale = Vector3.ONE * (0.75 if e.crouching else 1.0) * (1.25 if e.wolf_t > 0 else 1.0)
@@ -2956,6 +2995,9 @@ func _add_foot(p: Vector2, fwd: Vector2) -> void:
 	if foot_nodes.size() > 160:
 		foot_nodes[0][0].queue_free()
 		foot_nodes.pop_front()
+
+
+var xray_red: StandardMaterial3D = null
 
 
 func _make_xray() -> Node3D:

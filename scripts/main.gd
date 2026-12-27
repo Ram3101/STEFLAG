@@ -3015,6 +3015,8 @@ func zone_radius(kind: String) -> float:
 		return MUTE_RANGE
 	if kind == "glitch":
 		return GLITCH_R
+	if kind == "eclipse":
+		return ECLIPSE_R
 	if kind == "roots":
 		return ROOT_R
 	if kind == "shroom":
@@ -3101,6 +3103,9 @@ func _update_zones(delta: float) -> void:
 			if z[1] == "foxfire":
 				_foxfire_tick(z, delta)
 				continue
+			if z[1] == "eclipse":
+				_eclipse_tick(z)
+				continue
 			if z[1] == "miasma" or z[1] == "acid" or z[1] == "biohazard":
 				_heza_zone(z)
 				continue
@@ -3138,6 +3143,7 @@ func _update_zones(delta: float) -> void:
 	var lost: bool = me != null and me.alive and in_forest_lost(me)
 	pollen_fog.visible = pollen_fog.visible or lost
 	_update_glitch(me)
+	_update_eclipse(me)
 	_update_grav_view(me)
 	if sub > 0:   # KIFF under the ground: deep blue water screen
 		pollen_fog.color = Color(0.02, 0.25, 0.45, 0.5 + 0.05 * sin(Time.get_ticks_msec() / 250.0))
@@ -3943,6 +3949,7 @@ const MUTE_TIME := 5.0
 const GLITCH_R := 450.0
 const GLITCH_TIME := 5.5
 var glitch_rect: Control = null
+var eclipse_rect: Control = null
 
 
 ## The disc sweeps: enemies it can see (no wall between) are shown to the whole team.
@@ -4092,6 +4099,37 @@ func vex_glitch(u) -> void:
 	on_ability_used(u)
 
 
+## GALLAHAD's blackout on my screen: almost all black, a faint red edge and the seconds left.
+func _update_eclipse(me) -> void:
+	if eclipse_rect == null:
+		eclipse_rect = Control.new()
+		eclipse_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		eclipse_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		eclipse_rect.draw.connect(_draw_eclipse)
+		pollen_fog.get_parent().add_child(eclipse_rect)
+	var on: bool = me != null and me.alive and eclipse_dark_for(me.team) > 0
+	eclipse_rect.visible = on
+	if on:
+		eclipse_rect.queue_redraw()
+
+
+func _draw_eclipse() -> void:
+	var me = _local_unit()
+	if me == null:
+		return
+	var left: float = eclipse_dark_for(me.team)
+	var sz := eclipse_rect.size
+	var k: float = clampf(left / 0.5, 0.0, 1.0) * clampf((ECLIPSE_DARK - left) / 0.4, 0.0, 1.0)   # fades in and out
+	eclipse_rect.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.0, 0.0, 0.0, 0.94 * k))
+	for i in 8:   # dark red glow at the edges
+		var w := 14.0 + i * 10.0
+		eclipse_rect.draw_rect(Rect2(Vector2.ZERO, sz).grow(-i * 6.0), Color(0.6, 0.0, 0.0, 0.05 * k), false, w)
+	var f := ThemeDB.fallback_font
+	var t := "IRON ECLIPSE  %ds" % ceili(left)
+	eclipse_rect.draw_string_outline(f, Vector2(sz.x / 2 - 120, sz.y / 2 + 90), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color.BLACK)
+	eclipse_rect.draw_string(f, Vector2(sz.x / 2 - 120, sz.y / 2 + 90), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.25, 0.2, k))
+
+
 ## My screen when a glitch wave hit me: torn colour bars, static and dark patches.
 func _update_glitch(me) -> void:
 	if glitch_rect == null:
@@ -4195,6 +4233,52 @@ func bastion_slam(u) -> void:
 			e.knock = (to.normalized() if to.length() > 1 else u.aim_dir) * 450.0
 
 
+# ---------- GALLAHAD: sword slash (F), iron eclipse (X) ----------
+const SLASH_LEN := 380.0     # about 12 m
+const SLASH_SPEED := 950.0
+const SLASH_W := 70.0
+const SLASH_DAMAGE := 35
+const ECLIPSE_SPREAD := 2.0   # the shadow wave crosses the map in 2 s
+const ECLIPSE_DARK := 10.0    # then 10 s of blackout
+const ECLIPSE_R := 4000.0     # big enough to cover any map
+
+
+func gallahad_slash(u) -> void:
+	if together and not is_host:
+		return
+	waves.append([u.global_position + u.aim_dir * 20.0, u.aim_dir, SLASH_LEN, u.team, [], units.find(u), "slash"])
+	on_ability_used(u)
+
+
+## The shadow wave: [pos, "eclipse", team, time left, tick, ...]. Enemies it reaches stay red until it ends.
+func gallahad_eclipse(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([u.global_position, "eclipse", u.team, ECLIPSE_SPREAD + ECLIPSE_DARK, 99.0])
+	on_ability_used(u)
+
+
+func _eclipse_tick(z) -> void:
+	var age: float = ECLIPSE_SPREAD + ECLIPSE_DARK - z[3]
+	var r: float = ECLIPSE_R * clampf(age / ECLIPSE_SPREAD, 0.0, 1.0)
+	for e in units:
+		if e.team == z[2] or not e.alive or e.gone:
+			continue
+		if e.reveal_t > 0 or e.global_position.distance_to(z[0]) < r:
+			e.reveal_t = maxf(e.reveal_t, z[3])
+			if age >= ECLIPSE_SPREAD and not e.is_player:
+				e.blind_t = maxf(e.blind_t, 0.3)   # bots can't see in the dark either
+
+
+## Is an enemy GALLAHAD's blackout on me? (the shadow wave has finished spreading)
+func eclipse_dark_for(team: int) -> float:
+	var left := 0.0
+	for z in zones:
+		if z[1] == "eclipse" and z[2] != team and z[3] <= ECLIPSE_DARK:
+			left = maxf(left, z[3])
+	return left
+
+
 func bastion_blast(u) -> void:
 	if together and not is_host:
 		return
@@ -4246,7 +4330,8 @@ func _update_waves(delta: float) -> void:
 		return
 	for w in waves:
 		var steel: bool = w[6] == "steel"
-		var step: float = minf((BLAST_SPEED if steel else WAVE_SPEED) * delta, w[2])
+		var slash: bool = w[6] == "slash"
+		var step: float = minf((BLAST_SPEED if steel else (SLASH_SPEED if slash else WAVE_SPEED)) * delta, w[2])
 		var old: Vector2 = w[0]
 		w[0] += w[1] * step
 		w[2] -= step
@@ -4257,9 +4342,13 @@ func _update_waves(delta: float) -> void:
 			var to: Vector2 = e.global_position - old   # everything it swept past this frame
 			var along: float = to.dot(w[1])
 			var reach: float = 60.0 if steel else 34.0
-			if along > -reach and along < step + reach and absf(to.dot(w[1].orthogonal())) < (BLAST_W if steel else WAVE_W) / 2.0:
+			var width: float = BLAST_W if steel else (SLASH_W if slash else WAVE_W)
+			if along > -reach and along < step + reach and absf(to.dot(w[1].orthogonal())) < width / 2.0:
 				w[4].append(j)
 				var from = units[w[5]] if w[5] < units.size() else null
+				if slash:   # GALLAHAD's sword wave
+					e.take_hit(SLASH_DAMAGE, from)
+					continue
 				if steel:   # BASTION's blast: heavy damage, stunned and blinded
 					if e.sub_t <= 0:
 						e.knock = w[1] * 500.0
@@ -4271,6 +4360,8 @@ func _update_waves(delta: float) -> void:
 				if e.sub_t <= 0:
 					e.knock = w[1] * 950.0
 				e.take_hit(WAVE_DAMAGE, from)
+		if slash and not is_free(w[0]):   # the sword wave breaks on walls
+			w[2] = 0.0
 	waves = waves.filter(func(w): return w[2] > 0)
 
 

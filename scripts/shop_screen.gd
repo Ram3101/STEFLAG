@@ -5,7 +5,7 @@ extends Control
 const Background = preload("res://scripts/background.gd")
 const Abilities = preload("res://scripts/abilities.gd")
 
-const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png", "ghost": "res://shade_face.png", "water": "res://kiff_face.png", "nature": "res://nayar_face.png", "eyes": "res://assox_face.png", "wolf": "res://fenir_face.png", "ninja": "res://annie_face.png", "steel": "res://bastion_face.png", "scan": "res://vex_face.png", "chain": "res://reel_face.png", "grav": "res://rio_face.png", "volt": "res://migu_face.png", "void": "res://nexus_face.png", "toxic": "res://heza_face.png", "fox": "res://astrat_face.png"}   # characters that have a 3D model
+const FACES := {"dash": "res://kai_face.png", "shield": "res://bruno_face.png", "heal": "res://mia_face.png", "rapid": "res://rex_face.png", "ghost": "res://shade_face.png", "water": "res://kiff_face.png", "nature": "res://nayar_face.png", "eyes": "res://assox_face.png", "wolf": "res://fenir_face.png", "ninja": "res://annie_face.png", "steel": "res://bastion_face.png", "scan": "res://vex_face.png", "chain": "res://reel_face.png", "grav": "res://rio_face.png", "volt": "res://migu_face.png", "void": "res://nexus_face.png", "toxic": "res://heza_face.png", "fox": "res://astrat_face.png", "iron": "res://gallahad_face.png"}   # characters that have a 3D model
 var msg: Label
 var row: HBoxContainer
 var coins_lbl: Label
@@ -214,6 +214,10 @@ static func draw_ability_icon(ci: CanvasItem, id: String, c: Vector2, col: Color
 				ci.draw_line(c + Vector2(-14, -6 + k * 7) * s, c + Vector2(14, -6 + k * 7) * s, col.darkened(0.5), 2 * s)
 			ci.draw_rect(Rect2(c + Vector2(-10, 12) * s, Vector2(20, 10) * s), col.darkened(0.3))
 			ci.draw_circle(c + Vector2(0, 17) * s, 3 * s, Color(1, 0.5, 0.1))
+		"iron":   # GALLAHAD: a sword
+			ci.draw_line(c + Vector2(0, -26) * s, c + Vector2(0, 12) * s, col, 5 * s)
+			ci.draw_line(c + Vector2(-12, 12) * s, c + Vector2(12, 12) * s, Color(0.9, 0.7, 0.3), 4 * s)
+			ci.draw_line(c + Vector2(0, 12) * s, c + Vector2(0, 24) * s, Color(0.45, 0.3, 0.2), 4 * s)
 		"ninja":   # ANNIE: a kunai
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -26) * s, c + Vector2(9, -4) * s, c + Vector2(0, 2) * s, c + Vector2(-9, -4) * s]), col)
 			ci.draw_rect(Rect2(c + Vector2(-3, 2) * s, Vector2(6, 14) * s), col.darkened(0.4))

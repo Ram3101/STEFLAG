@@ -302,6 +302,7 @@ func _physics_process(delta: float) -> void:
 		skill_cd = 0.0
 		skill2_cd = 0.0
 		ult_kills = ULT_KILLS
+		fox_kills = FOX_KILLS   # ASTRAT kitsune: Forest Domain always ready too
 	lock_t = maxf(lock_t - delta, 0.0)
 	stun_t = maxf(stun_t - delta, 0.0)
 	slow_t = maxf(slow_t - delta, 0.0)

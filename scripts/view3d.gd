@@ -232,6 +232,7 @@ func _build_map() -> void:
 	_lighten(world, 45.0)
 	_build_arena3d()
 	_build_rift3d()
+	_build_forest3d()
 	# bases
 	for tm in 2:
 		var b := MeshInstance3D.new()
@@ -800,7 +801,7 @@ func _refresh_zones() -> void:
 		var cloud: MeshInstance3D = root.get_child(0)
 		var cm: StandardMaterial3D = cloud.material_override
 		root.position = _to3(z[0], 0.0)
-		root.rotation.y = 0.0
+		root.rotation = Vector3.ZERO
 		if root.get_child_count() > 1:
 			root.get_child(1).visible = false
 		if z[1] == "flash":
@@ -862,6 +863,21 @@ func _refresh_zones() -> void:
 			cm.albedo_color = Color(0.45, 1.0, 0.25, 0.75)
 		elif z[1] == "foxalert":   # only a HUD message
 			root.visible = false
+			continue
+		elif z[1] == "ninefire":   # ASTRAT kitsune: a fire dome that grows and fades
+			var nk: float = 1.0 - z[3] / 0.6
+			cloud.scale = Vector3(r, r * 0.45, r) * (0.4 + 0.6 * nk)
+			cloud.position.y = 0.0
+			cm.albedo_color = Color(1.0, 0.5, 0.12, 0.6 * (1.0 - nk))
+		elif z[1] == "tailbind":   # ASTRAT kitsune: a spectral tail stretched to the target
+			var tb_a := _to3(z[0], 0.9)
+			var tb_b := _to3(z[6], 0.9)
+			var tl: float = maxf(tb_a.distance_to(tb_b), 0.1)
+			root.position = (tb_a + tb_b) / 2.0
+			root.look_at(tb_b, Vector3.UP, true)
+			cloud.scale = Vector3(0.18, 0.18, tl / 2.0)
+			cloud.position = Vector3.ZERO
+			cm.albedo_color = Color(1.0, 0.85, 0.7, 0.7)
 			continue
 		elif z[1] == "foxfire":   # ASTRAT's fox spirit flame: a bright orange flame at head height
 			var fw: float = 0.3 + 0.05 * sin(Time.get_ticks_msec() / 60.0)
@@ -1218,6 +1234,115 @@ func _build_arena3d() -> void:
 
 
 ## NEXUS's rift room: deep blue space, cyan lines, floating light specks. No eyes.
+## ASTRAT's Japanese forest: mossy ground, a bamboo and cedar fence, cherry trees,
+## a red torii gate, stone lanterns and floating petals, under a misty dusk sky.
+func _build_forest3d() -> void:
+	var half: int = game.ARENA_HALF
+	var ar := Node3D.new()
+	ar.position = _to3(game.forest_spot())
+	world.add_child(ar)
+	var img := Image.create(half * 8, half * 8, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	for y in half * 8:
+		for x in half * 8:
+			var g := rng.randf_range(-0.04, 0.04)
+			img.set_pixel(x, y, Color(0.2 + g, 0.36 + g, 0.16 + g))
+	for k in 60:   # fallen pink petals on the moss
+		img.set_pixel(rng.randi_range(0, half * 8 - 1), rng.randi_range(0, half * 8 - 1), Color(0.95, 0.65, 0.75))
+	var fm := _mat(Color.WHITE)
+	fm.albedo_texture = ImageTexture.create_from_image(img)
+	fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var fl := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(half * 2, half * 2)
+	fl.mesh = pm
+	fl.material_override = fm
+	ar.add_child(fl)
+	var bamboo := _mat(Color(0.42, 0.55, 0.25))
+	var bark := _mat(Color(0.3, 0.2, 0.14))
+	var cedar := _mat(Color(0.12, 0.28, 0.16))
+	var blossom := _mat(Color(0.98, 0.72, 0.82))
+	var red := _mat(Color(0.78, 0.15, 0.1))
+	var black := _mat(Color(0.08, 0.07, 0.07))
+	var stone := _mat(Color(0.55, 0.55, 0.52))
+	var lampg := _nglow(Color(1.0, 0.75, 0.4), 1.3)
+	var n := float(half * 2)
+	# the edge: a thick wall of bamboo stalks and dark cedars (blocks like the arena wall)
+	for side in 4:
+		var off := (half - 0.5) * (1.0 if side % 2 == 0 else -1.0)
+		var pos := Vector3(0, 2.0, off) if side < 2 else Vector3(off, 2.0, 0)
+		var sz := Vector3(n, 4.0, 1.0) if side < 2 else Vector3(1.0, 4.0, n)
+		_box3(ar, sz, pos, cedar)
+		for k in int(n * 1.5):
+			var t := -half + 0.3 + k * (n - 0.6) / (n * 1.5)
+			var bp := Vector3(t, 0, off - 0.6 * signf(off)) if side < 2 else Vector3(off - 0.6 * signf(off), 0, t)
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.07
+			cy.bottom_radius = 0.08
+			cy.height = rng.randf_range(4.5, 6.5)
+			cy.radial_segments = 6
+			var mi := MeshInstance3D.new()
+			mi.mesh = cy
+			mi.material_override = bamboo
+			mi.position = bp + Vector3(0, cy.height / 2.0, 0)
+			ar.add_child(mi)
+	# the four pillars become cherry trees: a trunk with a big pink crown
+	for px in [-4, 3]:
+		for py in [-4, 3]:
+			var tr := MeshInstance3D.new()
+			var tc := CylinderMesh.new()
+			tc.top_radius = 0.28
+			tc.bottom_radius = 0.42
+			tc.height = 3.0
+			tr.mesh = tc
+			tr.material_override = bark
+			tr.position = Vector3(px + 0.5, 1.5, py + 0.5)
+			ar.add_child(tr)
+			for c in 5:
+				var cr := MeshInstance3D.new()
+				var cs := SphereMesh.new()
+				cs.radius = rng.randf_range(0.9, 1.3)
+				cs.height = cs.radius * 1.6
+				cr.mesh = cs
+				cr.material_override = blossom
+				cr.position = Vector3(px + 0.5 + rng.randf_range(-0.8, 0.8), 3.4 + rng.randf_range(-0.2, 0.5), py + 0.5 + rng.randf_range(-0.8, 0.8))
+				ar.add_child(cr)
+	# a red torii gate in the middle and stone lanterns around it
+	for s in [-1, 1]:
+		_box3(ar, Vector3(0.3, 3.2, 0.3), Vector3(s * 1.6, 1.6, 0), red)
+		_box3(ar, Vector3(0.36, 0.3, 0.36), Vector3(s * 1.6, 0.15, 0), black)
+	_box3(ar, Vector3(4.4, 0.25, 0.4), Vector3(0, 3.25, 0), black)
+	_box3(ar, Vector3(4.0, 0.25, 0.35), Vector3(0, 3.0, 0), red)
+	_box3(ar, Vector3(3.6, 0.18, 0.25), Vector3(0, 2.5, 0), red)
+	for lp in [Vector3(-2.6, 0, -2.6), Vector3(2.6, 0, -2.6), Vector3(-2.6, 0, 2.6), Vector3(2.6, 0, 2.6)]:
+		_box3(ar, Vector3(0.25, 0.9, 0.25), lp + Vector3(0, 0.45, 0), stone)
+		_box3(ar, Vector3(0.5, 0.35, 0.5), lp + Vector3(0, 1.05, 0), lampg)
+		_box3(ar, Vector3(0.7, 0.15, 0.7), lp + Vector3(0, 1.3, 0), stone)
+	# a misty dusk roof so it feels far away, and petals drifting in the air
+	var sky := StandardMaterial3D.new()
+	sky.albedo_color = Color(0.55, 0.45, 0.6)
+	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_box3(ar, Vector3(n, 0.2, n), Vector3(0, 6.6, 0), sky)
+	var pet := SphereMesh.new()
+	pet.radius = 0.05
+	pet.height = 0.04
+	pet.radial_segments = 6
+	pet.rings = 2
+	for k in 50:
+		var d := MeshInstance3D.new()
+		d.mesh = pet
+		d.material_override = blossom
+		d.position = Vector3(rng.randf_range(-half + 1.5, half - 1.5), rng.randf_range(0.5, 4.5), rng.randf_range(-half + 1.5, half - 1.5))
+		ar.add_child(d)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.8, 0.75)
+	lamp.light_energy = 1.6
+	lamp.omni_range = 18.0
+	lamp.position = Vector3(0, 5, 0)
+	ar.add_child(lamp)
+
+
 func _build_rift3d() -> void:
 	var half: int = game.ARENA_HALF
 	var ar := Node3D.new()

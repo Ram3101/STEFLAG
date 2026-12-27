@@ -87,6 +87,12 @@ const VOLT_SPEED := 1.6
 var volt_t := 0.0       # MIGU: speed meter left while the boost is on
 var orbs := 0           # MIGU: electric orbs left to throw (X)
 var corrode_t := 0.0    # HEZA's acid trap: takes 15% more damage
+var fox_kills := 0      # ASTRAT: kills as the kitsune (3 opens the forest domain)
+var gather_t := 0.0     # ASTRAT kitsune Q: nine tails gathering fire
+const FOX_KILLS := 3
+const GATHER_TIME := 0.6
+const BIND_CD := 17.0
+const NINE_CD := 15.0
 var bio_bonus := 0      # HEZA: kills after her X was ready (bigger lockdown)
 var glitch_t := 0.0     # VEX's glitch wave: my screen is broken
 const CHAIN_CHARGES := 2   # REEL: F and Q can each be used 2 times, one comes back every 12 s
@@ -302,6 +308,11 @@ func _physics_process(delta: float) -> void:
 	reveal_t = maxf(reveal_t - delta, 0.0)
 	mute_t = maxf(mute_t - delta, 0.0)
 	corrode_t = maxf(corrode_t - delta, 0.0)
+	if gather_t > 0:   # ASTRAT kitsune: the nine tails' fire goes off
+		gather_t -= delta
+		if gather_t <= 0:
+			gather_t = 0.0
+			game.astrat_ninefire(self)
 	damp_t = maxf(damp_t - delta, 0.0)
 	if volt_t > 0:   # MIGU's speed boost: the meter runs down, then it has to recharge
 		volt_t = maxf(volt_t - delta, 0.0)
@@ -593,6 +604,9 @@ func _player_control() -> void:
 			elif ability == "steel":   # BASTION: steel wall
 				skill_cd = a.cd
 				game.bastion_wall(self)
+			elif ability == "fox" and wolf_t > 0:   # ASTRAT kitsune: tail bind
+				skill_cd = BIND_CD
+				game.astrat_bind(self)
 			elif ability == "fox":   # ASTRAT: mirage step, dash and leave a fox decoy
 				skill_cd = a.cd
 				if dir == Vector2.ZERO:
@@ -641,6 +655,11 @@ func _player_control() -> void:
 					game.on_ability_used(self)
 			elif ability == "eyes":   # ASSOX: place the camera eye, then Q opens / closes its view
 				game.assox_camera_key(self)
+			elif ability == "fox" and wolf_t > 0:   # ASTRAT kitsune: nine-tails fire (gathers, then blasts)
+				if skill2_cd <= 0 and gather_t <= 0:
+					skill2_cd = NINE_CD
+					gather_t = GATHER_TIME
+					game.on_ability_used(self)
 			elif ability == "fox":   # ASTRAT: foxfire ping
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 14.0)
@@ -704,7 +723,7 @@ func _player_control() -> void:
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and mute_t <= 0 and (ult_kills >= ULT_KILLS or orbs > 0) and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and mute_t <= 0 and (ult_kills >= ULT_KILLS or orbs > 0 or (ability == "fox" and wolf_t > 0 and (fox_kills >= FOX_KILLS or game.forest_ally_ready(self)))) and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -744,6 +763,11 @@ func _player_control() -> void:
 			elif ability == "nature":   # NAYAR: the ancient grove
 				ult_kills = 0
 				game.nayar_grove(self)
+			elif ability == "fox" and wolf_t > 0:   # ASTRAT kitsune: forest domain, then X again brings a teammate
+				if game.forest_ally_ready(self):
+					game.astrat_ally(self)
+				elif fox_kills >= FOX_KILLS and game.astrat_forest(self):
+					fox_kills = 0
 			elif ability == "wolf" or ability == "fox":   # FENIR: apex wolf / ASTRAT: kitsune
 				if wolf_t <= 0:
 					ult_kills = 0
@@ -776,6 +800,8 @@ func _player_control() -> void:
 		velocity *= SCENT_SPEED
 	if step_t > 0:
 		velocity *= STEP_SPEED
+	if gather_t > 0:   # ASTRAT kitsune: slow while the tails gather fire
+		velocity *= 0.35
 	if damp_t > 0:   # RIO's dampen field: no dash
 		dash_t = 0.0
 	if dash_t > 0:
@@ -821,6 +847,8 @@ var claw_t := 0.0   # FENIR's wolf: a claw swipe is showing
 ## FENIR turns back into a human (the wolf lost all its HP).
 func _end_wolf() -> void:
 	wolf_t = 0.0
+	fox_kills = 0
+	gather_t = 0.0
 	hp = clampi(human_hp, 1, MAX_HP)
 	rend_t = 0.0
 	skill_cd = Abilities.LIST[ability].cd if Abilities.LIST.has(ability) else 10.0
@@ -1205,6 +1233,8 @@ func _die(killer = null) -> void:
 	deaths += 1
 	if killer and is_instance_valid(killer):
 		killer.kills += 1
+		if killer.ability == "fox" and killer.wolf_t > 0:
+			killer.fox_kills = mini(killer.fox_kills + 1, FOX_KILLS)
 		if killer.ability == "toxic" and killer.ult_kills >= ULT_KILLS:
 			killer.bio_bonus = mini(killer.bio_bonus + 1, 6)
 		killer.ult_kills = mini(killer.ult_kills + 1, ULT_KILLS)
@@ -1240,6 +1270,8 @@ func _respawn() -> void:
 	orbs = 0
 	corrode_t = 0.0
 	bio_bonus = 0
+	fox_kills = 0
+	gather_t = 0.0
 	glitch_t = 0.0
 	reveal_t = 0.0
 	leaping = false

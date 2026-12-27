@@ -1170,6 +1170,8 @@ func _draw_skill_box() -> void:
 		var at := "OCULAR ARENA  -  " + ("win to get out" if u.ability == "eyes" else "beat Assox to get out")
 		if arena_center_at(u.global_position) == rift_center:
 			at = "RIFT PRISON  -  " + ("win the duel to get out" if u.ability == "void" else "beat Nexus to get out")
+		elif arena_center_at(u.global_position) == forest_center:
+			at = "FOREST DOMAIN  %ds  -  " % ceili(arena.get("time", 0.0)) + ("X: bring a teammate" if forest_ally_ready(u) else ("fight!" if u.team == arena.get("team", -1) else "beat the kitsune to get out"))
 		var df := ThemeDB.fallback_font
 		skill_box.draw_string_outline(df, Vector2(0, -52), at, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 		skill_box.draw_string(df, Vector2(0, -52), at, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.75, 0.3))
@@ -1265,9 +1267,9 @@ func _draw_skill_box() -> void:
 			var wf := ThemeDB.fallback_font
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), (0.0 if (reel or heza) and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else ("TAIL BIND" if astrat and u.wolf_t > 0 else a.f_name)), (0.0 if (reel or heza) and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else (Unit.BIND_CD if astrat and u.wolf_t > 0 else a.cd), a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
 		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else (Color(0.55, 1.0, 0.3) if heza else (Color(1.0, 0.65, 0.2) if astrat else Color(0.7, 0.95, 1.0)))))))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else "wind")))))))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else ("NINE-TAILS FIRE" if astrat and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name)), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), (Unit.NINE_CD if astrat and u.wolf_t > 0 else a.cd2), qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else "wind")))))))))))))))))
 		if heza:   # HEZA: 2 trap charges under F
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
@@ -1276,9 +1278,13 @@ func _draw_skill_box() -> void:
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS or u.orbs > 0
+		var foxx: bool = astrat and u.wolf_t > 0   # kitsune: X is the forest domain (3 kills as the fox)
+		if foxx:
+			xready = u.fox_kills >= Unit.FOX_KILLS or forest_ally_ready(u)
 		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else (Color(0.8, 0.45, 1.0) if nexus else (Color(0.5, 1.0, 0.3) if heza else (Color(1.0, 0.55, 0.2) if astrat else Color(0.6, 1.0, 1.0)))))))))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
-		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
+		var xfill: float = (1.0 if forest_ally_ready(u) else u.fox_kills / float(Unit.FOX_KILLS)) if foxx else u.ult_kills / float(ULT_KILLS)
+		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * xfill, xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
 		if bruno:
 			ShopScreen.draw_ability_icon(skill_box, "shield", xr.position + Vector2(16, xr.size.y / 2), xc if xready else Color(0.6, 0.6, 0.6), 0.45)
@@ -1374,6 +1380,8 @@ func _draw_skill_box() -> void:
 			Bullet.draw_air(skill_box, xr.position + Vector2(16, xr.size.y / 2), Time.get_ticks_msec() / 1000.0 if xready else 0.0)
 		var f := ThemeDB.fallback_font
 		var xt: String = ("X  ORB  %d left" % u.orbs) if u.orbs > 0 else ("X  " + a.x_name) if xready else "%s  %d/%d kills" % [a.x_short, u.ult_kills, ULT_KILLS]
+		if foxx:
+			xt = "X  BRING A TEAMMATE" if forest_ally_ready(u) else ("X  FOREST DOMAIN" if xready else "FOREST  %d/%d fox kills" % [u.fox_kills, Unit.FOX_KILLS])
 		skill_box.draw_string_outline(f, xr.position + Vector2(32, 23), xt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
 		skill_box.draw_string(f, xr.position + Vector2(32, 23), xt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE if xready else Color(0.75, 0.75, 0.75))
 		return
@@ -1913,7 +1921,7 @@ func _draw_minimap() -> void:
 	minimap.draw_texture_rect(minimap_tex, Rect2(Vector2.ZERO, minimap.size), false)
 	minimap.draw_rect(Rect2(Vector2.ZERO, minimap.size), Color(1, 1, 1, 0.5), false, 1)
 	var gme = _local_unit()
-	if gme and gme.alive and grav_hides_map(gme):   # RIO's gravity: my mini-map goes dark
+	if gme and gme.alive and (grav_hides_map(gme) or in_forest_lost(gme)):   # RIO's gravity / ASTRAT's forest: my mini-map goes dark
 		minimap.draw_rect(Rect2(Vector2.ZERO, minimap.size), Color(0.08, 0.04, 0.16, 0.92))
 		var grng := RandomNumberGenerator.new()
 		grng.seed = Time.get_ticks_msec() / 80
@@ -2487,7 +2495,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2578,6 +2586,9 @@ func net_state(st: Array) -> void:
 				if d.size() > 50:
 					u.corrode_t = d[49]
 					u.bio_bonus = d[50]
+				if d.size() > 52:
+					u.fox_kills = d[51]
+					u.gather_t = d[52]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -2858,6 +2869,10 @@ func zone_radius(kind: String) -> float:
 		return MIASMA_R
 	if kind == "foxfire":
 		return FOX_SCAN_R
+	if kind == "ninefire":
+		return NINE_R
+	if kind == "tailbind":
+		return 20.0
 	if kind == "acid":
 		return ACID_TRIGGER
 	if kind == "acidburst":
@@ -2907,7 +2922,7 @@ func _update_zones(delta: float) -> void:
 					z[4] = PING_EVERY
 					_ping_sweep(z[0], z[2])
 				continue
-			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear" or z[1] == "blackhole" or z[1] == "acidburst" or z[1] == "foxalert":
+			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear" or z[1] == "blackhole" or z[1] == "acidburst" or z[1] == "foxalert" or z[1] == "tailbind" or z[1] == "ninefire":
 				continue
 			if z[1] == "foxfire":
 				_foxfire_tick(z, delta)
@@ -2946,6 +2961,8 @@ func _update_zones(delta: float) -> void:
 	pollen_fog.visible = pt != -1 or blind > 0 or tp > 0
 	var sub: float = me.sub_t if me and me.alive else 0.0
 	pollen_fog.visible = pollen_fog.visible or sub > 0
+	var lost: bool = me != null and me.alive and in_forest_lost(me)
+	pollen_fog.visible = pollen_fog.visible or lost
 	_update_glitch(me)
 	_update_grav_view(me)
 	if sub > 0:   # KIFF under the ground: deep blue water screen
@@ -2954,6 +2971,8 @@ func _update_zones(delta: float) -> void:
 		pollen_fog.color = Color(0.12, 0.02, 0.2, clampf(1.0 - tp / 1.2, 0.3, 0.92))
 	elif blind > 0:   # blinded by REX's flash: white screen that fades
 		pollen_fog.color = Color(1.0, 1.0, 0.95, clampf(blind / 0.8, 0.0, 1.0) * 0.98)
+	elif lost:   # ASTRAT's forest: thick drifting mist
+		pollen_fog.color = Color(0.85, 0.9, 0.88, 0.62 + 0.08 * sin(Time.get_ticks_msec() / 420.0))
 	elif pt != -1:
 		var wob := 0.04 * sin(Time.get_ticks_msec() / 300.0)
 		pollen_fog.color = Color(1.0, 0.72, 0.85, (0.88 if pt != me.team else 0.28) + wob)
@@ -2982,6 +3001,10 @@ func _draw_zones() -> void:
 		elif z[1] == "portal":   # NEXUS's portal: a purple ring
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.1, 0.5, 0.6))
 			fx_layer.draw_arc(z[0], r, t * 3.0, t * 3.0 + 5.0, 16, Color(0.8, 0.5, 1.0), 3)
+		elif z[1] == "ninefire":   # ASTRAT kitsune's fire blast
+			fx_layer.draw_circle(z[0], NINE_R, Color(1.0, 0.5, 0.15, 0.4 * a))
+		elif z[1] == "tailbind":
+			fx_layer.draw_line(z[0], z[6], Color(1.0, 0.8, 0.6, 0.8), 6)
 		elif z[1] == "foxfire":   # ASTRAT's fox spirit flame
 			fx_layer.draw_circle(z[0], 10, Color(1.0, 0.6, 0.2, 0.9))
 			fx_layer.draw_arc(z[0], FOX_SCAN_R, 0, TAU, 32, Color(1.0, 0.6, 0.2, 0.35), 2)
@@ -3483,6 +3506,7 @@ const ARENA_FLASH_EVERY := 4.0   # the eyes flash every 4 s ...
 const ARENA_BLIND := 2.0         # ... and blind his enemies for 2 s
 var arena_center := Vector2.ZERO
 var rift_center := Vector2.ZERO
+var forest_center := Vector2.ZERO
 var arena := {}                  # {"owner": index, "victims": [indexes], "back": {index: position}}
 
 
@@ -3496,18 +3520,28 @@ func rift_spot() -> Vector2:
 	return arena_spot() + Vector2(0, (ARENA_HALF * 2 + 30) * TILE)
 
 
+## ASTRAT's Japanese forest: below Nexus's rift room.
+func forest_spot() -> Vector2:
+	return rift_spot() + Vector2(0, (ARENA_HALF * 2 + 30) * TILE)
+
+
 func arena_center_at(p: Vector2) -> Vector2:
 	var d := p - rift_center
 	if absf(d.x) < ARENA_HALF * TILE and absf(d.y) < ARENA_HALF * TILE:
 		return rift_center
+	var d2 := p - forest_center
+	if absf(d2.x) < ARENA_HALF * TILE and absf(d2.y) < ARENA_HALF * TILE:
+		return forest_center
 	return arena_center
 
 
 func _build_arena() -> void:
 	arena_center = arena_spot()
 	rift_center = rift_spot()
+	forest_center = forest_spot()
 	_build_arena_at(arena_center)
 	_build_arena_at(rift_center)
+	_build_arena_at(forest_center)
 
 
 func _build_arena_at(center: Vector2) -> void:
@@ -3535,7 +3569,7 @@ static func _arena_pillar(tx: int, ty: int) -> bool:
 
 ## Is this unit one of Assox's enemies inside his arena? (slowed)
 func arena_slowed(u) -> bool:
-	return not arena.is_empty() and not arena.get("rift", false) and u.team != arena.team and in_arena_pos(u.global_position)
+	return not arena.is_empty() and not arena.get("rift", false) and not arena.get("forest", false) and u.team != arena.team and in_arena_pos(u.global_position)
 
 
 func in_arena_pos(p: Vector2) -> bool:
@@ -3585,12 +3619,15 @@ func _update_arena() -> void:
 		return
 	arena.victims = arena.victims.filter(func(i): return i < units.size() and units[i].alive and not units[i].gone)
 	arena.flash -= get_process_delta_time()
-	if arena.flash <= 0 and not arena.get("rift", false):   # the eyes flash: everyone fighting Assox is blinded
+	if arena.flash <= 0 and not arena.get("rift", false) and not arena.get("forest", false):   # the eyes flash: everyone fighting Assox is blinded
 		arena.flash = ARENA_FLASH_EVERY
 		for i in arena.victims:
 			units[i].blind_t = maxf(units[i].blind_t, ARENA_BLIND)
 	var o = units[arena.owner] if arena.owner < units.size() else null
-	if o == null or not o.alive or o.gone or arena.victims.is_empty() or game_over:
+	if arena.get("forest", false):
+		arena.time -= get_process_delta_time()
+	var forest_over: bool = arena.get("forest", false) and (arena.time <= 0 or (o != null and o.wolf_t <= 0))
+	if o == null or not o.alive or o.gone or arena.victims.is_empty() or game_over or forest_over:
 		if arena.get("rift", false) and o != null and o.alive and not o.gone and arena.victims.is_empty():
 			o.skill2_cd *= (1.0 - RIFT_Q_CUT)   # NEXUS won the duel: Q comes back sooner
 		for i in arena.back:   # everyone still standing goes back to where they were
@@ -5318,3 +5355,115 @@ var fox_alert_t := 0.0
 
 func add_ping(p: Vector2, team: int) -> void:
 	zones.append([p, "foxalert", team, 2.0, 99.0])
+
+
+
+# ---------- ASTRAT kitsune: tail bind (F), nine-tails fire (Q), forest domain (X, X again = ally) ----------
+const BIND_RANGE := 330.0
+const BIND_DMG := 25
+const BIND_STUN := 1.5
+const NINE_R := 210.0
+const NINE_DMG := 45
+const NINE_MARK := 4.0
+const FOREST_REACH := 280.0
+const FOREST_TIME := 15.0
+
+
+## F: spectral tails grab the enemy in front of the kitsune (closest to the crosshair).
+func astrat_bind(u) -> void:
+	if together and not is_host:
+		return
+	var best = null
+	var bd := -1.0
+	for e in _enemies_in(u.global_position, u.team, BIND_RANGE):
+		var to: Vector2 = e.global_position - u.global_position
+		var dot: float = to.normalized().dot(u.aim_dir)
+		if dot > 0.7 and dot > bd and _can_see(u.global_position, e.global_position):
+			bd = dot
+			best = e
+	var end: Vector2 = best.global_position if best else u.global_position + u.aim_dir * BIND_RANGE
+	zones.append([u.global_position, "tailbind", u.team, 0.45, 99.0, units.find(u), end])
+	if best:
+		best.take_hit(BIND_DMG, u)
+		best.stun_t = maxf(best.stun_t, BIND_STUN)
+	on_ability_used(u)
+
+
+## Q (after gathering): a wide fire blast around the kitsune that hurts and marks enemies.
+func astrat_ninefire(u) -> void:
+	if together and not is_host:
+		return
+	if not u.alive or u.wolf_t <= 0:
+		return
+	zones.append([u.global_position, "ninefire", u.team, 0.6, 99.0])
+	for e in _enemies_in(u.global_position, u.team, NINE_R):
+		e.take_hit(NINE_DMG, u)
+		e.reveal_t = maxf(e.reveal_t, NINE_MARK)
+
+
+## X: the kitsune takes every enemy near her into the Japanese forest (true if it worked).
+func astrat_forest(u) -> bool:
+	if together and not is_host:
+		return false
+	if not arena.is_empty():
+		return false
+	var near := _enemies_in(u.global_position, u.team, FOREST_REACH)
+	if near.is_empty():
+		return false
+	var me_i := units.find(u)
+	arena = {"owner": me_i, "victims": [], "back": {}, "team": u.team, "flash": 99.0, "forest": true, "time": FOREST_TIME, "ally": false}
+	for v in [u] + near:
+		var i := units.find(v)
+		arena.back[i] = v.global_position
+		if v.carrying:
+			drop_flag(v.carrying, v.global_position)
+		v.velocity = Vector2.ZERO
+		v.knock = Vector2.ZERO
+		if v != u:
+			arena.victims.append(i)
+	zones.append([u.global_position, "ninefire", u.team, 0.6, 99.0])
+	u.global_position = forest_center + Vector2(-6 * TILE, 0)
+	for k in near.size():
+		near[k].global_position = forest_center + Vector2(6 * TILE, (k - (near.size() - 1) / 2.0) * 2.5 * TILE)
+	on_ability_used(u)
+	return true
+
+
+## Can this kitsune press X again to bring a teammate into her forest?
+func forest_ally_ready(u) -> bool:
+	return not arena.is_empty() and arena.get("forest", false) and not arena.get("ally", true) and arena.owner < units.size() and units[arena.owner] == u
+
+
+## X again: the closest teammate (not already inside) joins her in the forest.
+func astrat_ally(u) -> void:
+	if together and not is_host:
+		return
+	if not forest_ally_ready(u):
+		return
+	var best = null
+	var bd := INF
+	for t in units:
+		if t == u or t.team != u.team or not t.alive or t.gone or in_arena_pos(t.global_position):
+			continue
+		var d: float = t.global_position.distance_to(arena.back[arena.owner])
+		if d < bd:
+			bd = d
+			best = t
+	arena.ally = true
+	if best == null:
+		return
+	var i := units.find(best)
+	arena.back[i] = best.global_position
+	if best.carrying:
+		drop_flag(best.carrying, best.global_position)
+	best.velocity = Vector2.ZERO
+	best.global_position = u.global_position + Vector2(0, 2 * TILE)
+	if not _arena_free(best.global_position):
+		best.global_position = forest_center + Vector2(-6 * TILE, 2 * TILE)
+	zones.append([best.global_position, "ninefire", u.team, 0.4, 99.0])
+	on_ability_used(u)
+
+
+## Astrat's enemies inside her forest: thick mist and no mini-map.
+func in_forest_lost(u) -> bool:
+	return not arena.is_empty() and arena.get("forest", false) and u.team != arena.get("team", -1) and in_arena_pos(u.global_position) and arena_center_at(u.global_position) == forest_center

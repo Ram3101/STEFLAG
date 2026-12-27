@@ -212,11 +212,30 @@ func _show_modes(_btn: Button) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 16)
 	panel.add_child(col)
+	var top := HBoxContainer.new()   # title, and an X to close the board
+	col.add_child(top)
 	var title := Label.new()
 	title.text = "MORE MODES"
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
-	col.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var x_btn := Button.new()
+	x_btn.text = "X"
+	x_btn.custom_minimum_size = Vector2(52, 52)
+	x_btn.add_theme_font_size_override("font_size", 28)
+	x_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	x_btn.pressed.connect(func(): modes_board.visible = false)
+	top.add_child(x_btn)
+	# the mode cards scroll (mouse wheel or drag the bar) when there are more than fit
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(712, 360)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 16)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
 	for m in MODES:
 		if m.get("hidden", false):
 			continue
@@ -228,7 +247,7 @@ func _show_modes(_btn: Button) -> void:
 		cs.set_corner_radius_all(10)
 		cs.set_content_margin_all(16)
 		card.add_theme_stylebox_override("panel", cs)
-		col.add_child(card)
+		list.add_child(card)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 20)
 		card.add_child(row)

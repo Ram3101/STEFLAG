@@ -593,6 +593,12 @@ func _player_control() -> void:
 			elif ability == "steel":   # BASTION: steel wall
 				skill_cd = a.cd
 				game.bastion_wall(self)
+			elif ability == "fox":   # ASTRAT: mirage step, dash and leave a fox decoy
+				skill_cd = a.cd
+				if dir == Vector2.ZERO:
+					dash_dir = aim_dir
+				dash_t = a.time
+				game.astrat_decoy(self, dash_dir)
 			elif ability == "wolf" and wolf_t > 0:   # FENIR wolf: feral leap
 				skill_cd = LEAP_CD
 				_feral_leap()
@@ -635,6 +641,10 @@ func _player_control() -> void:
 					game.on_ability_used(self)
 			elif ability == "eyes":   # ASSOX: place the camera eye, then Q opens / closes its view
 				game.assox_camera_key(self)
+			elif ability == "fox":   # ASTRAT: foxfire ping
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 14.0)
+					game.astrat_foxfire(self)
 			elif ability == "wolf":   # FENIR: blood scent (human) / howl (wolf)
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 10.0)
@@ -734,7 +744,7 @@ func _player_control() -> void:
 			elif ability == "nature":   # NAYAR: the ancient grove
 				ult_kills = 0
 				game.nayar_grove(self)
-			elif ability == "wolf":   # FENIR: turn into the apex wolf
+			elif ability == "wolf" or ability == "fox":   # FENIR: apex wolf / ASTRAT: kitsune
 				if wolf_t <= 0:
 					ult_kills = 0
 					human_hp = hp
@@ -813,8 +823,8 @@ func _end_wolf() -> void:
 	wolf_t = 0.0
 	hp = clampi(human_hp, 1, MAX_HP)
 	rend_t = 0.0
-	skill_cd = Abilities.LIST["wolf"].cd
-	skill2_cd = Abilities.LIST["wolf"].cd2
+	skill_cd = Abilities.LIST[ability].cd if Abilities.LIST.has(ability) else 10.0
+	skill2_cd = Abilities.LIST[ability].get("cd2", 10.0) if Abilities.LIST.has(ability) else 10.0
 	game.add_blast(global_position)
 
 

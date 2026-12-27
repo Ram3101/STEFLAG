@@ -1201,6 +1201,19 @@ func _draw_skill_box() -> void:
 		var migu: bool = u.ability == "volt"
 		var nexus: bool = u.ability == "void"
 		var heza: bool = u.ability == "toxic"
+		var astrat: bool = u.ability == "fox"
+		for fz in zones:   # a teammate's foxfire found an enemy
+			if fz[1] == "foxalert" and fz[2] == u.team:
+				var ft := "FOXFIRE: ENEMY SPOTTED!"
+				var ff := ThemeDB.fallback_font
+				skill_box.draw_string_outline(ff, Vector2(0, -200), ft, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color.BLACK)
+				skill_box.draw_string(ff, Vector2(0, -200), ft, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.6, 0.2))
+				break
+		if astrat and u.wolf_t > 0:   # ASTRAT is the kitsune
+			var kt := "KITSUNE - click: claws"
+			var kf := ThemeDB.fallback_font
+			skill_box.draw_string_outline(kf, Vector2(0, -76), kt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(kf, Vector2(0, -76), kt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.6, 0.25))
 		if u.corrode_t > 0:   # HEZA's acid trap got me
 			var ctx2 := "CORRODED: +15%% damage taken, you are seen  %.1fs" % u.corrode_t
 			var cfn2 := ThemeDB.fallback_font
@@ -1253,8 +1266,8 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else a.f_name), (0.0 if (reel or heza) and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else a.cd, a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
-		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else (Color(0.55, 1.0, 0.3) if heza else Color(0.7, 0.95, 1.0))))))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else "wind"))))))))))))))))
+		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else (Color(0.55, 1.0, 0.3) if heza else (Color(1.0, 0.65, 0.2) if astrat else Color(0.7, 0.95, 1.0)))))))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), a.cd2, qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else "wind")))))))))))))))))
 		if heza:   # HEZA: 2 trap charges under F
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
@@ -1263,7 +1276,7 @@ func _draw_skill_box() -> void:
 		# X: air blast, charged by kills
 		var xr := Rect2(tw * 2 + 12, 0, tw, skill_box.size.y)
 		var xready: bool = u.ult_kills >= ULT_KILLS or u.orbs > 0
-		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else (Color(0.8, 0.45, 1.0) if nexus else (Color(0.5, 1.0, 0.3) if heza else Color(0.6, 1.0, 1.0))))))))))))))
+		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else (Color(0.8, 0.45, 1.0) if nexus else (Color(0.5, 1.0, 0.3) if heza else (Color(1.0, 0.55, 0.2) if astrat else Color(0.6, 1.0, 1.0)))))))))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * u.ult_kills / float(ULT_KILLS), xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
@@ -1290,6 +1303,10 @@ func _draw_skill_box() -> void:
 			for k in 3:
 				var filled: bool = u.orbs == 0 or k < u.orbs
 				skill_box.draw_circle(oc + Vector2(-8 + k * 8, (k % 2) * 4 - 2), 4, ocol if filled else Color(ocol, 0.25))
+		elif astrat:   # kitsune: a fox head
+			var fc := xr.position + Vector2(16, xr.size.y / 2)
+			var fcol := xc if xready else Color(0.6, 0.6, 0.6)
+			skill_box.draw_colored_polygon(PackedVector2Array([fc + Vector2(-9, -9), fc + Vector2(-4, -3), fc + Vector2(4, -3), fc + Vector2(9, -9), fc + Vector2(8, 2), fc + Vector2(0, 9), fc + Vector2(-8, 2)]), fcol)
 		elif heza:   # biohazard: the three-ring hazard sign, + bonus kills
 			var hc := xr.position + Vector2(16, xr.size.y / 2)
 			var hcol := xc if xready else Color(0.6, 0.6, 0.6)
@@ -1459,6 +1476,14 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		skill_box.draw_line(ic + Vector2(-11, -6), ic + Vector2(-11, 8), ic_col, 3)
 		skill_box.draw_line(ic + Vector2(11, -6), ic + Vector2(11, 8), ic_col, 3)
 		skill_box.draw_polyline(PackedVector2Array([ic + Vector2(-11, -2), ic + Vector2(-5, 2), ic + Vector2(0, -3), ic + Vector2(5, 2), ic + Vector2(11, -2)]), ic_col, 2)
+	elif icon == "fox":   # ASTRAT's mirage step: an arrow and a fox ghost behind it
+		skill_box.draw_line(ic + Vector2(-2, 0), ic + Vector2(11, 0), ic_col, 3)
+		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(12, 0), ic + Vector2(6, -5), ic + Vector2(6, 5)]), ic_col)
+		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(-12, -7), ic + Vector2(-9, -2), ic + Vector2(-5, -7), ic + Vector2(-5, 3), ic + Vector2(-9, 7), ic + Vector2(-13, 3)]), Color(ic_col, 0.55))
+	elif icon == "foxfire":   # ASTRAT's foxfire: a flame
+		skill_box.draw_circle(ic + Vector2(0, 3), 7, ic_col)
+		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(-6, 1), ic + Vector2(0, -12), ic + Vector2(6, 1)]), ic_col)
+		skill_box.draw_circle(ic + Vector2(0, 4), 3, Color(1, 1, 0.7))
 	elif icon == "toxic":   # HEZA's acid trap: a plate with a green drop
 		skill_box.draw_rect(Rect2(ic + Vector2(-11, 5), Vector2(22, 5)), ic_col)
 		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(0, -11), ic + Vector2(6, 0), ic + Vector2(0, 4), ic + Vector2(-6, 0)]), ic_col)
@@ -2831,6 +2856,8 @@ func zone_radius(kind: String) -> float:
 		return BH_R
 	if kind == "miasma":
 		return MIASMA_R
+	if kind == "foxfire":
+		return FOX_SCAN_R
 	if kind == "acid":
 		return ACID_TRIGGER
 	if kind == "acidburst":
@@ -2880,7 +2907,10 @@ func _update_zones(delta: float) -> void:
 					z[4] = PING_EVERY
 					_ping_sweep(z[0], z[2])
 				continue
-			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear" or z[1] == "blackhole" or z[1] == "acidburst":
+			if z[1] == "mute" or z[1] == "glitch" or z[1] == "anchor" or z[1] == "well" or z[1] == "damp" or z[1] == "orb" or z[1] == "shear" or z[1] == "blackhole" or z[1] == "acidburst" or z[1] == "foxalert":
+				continue
+			if z[1] == "foxfire":
+				_foxfire_tick(z, delta)
 				continue
 			if z[1] == "miasma" or z[1] == "acid" or z[1] == "biohazard":
 				_heza_zone(z)
@@ -2952,6 +2982,9 @@ func _draw_zones() -> void:
 		elif z[1] == "portal":   # NEXUS's portal: a purple ring
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.1, 0.5, 0.6))
 			fx_layer.draw_arc(z[0], r, t * 3.0, t * 3.0 + 5.0, 16, Color(0.8, 0.5, 1.0), 3)
+		elif z[1] == "foxfire":   # ASTRAT's fox spirit flame
+			fx_layer.draw_circle(z[0], 10, Color(1.0, 0.6, 0.2, 0.9))
+			fx_layer.draw_arc(z[0], FOX_SCAN_R, 0, TAU, 32, Color(1.0, 0.6, 0.2, 0.35), 2)
 		elif z[1] == "miasma" or z[1] == "biohazard" or z[1] == "acidburst":   # HEZA: green toxic gas
 			var hr: float = z[6] if z[1] == "biohazard" else r
 			fx_layer.draw_circle(z[0], hr, Color(0.35, 0.85, 0.2, 0.35 * a))
@@ -3132,6 +3165,8 @@ func _update_critters(delta: float) -> void:
 		if c[1] == "wire":   # MIGU's electric wire: waits for an enemy to walk through
 			_wire_tick(c)
 			continue
+		if c[1] == "foxdecoy":   # ASTRAT's fox decoy just stands there
+			continue
 		if c[1] == "siphon" or c[1] == "camera" or c[1] == "clone":   # ASSOX's eyes and ANNIE's clones stay where they are
 			_eye_tick(c)
 			continue
@@ -3185,7 +3220,7 @@ func hit_critter(p: Vector2, h: float, team: int, dmg: int, shooter = null) -> b
 	for c in critters:
 		if c[1] == "camera" and not c[7]:
 			continue   # a closed camera is hidden
-		var top := 2.2 if (c[1] == "siphon" or c[1] == "camera" or c[1] == "clone" or c[1] == "decoy") else 1.0
+		var top := 2.2 if (c[1] == "siphon" or c[1] == "camera" or c[1] == "clone" or c[1] == "decoy" or c[1] == "foxdecoy") else 1.0
 		if h > top:
 			continue
 		if c[1] == "wire":   # the wire can be shot anywhere along it
@@ -3342,7 +3377,7 @@ func nearest_decoy(u, max_dist: float):
 	var best = null
 	var bd := max_dist
 	for c in critters:
-		if (c[1] == "clone" or c[1] == "decoy") and c[2] != u.team and c[3] > 0:
+		if (c[1] == "clone" or c[1] == "decoy" or c[1] == "foxdecoy") and c[2] != u.team and c[3] > 0:
 			var d: float = u.global_position.distance_to(c[0])
 			if d < bd and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(u.global_position, c[0], 2)).is_empty():
 				bd = d
@@ -5237,3 +5272,49 @@ func _heza_zone(z: Array) -> void:
 					e.reveal_t = maxf(e.reveal_t, CORRODE_TIME)
 				z[1] = "acidburst"
 				z[3] = 0.6
+
+
+
+# ---------- ASTRAT: mirage step (F), foxfire ping (Q), kitsune (X uses the wolf form code) ----------
+const FOX_DECOY_LIFE := 8.0
+const FOX_DECOY_HP := 40
+const FOX_SPEED := 420.0        # px/s, the spirit flies through walls
+const FOX_LIFE := 1.6           # about 670 px
+const FOX_SCAN_R := 180.0
+const FOX_MARK := 3.0           # marked (seen by her team) this long
+
+
+## F: a glowing fox decoy where she was, facing back the way she came.
+## [position, "foxdecoy", team, hp, owner index, tick, life, look angle, -1]
+func astrat_decoy(u, dash: Vector2) -> void:
+	if together and not is_host:
+		return
+	var i := units.find(u)
+	critters = critters.filter(func(c): return not (c[1] == "foxdecoy" and c[4] == i))
+	critters.append([u.global_position, "foxdecoy", u.team, FOX_DECOY_HP, i, 0.0, FOX_DECOY_LIFE, (-dash).angle(), -1])
+	on_ability_used(u)
+
+
+## Q: the fox spirit flame. [position, "foxfire", team, time left, tick, owner, direction, found someone]
+func astrat_foxfire(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([u.global_position + u.aim_dir * 30.0, "foxfire", u.team, FOX_LIFE, 0.0, units.find(u), u.aim_dir, false])
+	on_ability_used(u)
+
+
+func _foxfire_tick(z: Array, delta: float) -> void:
+	z[0] += z[6] * FOX_SPEED * delta
+	for e in _enemies_in(z[0], z[2], FOX_SCAN_R):
+		e.reveal_t = maxf(e.reveal_t, FOX_MARK)
+		if not z[7]:
+			z[7] = true
+			add_ping(z[0], z[2])
+
+
+## Everyone on this team: "the foxfire found an enemy" (works for friends online too).
+var fox_alert_t := 0.0
+
+
+func add_ping(p: Vector2, team: int) -> void:
+	zones.append([p, "foxalert", team, 2.0, 99.0])

@@ -21,6 +21,8 @@ const RioModel = preload("res://scripts/rio_model.gd")
 const MiguModel = preload("res://scripts/migu_model.gd")
 const NexusModel = preload("res://scripts/nexus_model.gd")
 const HezaModel = preload("res://scripts/heza_model.gd")
+const AstratModel = preload("res://scripts/astrat_model.gd")
+const AstratFoxModel = preload("res://scripts/astrat_fox_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -374,6 +376,8 @@ func refresh() -> void:
 		var ch: String = Abilities.char_of(u.ability, u.board_name)
 		if ch == "wolf" and u.wolf_t > 0:
 			ch = "wolf_form"   # FENIR turned into the wolf
+		elif ch == "fox" and u.wolf_t > 0:
+			ch = "fox_form"    # ASTRAT turned into the kitsune
 		if d.char != ch:   # character color on the helmet
 			d.char = ch
 			d.helmet.material_override = _mat(Abilities.LIST.get(ch, Abilities.LIST["wolf"]).color)
@@ -856,6 +860,14 @@ func _refresh_zones() -> void:
 			cloud.scale = Vector3(0.35, 0.04, 0.35)
 			cloud.position.y = 0.03
 			cm.albedo_color = Color(0.45, 1.0, 0.25, 0.75)
+		elif z[1] == "foxalert":   # only a HUD message
+			root.visible = false
+			continue
+		elif z[1] == "foxfire":   # ASTRAT's fox spirit flame: a bright orange flame at head height
+			var fw: float = 0.3 + 0.05 * sin(Time.get_ticks_msec() / 60.0)
+			cloud.scale = Vector3(fw, fw * 1.5, fw)
+			cloud.position.y = 1.0
+			cm.albedo_color = Color(1.0, 0.6, 0.15, 0.9)
 		elif z[1] == "acidburst":   # the trap goes off: a green splash
 			var ak: float = 1.0 - z[3] / 0.6
 			cloud.scale = Vector3.ONE * (0.5 + ak * r)
@@ -1286,6 +1298,18 @@ func _make_critter(kind: String) -> Node3D:
 	var eye := _mat(Color(0.05, 0.05, 0.05))
 	var glow := _nglow(Color(0.45, 1.0, 0.4), 0.6)
 	match kind:
+		"foxdecoy":   # ASTRAT's decoy: a glowing see-through kitsune
+			var fm = AstratFoxModel.new()
+			fm.scale = Vector3.ONE * 0.75
+			fm.rotation_degrees.y = 90
+			body.add_child(fm)
+			fm.animate(0.016, 0.0, false)
+			var gm := _nglow(Color(1.0, 0.6, 0.2), 1.2)
+			gm.albedo_color = Color(1.0, 0.7, 0.3, 0.55)
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			for mi in fm.find_children("*", "MeshInstance3D", true, false):
+				mi.material_override = gm
+			_merge_parts(fm)
 		"clone", "decoy":   # ANNIE's clone and ghostly decoys: look just like her
 			var am = AnnieModel.new()
 			am.scale = Vector3.ONE * 0.55
@@ -1417,6 +1441,10 @@ func _refresh_critters() -> void:
 			var bmi: MeshInstance3D = body.get_node("Beam")
 			bmi.scale = Vector3(hl * 2.0, 1.0 + 0.6 * absf(sin(t * 18.0)), 1.0)
 			continue
+		if c[1] == "foxdecoy":   # faces back the way Astrat came
+			n.get_child(1).visible = false
+			body.rotation.y = -float(c[7])
+			continue
 		if c[1] == "clone":   # stands still, looking where Annie looked
 			n.get_child(1).visible = false
 			body.rotation.y = -float(c[7])
@@ -1480,7 +1508,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel}
 
 
 ## Swap the plain capsule for the character's model (and back).
@@ -1494,7 +1522,7 @@ func _set_kai(d: Dictionary, u, ch: String) -> void:
 		d.kai = null
 	if on:
 		var k: Node3D = MODELS[ch].new()
-		k.scale = Vector3.ONE * (0.6 if ch == "wolf_form" else 0.55)
+		k.scale = Vector3.ONE * (0.6 if ch == "wolf_form" else (0.75 if ch == "fox_form" else 0.55))
 		k.rotation_degrees.y = 90   # the model faces +Z, the game faces +X
 		d.root.add_child(k)
 		_lighten(k, 0.0)

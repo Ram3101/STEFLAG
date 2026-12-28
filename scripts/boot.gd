@@ -4,7 +4,7 @@ extends Control
 ## Then it opens the account screen.
 
 ## The version built into this .exe. Every update makes this number bigger.
-const BUILD := 120
+const BUILD := 121
 const BASE_URL := "https://raw.githubusercontent.com/Ram3101/STEFLAG/main/download/"
 const PACK_PATH := "user://update.pck"
 const VERSION_PATH := "user://update_version.txt"
@@ -12,6 +12,7 @@ const VERSION_PATH := "user://update_version.txt"
 var status: Label
 var http := HTTPRequest.new()
 var remote := 0
+var downloaded := false
 
 
 func _ready() -> void:
@@ -32,7 +33,7 @@ func _ready() -> void:
 	status.size = Vector2(1280, 120)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.add_theme_font_size_override("font_size", 28)
-	status.text = "Checking for updates ..."
+	status.text = ""   # nothing is shown unless there really is an update to download
 	add_child(status)
 
 	# The browser version is always the newest: nothing to update.
@@ -83,6 +84,7 @@ func _on_pack(result: int, code: int, _h, _body) -> void:
 		var f := FileAccess.open(VERSION_PATH, FileAccess.WRITE)
 		f.store_string(str(remote))
 		f.close()
+		downloaded = true
 	else:
 		DirAccess.remove_absolute(PACK_PATH + ".part")
 	_start_game()
@@ -91,7 +93,7 @@ func _on_pack(result: int, code: int, _h, _body) -> void:
 func _start_game() -> void:
 	# Use the downloaded update if it is newer than this .exe.
 	if _installed() > BUILD:
-		if ProjectSettings.load_resource_pack(PACK_PATH, true):
+		if ProjectSettings.load_resource_pack(PACK_PATH, true) and downloaded:
 			status.text = "Updated!"
 	# Window / taskbar icon: the game logo (also comes with updates).
 	var icon = load("res://logo.png")

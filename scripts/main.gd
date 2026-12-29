@@ -1562,9 +1562,9 @@ func _draw_gun_box() -> void:
 		gun_box.draw_rect(r0, Color(0.6, 0.9, 1.0), false, 2)
 		gun_box.draw_string(f, Vector2(10, 23), "SWORD  -  click to swing", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 		return
-	var ids := [Guns.my_big(), Guns.my_small()]
-	var w := gun_box.size.x / 2.0 - 3
-	for i in 2:
+	var ids := [Guns.my_big(), Guns.my_small(), "knife"]
+	var w := (gun_box.size.x - 12) / 3.0
+	for i in 3:
 		var r := Rect2(i * (w + 6), 0, w, gun_box.size.y)
 		var on: bool = Unit.gun_slot == i
 		gun_box.draw_rect(r, Color(0, 0, 0, 0.7 if on else 0.45))
@@ -1760,7 +1760,7 @@ func _update_view() -> void:
 	var me_s = _local_unit()
 	var was := scoped
 	scoped = lock and me_s != null and me_s.alive and me_s.sub_t <= 0 and spectate_target() == null \
-			and Guns.get_gun(Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small()).get("scope", false) \
+			and Guns.get_gun(Guns.slot_gun(Unit.gun_slot)).get("scope", false) \
 			and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if was != scoped:
 		crosshair.queue_redraw()
@@ -1797,9 +1797,11 @@ func _input(event: InputEvent) -> void:
 				Unit.gun_slot = 0
 			elif event.physical_keycode == KEY_2:
 				Unit.gun_slot = 1
+			elif event.physical_keycode == KEY_3:
+				Unit.gun_slot = 2
 		if event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 				and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-			Unit.gun_slot = 1 - Unit.gun_slot
+			Unit.gun_slot = (Unit.gun_slot + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else 2)) % 3
 	if event is InputEventMouseButton and event.pressed and spectate_target() != null:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			spec_idx += 1
@@ -2267,8 +2269,8 @@ func _build_hud() -> void:
 	layer.add_child(skill_box)
 	# your two guns, above the skills: 1 big, 2 small (the one in your hands is lit)
 	gun_box = Control.new()
-	gun_box.position = Vector2(COLS * TILE - 290, ROWS * TILE - 118)
-	gun_box.size = Vector2(278, 34)
+	gun_box.position = Vector2(COLS * TILE - 380, ROWS * TILE - 118)
+	gun_box.size = Vector2(368, 34)
 	gun_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gun_box.draw.connect(_draw_gun_box)
 	layer.add_child(gun_box)
@@ -4726,7 +4728,7 @@ func _update_help(ab: String) -> void:
 	if swd:   # SWORDSMAN: no guns, no skills
 		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   Esc menu"
 	elif my_ab.get("keys", false):
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
 		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):

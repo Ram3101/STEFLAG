@@ -357,7 +357,7 @@ func refresh() -> void:
 	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else 80.0, minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
 	if vm_gun:
 		vm_gun.visible = false   # old placeholder; the real gun model is below
-		var gid: String = "sword" if game.swd else (Guns.my_big() if Unit.gun_slot == 0 else Guns.my_small())
+		var gid: String = "sword" if game.swd else Guns.slot_gun(Unit.gun_slot)
 		if gid != vm_id:   # switched gun (1 / 2 / mouse wheel): build the new model
 			vm_id = gid
 			if vm_model:
@@ -375,6 +375,9 @@ func refresh() -> void:
 			else:
 				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
 			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
+			if gid == "knife" and me2:   # the knife jabs forward on click
+				var kj: float = clampf(me2.claw_t / 0.25, 0.0, 1.0)
+				vm_model.position = Vector3(0.2 - kj * 0.08, -0.2 + kj * 0.05, -0.36 - kj * 0.18)
 			if game.swd:   # SWORDSMAN: the sword swings across on click
 				var sw: float = clampf(me2.claw_t / 0.25, 0.0, 1.0) if me2 else 0.0
 				vm_model.position = Vector3(0.22 - sw * 0.25, -0.2 + sw * 0.06, -0.4)

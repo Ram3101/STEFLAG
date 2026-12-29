@@ -70,6 +70,14 @@ func _build(id: String) -> void:
 			box(Vector3(0.16, 0.03, 0.035), Vector3(0, 0, -0.1), _m(Color(0.75, 0.6, 0.25), 0.8, 0.3))
 			tube(0.017, 0.16, Vector3(0, 0, 0.0), grip)
 			tube(0.024, 0.03, Vector3(0, 0, 0.09), _m(Color(0.75, 0.6, 0.25), 0.8, 0.3))
+		"knife":   # combat knife: dark blade along -Z, red edge line, black grip
+			glow.albedo_color = Color(1.0, 0.3, 0.25)
+			var kb := _m(Color(0.78, 0.8, 0.84), 0.3, 0.35)
+			box(Vector3(0.012, 0.05, 0.24), Vector3(0, 0.005, -0.18), kb)
+			box(Vector3(0.01, 0.025, 0.06), Vector3(0, 0.02, -0.32), kb, Vector3(0.5, 0, 0))   # tip
+			box(Vector3(0.003, 0.006, 0.18), Vector3(0, -0.018, -0.16), glow)
+			box(Vector3(0.06, 0.016, 0.022), Vector3(0, 0, -0.055), dark)   # guard
+			tube(0.016, 0.1, Vector3(0, 0, 0.0), grip)
 		"spark":   # compact pistol with a cyan sight line
 			glow.albedo_color = Color(0.3, 0.95, 1.0)
 			box(Vector3(0.035, 0.045, 0.2), Vector3(0, 0.07, -0.06), grey)

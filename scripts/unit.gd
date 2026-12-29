@@ -220,7 +220,7 @@ var armor := 0.0      # BRUNO's shields: extra HP lost before real HP (50 per sh
 const ARMOR_MAX := 200.0
 var ghost_t := 0.0
 var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GUN board)
-static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2)
+static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2), 2 = knife (key 3)
 var sub_t := 0.0         # KIFF's F: under the ground (seconds left)
 var trail_t := 0.0
 const SUB_SPEED := 1.15
@@ -495,7 +495,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"skill": k.call(KEY_F),
 		"ult": k.call(KEY_X),
 		"pitch": fps_pitch if fps else 0.0,
-		"gun": Guns.my_big() if gun_slot == 0 else Guns.my_small(),
+		"gun": Guns.slot_gun(gun_slot),
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -549,7 +549,7 @@ func _player_control() -> void:
 		energy = minf(energy + delta / REFILL_TIME, 1.0)
 		if energy >= 1.0:
 			tired = false
-	if is_player and Guns.LIST.has(inp.get("gun", "")):
+	if is_player and (Guns.LIST.has(inp.get("gun", "")) or inp.get("gun", "") == "knife"):
 		cur_gun = inp.gun
 	velocity = dir * speed * Guns.get_gun(cur_gun).move * (RUN_BOOST if running else (CROUCH_SPEED if crouching else 1.0))
 	if dir != Vector2.ZERO:
@@ -866,6 +866,10 @@ func _player_control() -> void:
 		if inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and lock_t <= 0:
 			fire_cd = game.SWORD_CD * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 			_sword_swing()
+	elif cur_gun == "knife":   # the knife: a stab in front
+		if inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and lock_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
+			fire_cd = 1.0 / Guns.KNIFE.rate * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
+			_knife_stab()
 	elif inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 		var g: Dictionary = Guns.get_gun(cur_gun)
 		var spread: float = g.spread
@@ -889,6 +893,24 @@ func _sword_swing() -> void:
 		if u.team != team and u.alive and to.length() < game.SWORD_RANGE and (to.length() < 30.0 or to.normalized().dot(aim_dir) > 0.3):
 			u.take_hit(game.SWORD_DMG, self)
 	game.hit_critter(global_position + aim_dir * 50.0, 0.6, team, game.SWORD_DMG)
+
+
+## The knife: hits the closest enemy right in front of me.
+func _knife_stab() -> void:
+	if charge_t > 0 or game.cam_open(self):
+		return
+	claw_t = 0.25
+	var best = null
+	var bd: float = Guns.KNIFE.range
+	for u in game.units:
+		var to: Vector2 = u.global_position - global_position
+		if u.team != team and u.alive and not u.gone and to.length() < bd and (to.length() < 25.0 or to.normalized().dot(aim_dir) > 0.5):
+			best = u
+			bd = to.length()
+	if best:
+		best.take_hit(int(Guns.KNIFE.dmg), self)
+	else:
+		game.hit_critter(global_position + aim_dir * 40.0, 0.6, team, int(Guns.KNIFE.dmg))
 
 
 ## FENIR turns back into a human (the wolf lost all its HP).

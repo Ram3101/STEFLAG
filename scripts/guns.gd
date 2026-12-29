@@ -38,8 +38,22 @@ static var _big := ""
 static var _for := "x"   # account the saved guns belong to
 
 
+## The knife (key 3): every player has it. Click = stab in front of you. Walk faster with it out.
+const KNIFE := {"name": "KNIFE", "slot": "melee", "type": "MELEE", "dmg": 50, "rate": 1.6, "move": 1.15, "len": 0.12,
+		"range": 75.0, "info": "50 dmg stab, walk faster"}
+
+
 static func get_gun(id: String) -> Dictionary:
+	if id == "knife":
+		return KNIFE
 	return LIST.get(id, LIST["standard"])
+
+
+## What I hold in slot 0 (big gun, key 1), 1 (small gun, key 2) or 2 (knife, key 3).
+static func slot_gun(slot: int) -> String:
+	if slot == 2:
+		return "knife"
+	return my_big() if slot == 0 else my_small()
 
 
 ## The guns I carry (saved with my account).

@@ -132,6 +132,13 @@ var vm_roll := 0.0
 var vm_last_cd := 0.0
 var vm_last_claw := 0.0
 var vm_alt := false        # knife: stab or slash
+var vm_scy := false        # holding the DEATH SCYTHE knife skin
+var vm_swing := 0.0        # scythe swing time left
+var vm_hk := 1.0           # hand size fix when the model is scaled
+const SCY_SWING := 0.55
+const SCY_SCALE := 0.85
+const SCY_POS := Vector3(0.26, -0.42, -0.42)
+const SCY_ROT := Vector3(0.95, 0.42, PI - 0.18)   # shaft leaning up, blade on top facing forward
 var vm_flash: MeshInstance3D = null
 var vm_magn: Node3D = null
 var vm_mag_home := Vector3.ZERO
@@ -375,10 +382,11 @@ func refresh() -> void:
 			if vm_model:
 				vm_model.queue_free()
 			vm_model = GunModel.make(gid, gsk, gbd)
-			_vm_hands(vm_model, gid)
+			vm_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) == "scythe"
 			vm_model.position = Vector3(0.19, -0.19, -0.36)
-			vm_model.scale = Vector3.ONE * 0.8
-			vm_model.rotation = Vector3(0.03, 0.06, 0)
+			vm_model.scale = Vector3.ONE * (SCY_SCALE if vm_scy else 0.8)
+			vm_model.rotation = SCY_ROT if vm_scy else Vector3(0.03, 0.06, 0)
+			_vm_hands(vm_model, gid, vm_scy)
 			cam.add_child(vm_model)
 			vm_kick = 0.0
 		if vm_model:   # recoil on every shot, a reload with a magazine swap, knife stab / slash
@@ -390,6 +398,7 @@ func refresh() -> void:
 					vm_roll = randf_range(-1.0, 1.0)
 				if me2.claw_t > vm_last_claw + 0.05:   # a new stab: alternate stab and slash
 					vm_alt = not vm_alt
+					vm_swing = SCY_SWING
 				vm_last_cd = me2.fire_cd
 				vm_last_claw = me2.claw_t
 			vm_shot = maxf(vm_shot - dt * 11.0, 0.0)
@@ -417,7 +426,18 @@ func refresh() -> void:
 					var f2: float = 1.0 - clampf((ph - 0.45) / 0.27, 0.0, 1.0)
 					mag.position = vm_mag_home + Vector3(-0.05 * f2, -0.28 * f2, 0.0)
 					mag.rotation = Vector3(0, 0, -0.4 * f2)
-			if gid == "knife" and me2:   # the knife: stab (pull back, thrust) and slash (swing across), one after the other
+			vm_swing = maxf(vm_swing - dt, 0.0)
+			if gid == "knife" and vm_scy:   # DEATH SCYTHE: held upright in both hands, big overhead swing down
+				var k2: float = 1.0 - vm_swing / SCY_SWING if vm_swing > 0 else 0.0
+				var up: float = _ease_out(clampf(k2 / 0.28, 0.0, 1.0))                 # wind up: raise it high
+				var down: float = _ease_in(clampf((k2 - 0.28) / 0.22, 0.0, 1.0))      # strike: fast swing down
+				var back: float = _ease_out(clampf((k2 - 0.62) / 0.38, 0.0, 1.0))     # recover
+				var hit: float = down * (1.0 - back)
+				var lift: float = up * (1.0 - down)
+				vm_model.position = SCY_POS + Vector3(0.04 * lift - 0.2 * hit, 0.14 * lift + 0.04 * hit, 0.08 * lift - 0.1 * hit)
+				vm_model.rotation = SCY_ROT + Vector3(0.55 * lift - 1.05 * hit, 0.1 * lift - 0.4 * hit, -0.12 * lift + 0.3 * hit)
+				vm_model.position.y += sin(t * 2.0) * 0.004   # breathing
+			elif gid == "knife" and me2:   # the knife: stab (pull back, thrust) and slash (swing across), one after the other
 				var k: float = 1.0 - clampf(me2.claw_t / 0.25, 0.0, 1.0)   # 0 -> 1 over the attack
 				if me2.claw_t <= 0:
 					k = 0.0
@@ -4228,7 +4248,15 @@ func _vm_mag() -> Node3D:
 ## First-person hands: gloves on the gun (right hand on the grip, left hand under the front)
 ## or one hand on the knife handle, with sleeves going back toward the camera.
 ## They are children of the gun model, so they move with every animation.
-func _vm_hands(g: Node3D, gid: String) -> void:
+func _ease_in(x: float) -> float:
+	return x * x * x
+
+
+func _ease_out(x: float) -> float:
+	return 1.0 - pow(1.0 - x, 3.0)
+
+
+func _vm_hands(g: Node3D, gid: String, scy := false) -> void:
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
 	for m in g.get_children():
@@ -4241,6 +4269,12 @@ func _vm_hands(g: Node3D, gid: String) -> void:
 	var glove := _mat(Color(0.13, 0.13, 0.15))
 	var sleeve := _mat(Color(0.2, 0.24, 0.3))
 	var cuff := _mat(Color(0.75, 0.55, 0.4))
+	vm_hk = 0.8 / SCY_SCALE if scy else 1.0
+	if scy:   # both hands on the shaft, arms back to the camera (turned into the scythe's own space)
+		var inv: Basis = Basis.from_euler(SCY_ROT).inverse()
+		_vm_hand(g, Vector3(0, 0, 0.04), inv * Vector3(0.08, -0.32, 0.36) / SCY_SCALE, glove, sleeve, cuff, 0.0)
+		_vm_hand(g, Vector3(0, 0.006, -0.3), inv * Vector3(-0.24, -0.3, 0.42) / SCY_SCALE, glove, sleeve, cuff, 1.0)
+		return
 	if gid == "knife" or gid == "sword":
 		var hp := Vector3(0, lo.y + H * 0.45, hi.z - minf(L * 0.12, 0.05))
 		_vm_hand(g, hp, Vector3(0.05, -0.32, 0.38), glove, sleeve, cuff, 0.0)
@@ -4258,22 +4292,22 @@ func _vm_hand(g: Node3D, p: Vector3, arm: Vector3, glove: Material, sleeve: Mate
 	# the fist around the gun
 	var fist := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.042, 0.046, 0.05)
+	bm.size = Vector3(0.042, 0.046, 0.05) * vm_hk
 	fist.mesh = bm
 	fist.material_override = glove
 	fist.position = p
 	g.add_child(fist)
 	var thumb := MeshInstance3D.new()
 	var tm := BoxMesh.new()
-	tm.size = Vector3(0.016, 0.016, 0.04)
+	tm.size = Vector3(0.016, 0.016, 0.04) * vm_hk
 	thumb.mesh = tm
 	thumb.material_override = glove
-	thumb.position = p + Vector3(0.022 * (1.0 - 2.0 * left), 0.022, -0.018)
+	thumb.position = p + Vector3(0.022 * (1.0 - 2.0 * left), 0.022, -0.018) * vm_hk
 	g.add_child(thumb)
 	# wrist + sleeve going back to the camera
 	var w: Vector3 = p + arm * 0.18
-	_vm_limb(g, p + arm * 0.06, w, 0.022, cuff)
-	_vm_limb(g, w, p + arm, 0.034, sleeve)
+	_vm_limb(g, p + arm * 0.06, w, 0.022 * vm_hk, cuff)
+	_vm_limb(g, w, p + arm, 0.034 * vm_hk, sleeve)
 
 
 func _vm_limb(g: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:

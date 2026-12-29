@@ -340,7 +340,7 @@ func _unit_node(u) -> Dictionary:
 	world.add_child(root)
 	world.add_child(label)
 	var d := {"root": root, "label": label, "helmet": helmet, "char": "", "body": body, "gun": gun,
-			"kai": null, "held": null, "held_id": "", "ring": null, "prev": u.global_position, "speed": 0.0}
+			"kai": null, "held": null, "held_id": "", "held_base": Transform3D(), "held_flash": null, "held_scy": false, "ring": null, "prev": u.global_position, "speed": 0.0}
 	unit_nodes[u] = d
 	return d
 
@@ -498,6 +498,8 @@ func refresh() -> void:
 			if not far:
 				d.kai.animate(dt, d.speed, u.dash_t > 0, u.crouching)
 			_update_held(d, u, ch)
+			if not far:
+				_anim_held(d, u, ch, dt)
 		d.prev = u.global_position
 		d.root.position = _to3(u.global_position, u.jump_h())
 		d.body.scale.y = 0.7 if u.crouching else 1.0
@@ -1831,6 +1833,89 @@ func _update_held(d: Dictionary, u, ch: String) -> void:
 	d.kai.arms[1][1].add_child(w)
 	d.held = w
 	d.held_id = gid + "/" + gsk + "/" + gbd
+	d.held_base = w.transform
+	d.held_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) == "scythe"
+	# muzzle flash at the front of their gun
+	var lo := 0.0
+	for m in w.get_children():
+		if m is MeshInstance3D and m.mesh:
+			lo = minf(lo, (m.transform * m.mesh.get_aabb()).position.z)
+	var fl := MeshInstance3D.new()
+	var qm := SphereMesh.new()
+	qm.radius = 0.09
+	qm.height = 0.18
+	qm.radial_segments = 6
+	qm.rings = 3
+	fl.mesh = qm
+	fl.material_override = _glow(Color(1.0, 0.85, 0.4))
+	fl.position = Vector3(0, 0.04, lo - 0.05)
+	fl.visible = false
+	w.add_child(fl)
+	d.held_flash = fl
+
+
+## Other soldiers' weapon animations (everyone sees them): recoil + flash on each shot,
+## the reload (gun down to the chest, left hand on it), knife stab / slash, scythe overhead swing.
+func _anim_held(d: Dictionary, u, ch: String, dt: float) -> void:
+	if ch == "wolf_form" or ch == "fox_form" or d.held == null or not is_instance_valid(d.held):
+		return
+	var arms: Array = d.kai.arms
+	if arms.size() < 2:
+		return
+	var gid: String = "sword" if game.swd else u.cur_gun
+	var melee: bool = gid == "knife" or gid == "sword"
+	if u.fire_cd > d.get("last_cd", 0.0) + 0.01 and not melee:
+		d.shot = 1.0
+	d.last_cd = u.fire_cd
+	if u.claw_t > d.get("last_claw", 0.0) + 0.05:
+		d.alt = not d.get("alt", false)
+		d.swing = SCY_SWING
+	d.last_claw = u.claw_t
+	d.shot = maxf(d.get("shot", 0.0) - dt * 9.0, 0.0)
+	d.swing = maxf(d.get("swing", 0.0) - dt, 0.0)
+	var sh: Node3D = arms[1][0]
+	var el: Node3D = arms[1][1]
+	var w: Node3D = d.held
+	w.transform = d.held_base
+	var kk: float = d.shot * d.shot
+	if kk > 0:   # recoil: the arm kicks up, the gun jumps back
+		sh.rotation_degrees.x -= 16.0 * kk
+		sh.rotation_degrees.y += 4.0 * kk
+		w.position += w.basis.z * 0.12 * kk
+	d.held_flash.visible = d.shot > 0.6
+	if d.held_flash.visible:
+		d.held_flash.scale = Vector3.ONE * randf_range(0.8, 1.4)
+	if u.reload_t > 0 and Guns.LIST.has(gid):   # reload: gun comes down to the chest and tilts, left hand on it
+		var ph: float = clampf(1.0 - u.reload_t / Guns.reload_time(gid), 0.0, 1.0)
+		var r: float = clampf(ph / 0.2, 0.0, 1.0) * clampf((1.0 - ph) / 0.15, 0.0, 1.0)
+		var slap: float = sin(clampf((ph - 0.6) / 0.25, 0.0, 1.0) * PI)
+		sh.rotation_degrees.x += 38.0 * r
+		sh.rotation_degrees.y -= 25.0 * r
+		el.rotation_degrees.x -= 15.0 * r
+		w.rotate_object_local(Vector3(0, 0, 1), 1.1 * r)
+		w.rotate_object_local(Vector3(1, 0, 0), -0.35 * r - 0.25 * slap)
+		arms[0][0].rotation_degrees = Vector3(-55.0 * r - 10.0 * slap, 0, 10.0 * r)
+		arms[0][1].rotation_degrees.x = -70.0 * r
+	if melee and d.get("held_scy", false):   # scythe: raise it over the head, slam it down
+		var k2: float = 1.0 - d.swing / SCY_SWING if d.swing > 0 else 0.0
+		var lift: float = _ease_out(clampf(k2 / 0.28, 0.0, 1.0))
+		var down: float = _ease_in(clampf((k2 - 0.28) / 0.22, 0.0, 1.0))
+		var back: float = _ease_out(clampf((k2 - 0.62) / 0.38, 0.0, 1.0))
+		var hit: float = down * (1.0 - back)
+		lift *= 1.0 - down
+		sh.rotation_degrees.x += -85.0 * lift + 70.0 * hit
+		el.rotation_degrees.x += -20.0 * lift + 10.0 * hit
+		arms[0][0].rotation_degrees = Vector3(-160.0 * lift - 40.0 * hit, 0, 12)
+	elif melee and u.claw_t > 0:   # knife: stab forward, or slash across
+		var k: float = 1.0 - clampf(u.claw_t / 0.25, 0.0, 1.0)
+		var sw: float = sin(k * PI)
+		if d.get("alt", false):
+			sh.rotation_degrees.x -= 15.0 * sw
+			el.rotation_degrees.x += 12.0 * (1.0 - sw) - 10.0 * sw
+			w.position += -w.basis.z * 0.08 * sw
+		else:
+			sh.rotation_degrees.y += 60.0 - 120.0 * k
+			sh.rotation_degrees.x -= 10.0 * sw
 
 
 ## Swap the plain capsule for the character's model (and back).

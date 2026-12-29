@@ -1,8 +1,11 @@
 extends Node3D
-## 3D gun models, built from simple shapes (our own designs).
-## The barrel points along -Z; the grip is at the origin. Sizes are in metres.
+## 3D gun models, built in code (our own designs).
+## Clean, chunky "painted" style: bevelled panels, two-tone colours,
+## glowing accent lines. The barrel points along -Z; the grip is at the
+## origin. Sizes are in metres.
 
 var mats := {}
+static var mesh_cache := {}
 
 
 static func make(id: String) -> Node3D:
@@ -12,7 +15,7 @@ static func make(id: String) -> Node3D:
 
 
 func _m(c: Color, metal := 0.3, rough := 0.5) -> StandardMaterial3D:
-	var key := "%s%f" % [c.to_html(), metal]
+	var key := "%s%f%f" % [c.to_html(), metal, rough]
 	if mats.has(key):
 		return mats[key]
 	var m := StandardMaterial3D.new()
@@ -21,6 +24,71 @@ func _m(c: Color, metal := 0.3, rough := 0.5) -> StandardMaterial3D:
 	m.roughness = rough
 	mats[key] = m
 	return m
+
+
+func _glow(c: Color) -> StandardMaterial3D:
+	var key := "glow" + c.to_html()
+	if mats.has(key):
+		return mats[key]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c
+	mats[key] = m
+	return m
+
+
+## Bevelled block: the side outline (Y-Z) is an octagon with cut corners,
+## pushed out along X. c = how much of the corner is cut (0..0.5).
+static func _cmesh(s: Vector3, c: float) -> ArrayMesh:
+	var key := "%s|%f" % [s, c]
+	if mesh_cache.has(key):
+		return mesh_cache[key]
+	var hy := s.y / 2.0
+	var hz := s.z / 2.0
+	var hx := s.x / 2.0
+	var d: float = minf(s.y, s.z) * c
+	var prof := [Vector2(-hz + d, hy), Vector2(hz - d, hy), Vector2(hz, hy - d), Vector2(hz, -hy + d),
+		Vector2(hz - d, -hy), Vector2(-hz + d, -hy), Vector2(-hz, -hy + d), Vector2(-hz, hy - d)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)   # flat faces: crisp bevels
+	var n := prof.size()
+	for side in [-1.0, 1.0]:
+		var x: float = side * hx
+		var centre := Vector3(x, 0, 0)
+		for i in n:
+			var a: Vector2 = prof[i]
+			var b: Vector2 = prof[(i + 1) % n]
+			var pa := Vector3(x, a.y, a.x)
+			var pb := Vector3(x, b.y, b.x)
+			if side > 0:
+				st.add_vertex(centre); st.add_vertex(pb); st.add_vertex(pa)
+			else:
+				st.add_vertex(centre); st.add_vertex(pa); st.add_vertex(pb)
+	for i in n:
+		var a: Vector2 = prof[i]
+		var b: Vector2 = prof[(i + 1) % n]
+		var a0 := Vector3(-hx, a.y, a.x)
+		var a1 := Vector3(hx, a.y, a.x)
+		var b0 := Vector3(-hx, b.y, b.x)
+		var b1 := Vector3(hx, b.y, b.x)
+		st.add_vertex(a0); st.add_vertex(b1); st.add_vertex(b0)
+		st.add_vertex(a0); st.add_vertex(a1); st.add_vertex(b1)
+	st.generate_normals()
+	var m := st.commit()
+	mesh_cache[key] = m
+	return m
+
+
+## Bevelled block (main building piece).
+func cb(s: Vector3, p: Vector3, m: Material, c := 0.3, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _cmesh(s, c)
+	mi.position = p
+	mi.rotation = rot
+	mi.material_override = m
+	add_child(mi)
+	return mi
 
 
 func box(s: Vector3, p: Vector3, m: Material, rot := Vector3.ZERO) -> void:
@@ -34,14 +102,14 @@ func box(s: Vector3, p: Vector3, m: Material, rot := Vector3.ZERO) -> void:
 	add_child(mi)
 
 
-## A tube along Z (barrel, scope, drum when turned).
+## A tube along Z (barrel, scope), X (drum) or Y.
 func tube(r: float, length: float, p: Vector3, m: Material, axis := "z") -> void:
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = r
 	cm.bottom_radius = r
 	cm.height = length
-	cm.radial_segments = 12
+	cm.radial_segments = 14
 	cm.rings = 0
 	mi.mesh = cm
 	mi.position = p
@@ -53,114 +121,214 @@ func tube(r: float, length: float, p: Vector3, m: Material, axis := "z") -> void
 	add_child(mi)
 
 
+## Glowing line on both sides of a part.
+func line2(s: Vector3, p: Vector3, half_w: float, m: Material) -> void:
+	box(s, Vector3(p.x - half_w, p.y, p.z), m)
+	box(s, Vector3(p.x + half_w, p.y, p.z), m)
+
+
+## Pistol grip, tilted back, with a coloured side panel.
+func grip(p: Vector3, m: Material, panel: Material, h := 0.11, tilt := -0.28) -> void:
+	cb(Vector3(0.034, h, 0.048), p, m, 0.35, Vector3(tilt, 0, 0))
+	cb(Vector3(0.038, h * 0.6, 0.03), p + Vector3(0, -0.005, 0.002), panel, 0.3, Vector3(tilt, 0, 0))
+
+
+## Trigger guard and trigger in front of the grip.
+func trigger(p: Vector3, m: Material) -> void:
+	cb(Vector3(0.012, 0.01, 0.06), p + Vector3(0, -0.03, -0.01), m, 0.4)
+	cb(Vector3(0.012, 0.035, 0.01), p + Vector3(0, -0.015, -0.04), m, 0.3)
+	cb(Vector3(0.006, 0.022, 0.006), p + Vector3(0, -0.012, -0.012), m, 0.3, Vector3(0.3, 0, 0))
+
+
 func _build(id: String) -> void:
-	var dark := _m(Color(0.12, 0.13, 0.15), 0.5, 0.4)
-	var grey := _m(Color(0.32, 0.34, 0.38), 0.6, 0.35)
-	var grip := _m(Color(0.08, 0.08, 0.09), 0.0, 0.8)
-	var steel := _m(Color(0.6, 0.62, 0.66), 0.85, 0.25)
-	var wood := _m(Color(0.45, 0.28, 0.15), 0.0, 0.7)
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var dark := _m(Color(0.13, 0.14, 0.16), 0.35, 0.45)
+	var poly := _m(Color(0.09, 0.09, 0.1), 0.0, 0.75)
+	var gun_metal := _m(Color(0.3, 0.32, 0.36), 0.7, 0.35)
+	var steel := _m(Color(0.66, 0.68, 0.72), 0.85, 0.25)
 	match id:
-		"sword":   # SWORDSMAN: a straight sword, blade along -Z, with a glowing edge
-			glow.albedo_color = Color(0.6, 0.9, 1.0)
-			box(Vector3(0.012, 0.05, 0.78), Vector3(0, 0, -0.5), steel)
-			box(Vector3(0.004, 0.012, 0.74), Vector3(0, 0.026, -0.49), glow)
-			box(Vector3(0.012, 0.035, 0.08), Vector3(0, 0, -0.93), steel, Vector3(0.6, 0, 0))
-			box(Vector3(0.16, 0.03, 0.035), Vector3(0, 0, -0.1), _m(Color(0.75, 0.6, 0.25), 0.8, 0.3))
-			tube(0.017, 0.16, Vector3(0, 0, 0.0), grip)
-			tube(0.024, 0.03, Vector3(0, 0, 0.09), _m(Color(0.75, 0.6, 0.25), 0.8, 0.3))
-		"knife":   # combat knife: dark blade along -Z, red edge line, black grip
-			glow.albedo_color = Color(1.0, 0.3, 0.25)
-			var kb := _m(Color(0.78, 0.8, 0.84), 0.3, 0.35)
-			box(Vector3(0.012, 0.05, 0.24), Vector3(0, 0.005, -0.18), kb)
-			box(Vector3(0.01, 0.025, 0.06), Vector3(0, 0.02, -0.32), kb, Vector3(0.5, 0, 0))   # tip
-			box(Vector3(0.003, 0.006, 0.18), Vector3(0, -0.018, -0.16), glow)
-			box(Vector3(0.06, 0.016, 0.022), Vector3(0, 0, -0.055), dark)   # guard
-			tube(0.016, 0.1, Vector3(0, 0, 0.0), grip)
-		"spark":   # compact pistol with a cyan sight line
-			glow.albedo_color = Color(0.3, 0.95, 1.0)
-			box(Vector3(0.035, 0.045, 0.2), Vector3(0, 0.07, -0.06), grey)
-			box(Vector3(0.03, 0.03, 0.17), Vector3(0, 0.035, -0.05), dark)
-			box(Vector3(0.032, 0.11, 0.045), Vector3(0, -0.01, 0.01), grip, Vector3(-0.25, 0, 0))
-			box(Vector3(0.006, 0.006, 0.16), Vector3(0.019, 0.075, -0.06), glow)
-			tube(0.008, 0.02, Vector3(0, 0.07, -0.17), dark)
-		"snub":    # tiny double-barrel shotgun pistol
-			glow.albedo_color = Color(1.0, 0.6, 0.2)
-			tube(0.016, 0.17, Vector3(-0.016, 0.06, -0.1), steel)
-			tube(0.016, 0.17, Vector3(0.016, 0.06, -0.1), steel)
-			box(Vector3(0.07, 0.04, 0.07), Vector3(0, 0.05, 0.0), dark)
-			box(Vector3(0.036, 0.12, 0.05), Vector3(0, -0.02, 0.04), wood, Vector3(-0.45, 0, 0))
-			box(Vector3(0.072, 0.008, 0.02), Vector3(0, 0.082, -0.17), glow)
-		"thunder": # heavy revolver with a gold cylinder
-			glow.albedo_color = Color(1.0, 0.85, 0.3)
-			tube(0.014, 0.2, Vector3(0, 0.075, -0.14), steel)
-			box(Vector3(0.02, 0.024, 0.2), Vector3(0, 0.095, -0.14), dark)
-			tube(0.03, 0.05, Vector3(0, 0.06, -0.02), _m(Color(0.8, 0.62, 0.2), 0.9, 0.3))
-			box(Vector3(0.03, 0.05, 0.06), Vector3(0, 0.06, 0.03), dark)
-			box(Vector3(0.034, 0.12, 0.05), Vector3(0, -0.01, 0.05), wood, Vector3(-0.4, 0, 0))
-		"hornet":  # SMG with yellow stripes and a straight mag
-			glow.albedo_color = Color(1.0, 0.85, 0.2)
-			box(Vector3(0.05, 0.07, 0.3), Vector3(0, 0.06, -0.1), grey)
-			tube(0.012, 0.12, Vector3(0, 0.07, -0.31), dark)
-			box(Vector3(0.032, 0.14, 0.04), Vector3(0, -0.04, -0.12), dark)
-			box(Vector3(0.034, 0.1, 0.045), Vector3(0, -0.02, 0.0), grip, Vector3(-0.25, 0, 0))
-			box(Vector3(0.03, 0.03, 0.14), Vector3(0, 0.07, 0.11), dark)
-			box(Vector3(0.052, 0.012, 0.06), Vector3(0, 0.08, -0.17), glow)
-			box(Vector3(0.052, 0.012, 0.06), Vector3(0, 0.08, -0.05), glow)
-		"blitz":   # small boxy SMG with a red top rail
-			glow.albedo_color = Color(1.0, 0.3, 0.3)
-			box(Vector3(0.055, 0.09, 0.24), Vector3(0, 0.06, -0.07), dark)
-			tube(0.011, 0.08, Vector3(0, 0.07, -0.23), steel)
-			box(Vector3(0.03, 0.18, 0.035), Vector3(0, -0.06, -0.02), grip)
-			box(Vector3(0.02, 0.012, 0.2), Vector3(0, 0.11, -0.07), glow)
-			box(Vector3(0.02, 0.06, 0.012), Vector3(0, 0.05, 0.08), dark)
-		"boomer":  # pump shotgun with a wooden stock and pump
-			glow.albedo_color = Color(1.0, 0.55, 0.15)
-			tube(0.02, 0.5, Vector3(0, 0.075, -0.3), steel)
-			tube(0.016, 0.36, Vector3(0, 0.04, -0.24), dark)
-			box(Vector3(0.05, 0.05, 0.11), Vector3(0, 0.04, -0.28), wood)
-			box(Vector3(0.05, 0.08, 0.14), Vector3(0, 0.06, -0.01), dark)
-			box(Vector3(0.034, 0.1, 0.045), Vector3(0, -0.02, 0.05), grip, Vector3(-0.3, 0, 0))
-			box(Vector3(0.045, 0.09, 0.24), Vector3(0, 0.03, 0.18), wood, Vector3(0.12, 0, 0))
-			box(Vector3(0.008, 0.012, 0.012), Vector3(0, 0.1, -0.53), glow)
-		"standard": # the everyday rifle: grey body, blue light
-			glow.albedo_color = Color(0.35, 0.7, 1.0)
-			box(Vector3(0.05, 0.08, 0.34), Vector3(0, 0.06, -0.1), grey)
-			tube(0.012, 0.22, Vector3(0, 0.07, -0.37), dark)
-			box(Vector3(0.032, 0.13, 0.05), Vector3(0, -0.04, -0.12), dark, Vector3(0.2, 0, 0))
-			box(Vector3(0.034, 0.1, 0.045), Vector3(0, -0.02, 0.0), grip, Vector3(-0.25, 0, 0))
-			box(Vector3(0.045, 0.08, 0.2), Vector3(0, 0.05, 0.16), dark)
-			box(Vector3(0.025, 0.03, 0.08), Vector3(0, 0.115, -0.08), dark)
-			box(Vector3(0.052, 0.01, 0.2), Vector3(0, 0.03, -0.1), glow)
-		"talon":   # heavy battle rifle with a long top rail and green light
-			glow.albedo_color = Color(0.4, 1.0, 0.5)
-			box(Vector3(0.055, 0.09, 0.4), Vector3(0, 0.06, -0.12), dark)
-			tube(0.014, 0.26, Vector3(0, 0.07, -0.45), steel)
-			box(Vector3(0.03, 0.03, 0.06), Vector3(0, 0.07, -0.58), dark)
-			box(Vector3(0.036, 0.12, 0.06), Vector3(0, -0.04, -0.14), dark)
-			box(Vector3(0.034, 0.1, 0.045), Vector3(0, -0.02, 0.0), grip, Vector3(-0.25, 0, 0))
-			box(Vector3(0.05, 0.1, 0.22), Vector3(0, 0.04, 0.18), grey)
-			box(Vector3(0.03, 0.02, 0.36), Vector3(0, 0.115, -0.12), grey)
-			box(Vector3(0.056, 0.012, 0.08), Vector3(0, 0.06, -0.3), glow)
-		"longshot": # sniper with a big scope and a bipod
-			glow.albedo_color = Color(0.9, 0.3, 1.0)
-			tube(0.014, 0.6, Vector3(0, 0.07, -0.46), dark)
-			box(Vector3(0.05, 0.07, 0.3), Vector3(0, 0.06, -0.05), grey)
-			tube(0.028, 0.24, Vector3(0, 0.13, -0.08), dark)
-			tube(0.032, 0.02, Vector3(0, 0.13, -0.2), glow)
-			box(Vector3(0.012, 0.04, 0.02), Vector3(0, 0.1, -0.06), dark)
-			box(Vector3(0.034, 0.1, 0.045), Vector3(0, -0.02, 0.03), grip, Vector3(-0.25, 0, 0))
-			box(Vector3(0.045, 0.1, 0.26), Vector3(0, 0.04, 0.22), grey)
-			box(Vector3(0.008, 0.12, 0.008), Vector3(-0.02, 0.0, -0.42), dark, Vector3(0, 0, 0.3))
-			box(Vector3(0.008, 0.12, 0.008), Vector3(0.02, 0.0, -0.42), dark, Vector3(0, 0, -0.3))
-		_:   # "rumble": heavy gun with a drum and a big handle
-			glow.albedo_color = Color(1.0, 0.4, 0.1)
-			box(Vector3(0.07, 0.1, 0.42), Vector3(0, 0.06, -0.12), dark)
-			tube(0.02, 0.3, Vector3(0, 0.07, -0.48), steel)
-			tube(0.03, 0.08, Vector3(0, 0.07, -0.62), dark)
-			tube(0.07, 0.06, Vector3(0, -0.04, -0.12), grey, "x")
-			box(Vector3(0.034, 0.1, 0.045), Vector3(0, -0.02, 0.06), grip, Vector3(-0.25, 0, 0))
-			box(Vector3(0.02, 0.06, 0.14), Vector3(0, 0.13, -0.12), dark)
-			box(Vector3(0.05, 0.1, 0.16), Vector3(0, 0.05, 0.18), grey)
-			box(Vector3(0.074, 0.012, 0.16), Vector3(0, 0.1, -0.2), glow)
+		"sword":   # SWORDSMAN: straight sword, bevelled blade, gold guard, glowing edge
+			var gold := _m(Color(0.85, 0.66, 0.25), 0.85, 0.3)
+			var g := _glow(Color(0.6, 0.9, 1.0))
+			cb(Vector3(0.012, 0.055, 0.78), Vector3(0, 0, -0.5), steel, 0.45)
+			cb(Vector3(0.014, 0.014, 0.7), Vector3(0, 0, -0.48), _m(Color(0.45, 0.48, 0.52), 0.8, 0.3), 0.4)
+			box(Vector3(0.004, 0.008, 0.72), Vector3(0, 0.028, -0.5), g)
+			cb(Vector3(0.012, 0.04, 0.09), Vector3(0, 0, -0.93), steel, 0.5, Vector3(0.55, 0, 0))
+			cb(Vector3(0.17, 0.03, 0.04), Vector3(0, 0, -0.1), gold, 0.45)
+			cb(Vector3(0.03, 0.045, 0.045), Vector3(0, 0, -0.1), _m(Color(0.2, 0.5, 0.9), 0.3, 0.3), 0.4)
+			tube(0.017, 0.16, Vector3(0, 0, 0.0), _m(Color(0.25, 0.14, 0.08), 0.0, 0.8))
+			tube(0.025, 0.035, Vector3(0, 0, 0.09), gold)
+		"knife":   # combat knife: bevelled light blade, red edge glow, black grip
+			var kb := _m(Color(0.8, 0.82, 0.86), 0.5, 0.3)
+			var g := _glow(Color(1.0, 0.3, 0.25))
+			cb(Vector3(0.012, 0.055, 0.25), Vector3(0, 0.006, -0.18), kb, 0.45)
+			cb(Vector3(0.01, 0.03, 0.07), Vector3(0, 0.02, -0.32), kb, 0.5, Vector3(0.5, 0, 0))
+			box(Vector3(0.003, 0.006, 0.2), Vector3(0, -0.02, -0.17), g)
+			cb(Vector3(0.07, 0.018, 0.025), Vector3(0, 0, -0.055), dark, 0.4)
+			cb(Vector3(0.026, 0.036, 0.11), Vector3(0, -0.002, 0.0), poly, 0.45)
+			cb(Vector3(0.03, 0.02, 0.06), Vector3(0, -0.002, 0.0), _m(Color(0.75, 0.2, 0.2), 0.2, 0.5), 0.4)
+		"spark":   # compact pistol: white slide, black frame, cyan lines
+			var body := _m(Color(0.88, 0.9, 0.93), 0.15, 0.4)
+			var g := _glow(Color(0.3, 0.95, 1.0))
+			cb(Vector3(0.036, 0.05, 0.21), Vector3(0, 0.074, -0.06), body, 0.35)
+			cb(Vector3(0.032, 0.034, 0.18), Vector3(0, 0.035, -0.055), dark, 0.3)
+			grip(Vector3(0, -0.015, 0.012), poly, _m(Color(0.2, 0.7, 0.8), 0.2, 0.5))
+			trigger(Vector3(0, 0.03, -0.01), dark)
+			line2(Vector3(0.003, 0.006, 0.15), Vector3(0, 0.062, -0.07), 0.0185, g)
+			tube(0.009, 0.02, Vector3(0, 0.072, -0.172), dark)
+			cb(Vector3(0.012, 0.012, 0.012), Vector3(0, 0.104, -0.155), dark, 0.3)
+			cb(Vector3(0.024, 0.012, 0.016), Vector3(0, 0.104, 0.035), dark, 0.3)
+			for k in 4:
+				box(Vector3(0.038, 0.034, 0.003), Vector3(0, 0.078, 0.01 + k * 0.009), dark)
+		"snub":    # tiny double-barrel: orange frame, steel barrels, wood grip
+			var body := _m(Color(0.95, 0.55, 0.2), 0.2, 0.45)
+			var g := _glow(Color(1.0, 0.75, 0.3))
+			tube(0.017, 0.18, Vector3(-0.017, 0.064, -0.11), steel)
+			tube(0.017, 0.18, Vector3(0.017, 0.064, -0.11), steel)
+			cb(Vector3(0.07, 0.016, 0.16), Vector3(0, 0.086, -0.1), body, 0.4)
+			cb(Vector3(0.074, 0.05, 0.08), Vector3(0, 0.052, 0.0), dark, 0.35)
+			grip(Vector3(0, -0.02, 0.04), _m(Color(0.42, 0.25, 0.13), 0.0, 0.7), body, 0.115, -0.45)
+			trigger(Vector3(0, 0.03, 0.02), dark)
+			box(Vector3(0.074, 0.006, 0.012), Vector3(0, 0.096, -0.18), g)
+			cb(Vector3(0.02, 0.025, 0.03), Vector3(0, 0.095, 0.035), dark, 0.35, Vector3(-0.5, 0, 0))
+		"thunder": # heavy revolver: navy frame, gold cylinder, ribbed barrel
+			var body := _m(Color(0.16, 0.22, 0.36), 0.45, 0.35)
+			var gold := _m(Color(0.86, 0.66, 0.22), 0.9, 0.3)
+			var g := _glow(Color(1.0, 0.85, 0.3))
+			tube(0.015, 0.22, Vector3(0, 0.072, -0.15), steel)
+			cb(Vector3(0.026, 0.03, 0.22), Vector3(0, 0.094, -0.15), body, 0.4)
+			box(Vector3(0.004, 0.006, 0.2), Vector3(0, 0.111, -0.15), g)
+			tube(0.032, 0.055, Vector3(0, 0.062, -0.018), gold)
+			for k in 6:
+				var a := TAU * k / 6.0
+				tube(0.006, 0.057, Vector3(sin(a) * 0.022, 0.062 + cos(a) * 0.022, -0.018), dark)
+			cb(Vector3(0.036, 0.06, 0.07), Vector3(0, 0.058, 0.03), body, 0.35)
+			grip(Vector3(0, -0.012, 0.055), _m(Color(0.42, 0.25, 0.13), 0.0, 0.7), gold, 0.12, -0.4)
+			trigger(Vector3(0, 0.03, 0.03), dark)
+			cb(Vector3(0.012, 0.02, 0.012), Vector3(0, 0.115, -0.25), dark, 0.3)
+		"hornet":  # SMG: yellow upper, black lower, stubby stock, yellow lines
+			var body := _m(Color(0.95, 0.78, 0.18), 0.2, 0.45)
+			var g := _glow(Color(1.0, 0.9, 0.3))
+			cb(Vector3(0.05, 0.06, 0.32), Vector3(0, 0.08, -0.1), body, 0.35)
+			cb(Vector3(0.046, 0.04, 0.26), Vector3(0, 0.035, -0.09), dark, 0.3)
+			tube(0.013, 0.1, Vector3(0, 0.075, -0.3), dark)
+			tube(0.02, 0.05, Vector3(0, 0.075, -0.33), poly)
+			cb(Vector3(0.03, 0.15, 0.042), Vector3(0, -0.05, -0.12), poly, 0.35, Vector3(0.15, 0, 0))
+			cb(Vector3(0.034, 0.02, 0.046), Vector3(0, -0.125, -0.13), body, 0.4, Vector3(0.15, 0, 0))
+			grip(Vector3(0, -0.015, 0.0), poly, body)
+			trigger(Vector3(0, 0.02, -0.03), dark)
+			cb(Vector3(0.03, 0.05, 0.13), Vector3(0, 0.06, 0.12), dark, 0.4)
+			cb(Vector3(0.034, 0.08, 0.025), Vector3(0, 0.045, 0.19), poly, 0.4)
+			line2(Vector3(0.003, 0.008, 0.22), Vector3(0, 0.085, -0.11), 0.026, g)
+			cb(Vector3(0.026, 0.024, 0.08), Vector3(0, 0.122, -0.06), dark, 0.4)
+			box(Vector3(0.02, 0.012, 0.004), Vector3(0, 0.125, -0.1), _glow(Color(1.0, 0.3, 0.2)))
+		"blitz":   # boxy SMG: red/black, mag in the grip, top rail glow
+			var body := _m(Color(0.85, 0.2, 0.22), 0.2, 0.45)
+			var g := _glow(Color(1.0, 0.35, 0.35))
+			cb(Vector3(0.056, 0.09, 0.24), Vector3(0, 0.06, -0.07), dark, 0.25)
+			cb(Vector3(0.06, 0.04, 0.16), Vector3(0, 0.07, -0.1), body, 0.35)
+			tube(0.012, 0.08, Vector3(0, 0.07, -0.23), steel)
+			tube(0.02, 0.04, Vector3(0, 0.07, -0.26), poly)
+			cb(Vector3(0.032, 0.2, 0.04), Vector3(0, -0.06, -0.015), poly, 0.3)
+			cb(Vector3(0.036, 0.025, 0.044), Vector3(0, -0.16, -0.015), body, 0.4)
+			trigger(Vector3(0, 0.0, -0.05), dark)
+			box(Vector3(0.022, 0.008, 0.2), Vector3(0, 0.109, -0.07), g)
+			cb(Vector3(0.024, 0.02, 0.012), Vector3(0, 0.12, -0.16), dark, 0.3)
+			cb(Vector3(0.024, 0.02, 0.012), Vector3(0, 0.12, 0.02), dark, 0.3)
+			cb(Vector3(0.012, 0.012, 0.12), Vector3(-0.018, 0.075, 0.1), steel, 0.4)
+			cb(Vector3(0.012, 0.012, 0.12), Vector3(0.018, 0.075, 0.1), steel, 0.4)
+			cb(Vector3(0.05, 0.07, 0.02), Vector3(0, 0.06, 0.165), poly, 0.4)
+		"boomer":  # pump shotgun: teal receiver, wood stock + pump, orange bead
+			var body := _m(Color(0.18, 0.52, 0.55), 0.3, 0.4)
+			var wood := _m(Color(0.5, 0.3, 0.16), 0.0, 0.65)
+			var g := _glow(Color(1.0, 0.55, 0.15))
+			tube(0.021, 0.5, Vector3(0, 0.08, -0.31), steel)
+			tube(0.017, 0.38, Vector3(0, 0.045, -0.25), dark)
+			cb(Vector3(0.054, 0.05, 0.13), Vector3(0, 0.045, -0.3), wood, 0.4)
+			for k in 4:
+				box(Vector3(0.056, 0.004, 0.006), Vector3(0, 0.07, -0.35 + k * 0.03), dark)
+			cb(Vector3(0.056, 0.085, 0.16), Vector3(0, 0.065, -0.01), body, 0.3)
+			line2(Vector3(0.003, 0.006, 0.12), Vector3(0, 0.08, -0.01), 0.029, g)
+			grip(Vector3(0, -0.02, 0.06), poly, body, 0.1, -0.35)
+			trigger(Vector3(0, 0.02, 0.03), dark)
+			cb(Vector3(0.048, 0.1, 0.26), Vector3(0, 0.035, 0.2), wood, 0.4, Vector3(0.12, 0, 0))
+			cb(Vector3(0.05, 0.11, 0.02), Vector3(0, 0.02, 0.33), poly, 0.4, Vector3(0.12, 0, 0))
+			tube(0.006, 0.01, Vector3(0, 0.105, -0.55), g, "y")
+		"standard": # everyday rifle: grey-white body, blue panels, blue light
+			var body := _m(Color(0.82, 0.84, 0.88), 0.2, 0.4)
+			var blue := _m(Color(0.2, 0.42, 0.85), 0.3, 0.4)
+			var g := _glow(Color(0.35, 0.75, 1.0))
+			cb(Vector3(0.05, 0.065, 0.3), Vector3(0, 0.075, -0.08), body, 0.3)
+			cb(Vector3(0.046, 0.05, 0.22), Vector3(0, 0.035, -0.12), dark, 0.3)
+			cb(Vector3(0.054, 0.05, 0.16), Vector3(0, 0.07, -0.27), blue, 0.4)
+			tube(0.012, 0.18, Vector3(0, 0.07, -0.42), dark)
+			cb(Vector3(0.026, 0.026, 0.05), Vector3(0, 0.07, -0.52), poly, 0.4)
+			cb(Vector3(0.032, 0.14, 0.05), Vector3(0, -0.04, -0.12), poly, 0.3, Vector3(0.22, 0, 0))
+			grip(Vector3(0, -0.015, 0.0), poly, blue)
+			trigger(Vector3(0, 0.02, -0.03), dark)
+			cb(Vector3(0.044, 0.06, 0.12), Vector3(0, 0.07, 0.12), dark, 0.35)
+			cb(Vector3(0.046, 0.1, 0.1), Vector3(0, 0.05, 0.22), body, 0.4)
+			cb(Vector3(0.05, 0.11, 0.02), Vector3(0, 0.045, 0.28), poly, 0.4)
+			cb(Vector3(0.03, 0.035, 0.09), Vector3(0, 0.125, -0.07), dark, 0.4)
+			box(Vector3(0.024, 0.02, 0.003), Vector3(0, 0.13, -0.116), _glow(Color(0.6, 0.9, 1.0)))
+			line2(Vector3(0.003, 0.007, 0.24), Vector3(0, 0.06, -0.1), 0.026, g)
+		"talon":   # battle rifle: olive and black, long rail, green lights
+			var body := _m(Color(0.36, 0.42, 0.28), 0.2, 0.5)
+			var g := _glow(Color(0.4, 1.0, 0.5))
+			cb(Vector3(0.056, 0.08, 0.42), Vector3(0, 0.07, -0.13), body, 0.28)
+			cb(Vector3(0.05, 0.04, 0.3), Vector3(0, 0.025, -0.1), dark, 0.3)
+			tube(0.015, 0.24, Vector3(0, 0.07, -0.46), steel)
+			cb(Vector3(0.036, 0.036, 0.07), Vector3(0, 0.07, -0.6), dark, 0.4)
+			cb(Vector3(0.036, 0.13, 0.065), Vector3(0, -0.04, -0.15), poly, 0.3, Vector3(0.12, 0, 0))
+			grip(Vector3(0, -0.02, 0.0), poly, body)
+			trigger(Vector3(0, 0.01, -0.03), dark)
+			cb(Vector3(0.05, 0.1, 0.22), Vector3(0, 0.045, 0.18), dark, 0.35)
+			cb(Vector3(0.052, 0.12, 0.025), Vector3(0, 0.04, 0.3), poly, 0.4)
+			cb(Vector3(0.03, 0.018, 0.38), Vector3(0, 0.12, -0.13), gun_metal, 0.3)
+			for k in 10:
+				box(Vector3(0.032, 0.006, 0.006), Vector3(0, 0.13, -0.3 + k * 0.036), dark)
+			line2(Vector3(0.003, 0.008, 0.18), Vector3(0, 0.075, -0.24), 0.028, g)
+			box(Vector3(0.058, 0.01, 0.04), Vector3(0, 0.045, 0.18), g)
+		"longshot": # sniper: purple and white, big scope, bipod, muzzle brake
+			var body := _m(Color(0.9, 0.9, 0.94), 0.2, 0.4)
+			var purple := _m(Color(0.45, 0.22, 0.75), 0.3, 0.4)
+			var g := _glow(Color(0.85, 0.35, 1.0))
+			tube(0.015, 0.62, Vector3(0, 0.07, -0.48), dark)
+			cb(Vector3(0.05, 0.04, 0.06), Vector3(0, 0.07, -0.81), poly, 0.4)
+			line2(Vector3(0.002, 0.026, 0.008), Vector3(0, 0.07, -0.8), 0.026, g)
+			cb(Vector3(0.056, 0.075, 0.32), Vector3(0, 0.06, -0.05), body, 0.3)
+			cb(Vector3(0.058, 0.04, 0.2), Vector3(0, 0.045, -0.26), purple, 0.4)
+			tube(0.03, 0.26, Vector3(0, 0.14, -0.08), dark)
+			tube(0.036, 0.05, Vector3(0, 0.14, -0.22), purple)
+			tube(0.034, 0.04, Vector3(0, 0.14, 0.06), purple)
+			tube(0.031, 0.004, Vector3(0, 0.14, -0.246), g)
+			cb(Vector3(0.014, 0.04, 0.025), Vector3(0, 0.105, -0.14), dark, 0.3)
+			cb(Vector3(0.014, 0.04, 0.025), Vector3(0, 0.105, 0.0), dark, 0.3)
+			grip(Vector3(0, -0.02, 0.04), poly, purple)
+			trigger(Vector3(0, 0.02, 0.01), dark)
+			cb(Vector3(0.03, 0.09, 0.05), Vector3(0, -0.02, -0.06), poly, 0.3)
+			cb(Vector3(0.046, 0.1, 0.24), Vector3(0, 0.045, 0.22), body, 0.4, Vector3(0.06, 0, 0))
+			cb(Vector3(0.05, 0.12, 0.025), Vector3(0, 0.035, 0.345), purple, 0.4)
+			cb(Vector3(0.05, 0.02, 0.1), Vector3(0, 0.105, 0.17), purple, 0.4)
+			line2(Vector3(0.003, 0.007, 0.2), Vector3(0, 0.07, -0.04), 0.0285, g)
+			cb(Vector3(0.01, 0.13, 0.01), Vector3(-0.022, 0.0, -0.45), dark, 0.3, Vector3(0, 0, 0.3))
+			cb(Vector3(0.01, 0.13, 0.01), Vector3(0.022, 0.0, -0.45), dark, 0.3, Vector3(0, 0, -0.3))
+		_:   # "rumble": heavy gun: orange/black, drum, carry handle, wide barrel
+			var body := _m(Color(0.95, 0.45, 0.12), 0.2, 0.45)
+			var g := _glow(Color(1.0, 0.45, 0.1))
+			cb(Vector3(0.074, 0.1, 0.44), Vector3(0, 0.06, -0.12), dark, 0.25)
+			cb(Vector3(0.078, 0.05, 0.3), Vector3(0, 0.085, -0.1), body, 0.35)
+			tube(0.022, 0.3, Vector3(0, 0.07, -0.48), steel)
+			tube(0.034, 0.1, Vector3(0, 0.07, -0.6), dark)
+			for k in 4:
+				tube(0.036, 0.01, Vector3(0, 0.07, -0.57 - k * 0.022), body)
+			tube(0.075, 0.07, Vector3(0, -0.045, -0.12), dark, "x")
+			tube(0.05, 0.072, Vector3(0, -0.045, -0.12), body, "x")
+			tube(0.022, 0.074, Vector3(0, -0.045, -0.12), g, "x")
+			grip(Vector3(0, -0.02, 0.06), poly, body)
+			trigger(Vector3(0, 0.02, 0.03), dark)
+			cb(Vector3(0.022, 0.03, 0.18), Vector3(0, 0.15, -0.12), poly, 0.45)
+			cb(Vector3(0.022, 0.04, 0.02), Vector3(0, 0.125, -0.2), poly, 0.3)
+			cb(Vector3(0.022, 0.04, 0.02), Vector3(0, 0.125, -0.04), poly, 0.3)
+			cb(Vector3(0.056, 0.11, 0.18), Vector3(0, 0.05, 0.19), body, 0.4)
+			cb(Vector3(0.06, 0.12, 0.025), Vector3(0, 0.045, 0.29), poly, 0.4)
+			line2(Vector3(0.003, 0.01, 0.26), Vector3(0, 0.04, -0.14), 0.038, g)

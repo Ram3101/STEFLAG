@@ -1736,8 +1736,9 @@ func _update_held(d: Dictionary, u, ch: String) -> void:
 	if d.held != null and is_instance_valid(d.held):
 		d.held.queue_free()
 	var w: Node3D = GunModel.make(gid)
-	w.rotation_degrees.x = -90   # points out of the hand (down the forearm)
-	w.position = Vector3(-0.02, -0.32, 0.03)
+	# barrel down the forearm, top of the gun facing up (not upside down)
+	w.basis = Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
+	w.position = Vector3(-0.02, -0.32, -0.03)
 	d.kai.arms[1][1].add_child(w)
 	d.held = w
 	d.held_id = gid

@@ -10,8 +10,12 @@ static var mesh_cache := {}
 
 static func make(id: String, skin := "default") -> Node3D:
 	var g = load("res://scripts/gun_model.gd").new()
-	g._build(id)
-	g._skin(skin)
+	var sk: Dictionary = load("res://scripts/guns.gd").SKINS.get(skin, {})
+	if sk.has("model"):   # a skin with its own shape (the DEATH scythe) instead of recolouring
+		g._build(sk.model)
+	else:
+		g._build(id)
+		g._skin(skin)
 	return g
 
 
@@ -289,6 +293,26 @@ func _build(id: String) -> void:
 			cb(Vector3(0.03, 0.045, 0.045), Vector3(0, 0, -0.1), _m(Color(0.2, 0.5, 0.9), 0.3, 0.3), 0.4)
 			tube(0.017, 0.16, Vector3(0, 0, 0.0), _m(Color(0.25, 0.14, 0.08), 0.0, 0.8))
 			tube(0.025, 0.035, Vector3(0, 0, 0.09), gold)
+		"scythe":  # DEATH SCYTHE (knife skin): black shaft, bone grip rings, hex joint, curved bone blade with red edge, skull charm
+			var bone := _bone()
+			var red := _glow(Color(1.0, 0.12, 0.05))
+			tube(0.016, 0.44, Vector3(0, 0, -0.1), poly)                       # lower shaft
+			tube(0.016, 0.34, Vector3(0, 0.012, -0.48), poly)                  # upper shaft (slight bend)
+			for k in 5:
+				tube(0.021, 0.016, Vector3(0, 0, 0.1 - k * 0.032), bone)         # segmented grip
+			for k in 4:
+				tube(0.02, 0.014, Vector3(0, 0.014, -0.5 - k * 0.026), bone)     # rings under the joint
+			cb(Vector3(0.05, 0.075, 0.075), Vector3(0, 0.02, -0.66), dark, 0.45)    # reinforced joint
+			cb(Vector3(0.006, 0.034, 0.034), Vector3(0.027, 0.02, -0.66), red, 0.45)   # red hex cores
+			cb(Vector3(0.006, 0.034, 0.034), Vector3(-0.027, 0.02, -0.66), red, 0.45)
+			_hook(Vector3(0, 0.05, -0.66), 0.2, 1.0, bone, 0.07, 2.1)          # the big blade, up and curving back
+			_hook(Vector3(0, 0.05, -0.672), 0.185, 1.0, red, 0.014, 2.05)       # red glowing edge
+			box(Vector3(0.03, 0.012, 0.004), Vector3(0, 0.1, -0.667), red)      # red slot in the blade
+			_hook(Vector3(0, -0.015, -0.66), 0.06, -1.0, bone, 0.04, 1.3)      # short back spike
+			tube(0.02, 0.02, Vector3(0, 0, 0.13), dark)                        # butt cap
+			for k in 3:
+				cb(Vector3(0.006, 0.016, 0.008), Vector3(0, -0.02 - k * 0.016, 0.14), steel, 0.3)   # chain
+			_skull(Vector3(0, -0.085, 0.14), 0.02)
 		"knife":   # combat knife: bevelled light blade, red edge glow, black grip
 			var kb := _m(Color(0.8, 0.82, 0.86), 0.5, 0.3)
 			var g := _glow(Color(1.0, 0.3, 0.25))

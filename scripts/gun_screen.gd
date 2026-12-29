@@ -18,12 +18,13 @@ func _ready() -> void:
 	title.position = Vector2(90, 20)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)
-	var sub := _label("You carry 1 SMALL gun and 1 BIG gun. Click a gun to take it. Right click a gun for its skins.  In the match: 1 = big, 2 = small, 3 = knife.", 17)
+	var sub := _label("You carry 1 SMALL gun, 1 BIG gun and the knife. Click a gun to take it. Right click a gun for its skins.  In the match: 1 = big, 2 = small, 3 = knife.", 17)
 	sub.position = Vector2(92, 84)
 	add_child(sub)
 
 	_part("SMALL", Guns.SMALL_TYPES, Vector2(40, 122), Vector2(214, 500))
-	_part("BIG", Guns.BIG_TYPES, Vector2(270, 122), Vector2(980, 500))
+	_part("BIG", Guns.BIG_TYPES, Vector2(270, 122), Vector2(980, 350))
+	_part("MELEE", ["KNIVES"], Vector2(270, 492), Vector2(214, 200))
 
 	var back := Button.new()
 	back.text = "BACK"
@@ -64,15 +65,18 @@ func _part(title: String, types: Array, pos: Vector2, size: Vector2) -> void:
 		head.custom_minimum_size = Vector2(180, 0)
 		head.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 		col.add_child(head)
+		if ty == "KNIVES":
+			cards["knife"] = _card("knife")
+			col.add_child(cards["knife"])
 		for id in Guns.LIST:
-			if Guns.LIST[id].type == ty:
+			if Guns.get_gun(id).type == ty:
 				var c := _card(id)
 				cards[id] = c
 				col.add_child(c)
 
 
 func _card(id: String) -> Control:
-	var gun: Dictionary = Guns.LIST[id]
+	var gun: Dictionary = Guns.get_gun(id)
 	var c := Panel.new()
 	c.custom_minimum_size = Vector2(180, 130)
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -92,7 +96,7 @@ func _card(id: String) -> Control:
 	eq.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 	c.add_child(eq)
 	c.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and id != "knife":
 			Guns.equip(id)
 			_refresh()
 		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
@@ -147,7 +151,7 @@ func _preview(id: String, skin := "default", sz := Vector2(168, 60)) -> Control:
 
 func _refresh() -> void:
 	for id in cards:
-		var on: bool = id == Guns.my_small() or id == Guns.my_big()
+		var on: bool = id == Guns.my_small() or id == Guns.my_big() or id == "knife"
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.08, 0.14, 0.22, 0.9) if on else Color(0.05, 0.08, 0.12, 0.7)
 		sb.border_color = Color(1, 0.85, 0.3) if on else Color(0.55, 0.65, 0.75, 0.6)
@@ -211,7 +215,7 @@ func _label(t: String, size: int) -> Label:
 ## Right click a gun: a panel with the skins of that gun I own. Click one to put it on.
 func _open_skins(id: String) -> void:
 	_close_skins()
-	var gun: Dictionary = Guns.LIST[id]
+	var gun: Dictionary = Guns.get_gun(id)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)

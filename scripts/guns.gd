@@ -118,6 +118,7 @@ const SKINS := {
 	# DEATH bundle (person's "Thanatos collection"): one skin for one gun each
 	"mortal_reap":    {"name": "MORTAL REAP", "guns": ["thunder"], "body": Color(0.24, 0.23, 0.22), "glow": Color(1.0, 0.12, 0.05), "metal": 0.6, "deco": "mortal_reap", "fx": "red", "price": 2900},
 	"soul_harvester": {"name": "SOUL HARVESTER", "guns": ["longshot"], "body": Color(0.2, 0.19, 0.18), "glow": Color(1.0, 0.12, 0.05), "metal": 0.55, "deco": "soul_harvester", "fx": "red", "price": 2900},
+	"death_scythe":   {"name": "DEATH SCYTHE", "guns": ["knife"], "model": "scythe", "fx": "red", "price": 2900},
 	"reapers_claw":   {"name": "REAPER'S CLAW", "guns": ["talon"], "body": Color(0.22, 0.21, 0.2), "glow": Color(1.0, 0.12, 0.05), "metal": 0.55, "deco": "reapers_claw", "fx": "red", "price": 2900},
 	# The person designs the skins and sends them; add each one here, like:
 	# "gold": {"name": "GOLDEN", "body": Color(0.95, 0.74, 0.25), "glow": Color(1.0, 0.95, 0.6), "metal": 0.85},
@@ -127,11 +128,11 @@ const SKINS := {
 ## BUNDLES for the big box at the top of the SKIN shop. The first one that has not ended is shown.
 ## Each: {"name": "...", "skins": ["gun:skin", ...], "price": SF, "ends": "2027-01-31"}
 const BUNDLES := [
-	{"name": "DEATH", "skins": ["thunder:mortal_reap", "longshot:soul_harvester", "talon:reapers_claw"], "price": 4525, "ends": "2027-01-31"},
+	{"name": "DEATH", "skins": ["thunder:mortal_reap", "longshot:soul_harvester", "talon:reapers_claw", "knife:death_scythe"], "price": 4525, "ends": "2027-01-31"},
 ]
 
 ## Built but not out yet (they wait for the person's "update"): not sold, not usable.
-const HIDDEN_SKINS := ["mortal_reap", "soul_harvester", "reapers_claw"]
+const HIDDEN_SKINS := ["mortal_reap", "soul_harvester", "reapers_claw", "death_scythe"]
 const HIDDEN_BUNDLES := ["DEATH"]
 
 ## How much one skin costs in the daily offers (a skin can set its own "price").
@@ -179,8 +180,10 @@ static func owns_skin(gun: String, skin: String) -> bool:
 		return true
 	if skin in HIDDEN_SKINS:
 		return false
+	if not gun in SKINS.get(skin, {}).get("guns", LIST.keys()):
+		return false
 	if Abilities._key() in Abilities.FREE_ALL:   # Ram (admin) owns every skin, free
-		return SKINS.has(skin)
+		return true
 	var k: String = Abilities._key()
 	if k == "":
 		return false

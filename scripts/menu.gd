@@ -1,4 +1,7 @@
 extends Control
+
+const News = preload("res://scripts/news.gd")
+const Abilities = preload("res://scripts/abilities.gd")
 ## Start menu: "Single" (you vs bots) and "Together" (friends online).
 
 const Background = preload("res://scripts/background.gd")
@@ -150,8 +153,117 @@ func _ready() -> void:
 	gun.position = Vector2(580, 34)
 	gun.pressed.connect(func(): get_tree().change_scene_to_file("res://gun.tscn"))
 	add_child(gun)
+	# MAIL at the top: news of every update, red dot when there is something unread
+	var mail := shop.duplicate()
+	mail.text = "MAIL"
+	mail.tooltip_text = "Update news"
+	mail.custom_minimum_size = Vector2(160, 56)
+	mail.size = Vector2(160, 56)
+	mail.position = Vector2(830, 34)
+	mail.pressed.connect(_show_mail)
+	add_child(mail)
+	mail.set_deferred("size", Vector2(160, 56))
+	mail_dot = Panel.new()
+	var ds := StyleBoxFlat.new()
+	ds.bg_color = Color(1, 0.2, 0.2)
+	ds.set_corner_radius_all(9)
+	mail_dot.add_theme_stylebox_override("panel", ds)
+	mail_dot.size = Vector2(18, 18)
+	mail_dot.position = Vector2(148, -6)
+	mail_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mail.add_child(mail_dot)
+	mail_dot.visible = _mail_seen() < News.latest()
 
 	single.grab_focus()
+
+
+var mail_board: Control
+var mail_dot: Control
+
+
+func _mail_seen() -> int:
+	return int(Abilities._cfg().get_value(Abilities._key(), "mail_seen", 0))
+
+
+func _show_mail() -> void:
+	var cfg := Abilities._cfg()
+	if cfg.has_section(Abilities._key()) or Abilities._key() != "":
+		cfg.set_value(Abilities._key(), "mail_seen", News.latest())
+		cfg.save(Abilities.SAVE_PATH)
+	mail_dot.visible = false
+	if mail_board:
+		mail_board.visible = true
+		return
+	mail_board = Control.new()
+	mail_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(mail_board)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: mail_board.visible = false)
+	mail_board.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(240, 40)
+	panel.custom_minimum_size = Vector2(800, 600)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.07, 0.09, 0.14, 0.97)
+	st.border_color = Color(1, 0.85, 0.25)
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(12)
+	st.set_content_margin_all(24)
+	panel.add_theme_stylebox_override("panel", st)
+	mail_board.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	panel.add_child(col)
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	var title := Label.new()
+	title.text = "MAILBOX - UPDATE NEWS"
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var x_btn := Button.new()
+	x_btn.text = "X"
+	x_btn.custom_minimum_size = Vector2(52, 52)
+	x_btn.add_theme_font_size_override("font_size", 28)
+	x_btn.pressed.connect(func(): mail_board.visible = false)
+	top.add_child(x_btn)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(752, 480)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 12)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var first := true
+	for n in News.NOTES:
+		var card := PanelContainer.new()
+		var cs := StyleBoxFlat.new()
+		cs.bg_color = Color(0.14, 0.17, 0.25) if not first else Color(0.2, 0.17, 0.08)
+		cs.border_color = Color(1, 0.85, 0.25) if first else Color(0.3, 0.35, 0.45)
+		cs.set_border_width_all(2)
+		cs.set_corner_radius_all(10)
+		cs.set_content_margin_all(14)
+		card.add_theme_stylebox_override("panel", cs)
+		list.add_child(card)
+		var v := VBoxContainer.new()
+		card.add_child(v)
+		var h := Label.new()
+		h.text = "UPDATE %d  -  %s%s" % [n.build, n.title, "   (NEW)" if first else ""]
+		h.add_theme_font_size_override("font_size", 24)
+		h.add_theme_color_override("font_color", Color(1, 0.9, 0.4) if first else Color(0.6, 0.85, 1))
+		v.add_child(h)
+		for line in n.lines:
+			var l := Label.new()
+			l.text = "•  " + line
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size = Vector2(700, 0)
+			l.add_theme_font_size_override("font_size", 18)
+			v.add_child(l)
+		first = false
 
 
 func _make_button(text: String, color: Color) -> Button:

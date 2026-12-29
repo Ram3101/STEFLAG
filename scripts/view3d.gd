@@ -24,6 +24,8 @@ const NexusModel = preload("res://scripts/nexus_model.gd")
 const HezaModel = preload("res://scripts/heza_model.gd")
 const AstratModel = preload("res://scripts/astrat_model.gd")
 const AstratFoxModel = preload("res://scripts/astrat_fox_model.gd")
+const ThanatosModel = preload("res://scripts/thanatos_model.gd")
+const ThanatosDeathModel = preload("res://scripts/thanatos_death_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -125,6 +127,14 @@ var vm_gun: MeshInstance3D   # old placeholder gun (hidden)
 var vm_model: Node3D = null  # the 3D model of the gun in your hands
 var vm_id := ""
 var vm_kick := 0.0
+var vm_shot := 0.0         # recoil of the last shot (1 -> 0)
+var vm_roll := 0.0
+var vm_last_cd := 0.0
+var vm_last_claw := 0.0
+var vm_alt := false        # knife: stab or slash
+var vm_flash: MeshInstance3D = null
+var vm_magn: Node3D = null
+var vm_mag_home := Vector3.ZERO
 var vm_claws: Node3D = null   # FENIR's wolf arms (first person)
 
 
@@ -359,7 +369,7 @@ func refresh() -> void:
 		vm_gun.visible = false   # old placeholder; the real gun model is below
 		var gid: String = "sword" if game.swd else Guns.slot_gun(Unit.gun_slot)
 		var gsk: String = "default" if game.swd else Guns.skin_of(gid)
-		var gbd: String = "" if game.swd else Guns.buddy()
+		var gbd: String = "" if game.swd else Guns.buddy(gid)
 		if gid + "/" + gsk + "/" + gbd != vm_id:   # switched gun (1 / 2 / mouse wheel): build the new model
 			vm_id = gid + "/" + gsk + "/" + gbd
 			if vm_model:
@@ -370,29 +380,63 @@ func refresh() -> void:
 			vm_model.rotation = Vector3(0.03, 0.06, 0)
 			cam.add_child(vm_model)
 			vm_kick = 0.0
-		if vm_model:   # small kick back when you shoot
+		if vm_model:   # recoil on every shot, a reload with a magazine swap, knife stab / slash
 			var me2 = game._local_unit()
-			if me2 and me2.alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-				vm_kick = minf(vm_kick + get_process_delta_time() * 6.0, 0.04)
-			else:
-				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
-			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
-			if me2 and me2.reload_t > 0 and Guns.LIST.has(gid):   # reloading: the gun dips down and tilts
-				var rk: float = sin(clampf(1.0 - me2.reload_t / Guns.reload_time(gid), 0.0, 1.0) * PI)
-				vm_model.position = Vector3(0.19, -0.19 - rk * 0.14, -0.36)
-				vm_model.rotation = Vector3(0.03 + rk * 0.5, 0.06, rk * 0.4)
-			elif not game.swd:
-				vm_model.rotation = Vector3(0.03, 0.06, 0)
-			if gid == "knife" and me2:   # the knife jabs forward on click
-				var kj: float = clampf(me2.claw_t / 0.25, 0.0, 1.0)
-				vm_model.position = Vector3(0.2 - kj * 0.08, -0.2 + kj * 0.05, -0.36 - kj * 0.18)
+			var dt: float = get_process_delta_time()
+			if me2 and me2.alive:
+				if me2.fire_cd > vm_last_cd + 0.01 and gid != "knife" and not game.swd:   # a shot just went off
+					vm_shot = 1.0
+					vm_roll = randf_range(-1.0, 1.0)
+				if me2.claw_t > vm_last_claw + 0.05:   # a new stab: alternate stab and slash
+					vm_alt = not vm_alt
+				vm_last_cd = me2.fire_cd
+				vm_last_claw = me2.claw_t
+			vm_shot = maxf(vm_shot - dt * 11.0, 0.0)
+			var gun: Dictionary = Guns.get_gun(gid)
+			var heavy: float = clampf(float(gun.get("dmg", 20)) * float(gun.get("pellets", 1)) / 45.0, 0.5, 2.0)   # shotguns and snipers kick harder
+			var kk: float = vm_shot * vm_shot
+			vm_model.position = Vector3(0.19 + kk * 0.01 * vm_roll, -0.19 + kk * 0.018 * heavy, -0.36 + kk * 0.07 * heavy)
+			vm_model.rotation = Vector3(0.03 + kk * 0.16 * heavy, 0.06, kk * 0.05 * vm_roll)
+			_vm_flash(vm_shot > 0.55 and gid != "knife" and not game.swd)
+			var mag: Node3D = _vm_mag()
+			mag.visible = false
+			if me2 and me2.reload_t > 0 and Guns.LIST.has(gid):   # reloading: tilt, old magazine drops, new one in, slap, back
+				var ph: float = clampf(1.0 - me2.reload_t / Guns.reload_time(gid), 0.0, 1.0)
+				var tilt: float = clampf(ph / 0.2, 0.0, 1.0) * clampf((1.0 - ph) / 0.15, 0.0, 1.0)
+				var slap: float = sin(clampf((ph - 0.72) / 0.1, 0.0, 1.0) * PI) if ph > 0.72 and ph < 0.82 else 0.0
+				vm_model.position = Vector3(0.17, -0.19 - tilt * 0.1 + slap * 0.03, -0.36 + tilt * 0.04)
+				vm_model.rotation = Vector3(0.03 + tilt * 0.35 - slap * 0.12, 0.06 - tilt * 0.25, tilt * 0.55)
+				if ph > 0.22 and ph < 0.45:   # the old magazine falls out
+					mag.visible = true
+					var f: float = (ph - 0.22) / 0.23
+					mag.position = vm_mag_home + Vector3(0.0, -0.32 * f * f, 0.02 * f)
+					mag.rotation = Vector3(0.6 * f, 0, 0.3 * f)
+				elif ph >= 0.45 and ph < 0.74:   # the new one comes up from below and clicks in
+					mag.visible = true
+					var f2: float = 1.0 - clampf((ph - 0.45) / 0.27, 0.0, 1.0)
+					mag.position = vm_mag_home + Vector3(-0.05 * f2, -0.28 * f2, 0.0)
+					mag.rotation = Vector3(0, 0, -0.4 * f2)
+			if gid == "knife" and me2:   # the knife: stab (pull back, thrust) and slash (swing across), one after the other
+				var k: float = 1.0 - clampf(me2.claw_t / 0.25, 0.0, 1.0)   # 0 -> 1 over the attack
+				if me2.claw_t <= 0:
+					k = 0.0
+				if vm_alt:
+					var back: float = clampf(k / 0.25, 0.0, 1.0) * (1.0 - clampf((k - 0.25) / 0.2, 0.0, 1.0))
+					var thrust: float = sin(clampf((k - 0.2) / 0.8, 0.0, 1.0) * PI)
+					vm_model.position = Vector3(0.2 - thrust * 0.1, -0.2 + thrust * 0.06, -0.36 + back * 0.08 - thrust * 0.26)
+					vm_model.rotation = Vector3(0.03 - thrust * 0.25, 0.06 + thrust * 0.2, -back * 0.3)
+				else:
+					var sw: float = sin(k * PI)
+					var across: float = k
+					vm_model.position = Vector3(0.24 - across * 0.32, -0.18 + sw * 0.05, -0.4 - sw * 0.08)
+					vm_model.rotation = Vector3(0.2 - sw * 0.4, 0.5 - across * 1.1, -0.6 + across * 1.2)
 			if game.swd:   # SWORDSMAN: the sword swings across on click
 				var sw: float = clampf(me2.claw_t / 0.25, 0.0, 1.0) if me2 else 0.0
 				vm_model.position = Vector3(0.22 - sw * 0.25, -0.2 + sw * 0.06, -0.4)
 				vm_model.rotation = Vector3(0.35 - sw * 0.9, 0.1 + sw * 0.6, -0.25 + sw * 1.1)
-			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and me2.wolf_t <= 0 and not game.scoped and game.spectate_target() == null and game.cam_view() == null
+			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and (me2.wolf_t <= 0 or me2.ability == "reaper") and not game.scoped and game.spectate_target() == null and game.cam_view() == null
 			# FENIR's wolf form: two furry clawed arms instead of the gun; they swipe on click
-			var wolf_on: bool = me2 != null and me2.alive and me2.wolf_t > 0 and game.spectate_target() == null
+			var wolf_on: bool = me2 != null and me2.alive and me2.wolf_t > 0 and me2.ability != "reaper" and game.spectate_target() == null
 			if wolf_on and vm_claws == null:
 				vm_claws = _make_claws()
 				cam.add_child(vm_claws)
@@ -414,6 +458,8 @@ func refresh() -> void:
 			ch = "wolf_form"   # FENIR turned into the wolf
 		elif ch == "fox" and u.wolf_t > 0:
 			ch = "fox_form"    # ASTRAT turned into the kitsune
+		elif ch == "reaper" and u.wolf_t > 0:
+			ch = "reaper_form"   # THANATOS turned into Death
 		if d.char != ch:   # character color on the helmet
 			d.char = ch
 			d.helmet.material_override = _mat(Abilities.LIST.get(ch, Abilities.LIST["wolf"]).color)
@@ -677,8 +723,9 @@ func _refresh_tracers() -> void:
 func _refresh_waves() -> void:
 	_refresh_tracers()
 	var all: Array = game.waves
-	var ws: Array = all.filter(func(w): return w[w.size() - 1] != "steel" and w[w.size() - 1] != "slash")
-	var sl: Array = all.filter(func(w): return w[w.size() - 1] == "slash")
+	var ws: Array = all.filter(func(w): return w[w.size() - 1] != "steel" and w[w.size() - 1] != "slash" and w[w.size() - 1] != "reap")
+	var sl: Array = all.filter(func(w): return w[w.size() - 1] == "slash" or w[w.size() - 1] == "reap")
+	_refresh_souls()
 	while slash_pool.size() < sl.size():   # GALLAHAD's sword wave: a thin red-white crescent
 		var sn := MeshInstance3D.new()
 		var tm := TorusMesh.new()
@@ -1102,6 +1149,10 @@ func _refresh_zones() -> void:
 				cloud.scale = Vector3(r, 0.02, r)
 				cloud.position.y = 0.02
 				cm.albedo_color = Color(0.6, 0.3, 0.7, 0.18 if lu and lu.team == z[2] else 0.0)
+		elif z[1] == "smoke":   # THANATOS's gray smoke
+			cloud.scale = Vector3(r, r * 0.85, r)
+			cloud.position.y = 0.7
+			cm.albedo_color = Color(0.62, 0.64, 0.67, 0.93 * a)
 		elif z[1] == "pollen":
 			cloud.scale = Vector3(r, r * 0.7, r)
 			cloud.position.y = 0.4
@@ -1738,7 +1789,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "iron": GallahadModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "iron": GallahadModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel, "reaper": ThanatosModel, "reaper_form": ThanatosDeathModel}
 
 
 ## The weapon a soldier holds is the one they really use (gun, knife or sword), so enemies can see it.
@@ -4089,3 +4140,84 @@ func _build_gauntlet() -> void:
 	gm.vertex_color_use_as_albedo = true
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_multi(_box(Vector3.ONE), glow, gm)
+
+
+
+## THANATOS's soul orbs: glowing red balls that float up, then fly into him.
+var soul_pool := []
+
+
+func _refresh_souls() -> void:
+	var ss: Array = game.souls
+	while soul_pool.size() < ss.size():
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.32
+		mi.mesh = sm
+		mi.material_override = _glow(Color(1.0, 0.15, 0.1))
+		var halo := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 0.3
+		hm.height = 0.6
+		halo.mesh = hm
+		var hmat := StandardMaterial3D.new()
+		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat.albedo_color = Color(1.0, 0.2, 0.1, 0.3)
+		halo.material_override = hmat
+		mi.add_child(halo)
+		world.add_child(mi)
+		soul_pool.append(mi)
+	for i in soul_pool.size():
+		var mi: MeshInstance3D = soul_pool[i]
+		mi.visible = i < ss.size()
+		if mi.visible:
+			var s: Array = ss[i]
+			var up: float = minf(float(s[2]) / 0.4, 1.0) * 0.6
+			mi.position = _to3(s[0], 0.7 + up + 0.08 * sin(Time.get_ticks_msec() / 120.0 + i))
+
+
+
+## The muzzle flash at the front of the gun in your hands.
+func _vm_flash(on: bool) -> void:
+	if vm_flash == null or not is_instance_valid(vm_flash) or vm_flash.get_parent() != vm_model:
+		vm_flash = MeshInstance3D.new()
+		var qm := SphereMesh.new()
+		qm.radius = 0.045
+		qm.height = 0.09
+		qm.radial_segments = 6
+		qm.rings = 3
+		vm_flash.mesh = qm
+		vm_flash.material_override = _glow(Color(1.0, 0.85, 0.4))
+		var lo := 0.0
+		for m in vm_model.get_children():
+			if m is MeshInstance3D and m.mesh:
+				lo = minf(lo, (m.transform * m.mesh.get_aabb()).position.z)
+		vm_flash.position = Vector3(0, 0.05, lo - 0.04)
+		vm_model.add_child(vm_flash)
+	vm_flash.visible = on
+	if on:
+		vm_flash.scale = Vector3(1.0, 1.0, 1.6) * randf_range(0.8, 1.4)
+		vm_flash.rotation.z = randf() * TAU
+
+
+## A magazine for the reload animation (falls out, a new one goes in).
+func _vm_mag() -> Node3D:
+	if vm_magn == null or not is_instance_valid(vm_magn) or vm_magn.get_parent() != vm_model:
+		vm_magn = MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.028, 0.09, 0.045)
+		vm_magn.mesh = bm
+		vm_magn.material_override = _mat(Color(0.16, 0.17, 0.19))
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		for m in vm_model.get_children():
+			if m is MeshInstance3D and m.mesh:
+				var ab: AABB = m.transform * m.mesh.get_aabb()
+				lo = lo.min(ab.position)
+				hi = hi.max(ab.end)
+		vm_mag_home = Vector3(0, lo.y + (hi.y - lo.y) * 0.3, lo.z + (hi.z - lo.z) * 0.62)
+		vm_magn.position = vm_mag_home
+		vm_model.add_child(vm_magn)
+	return vm_magn

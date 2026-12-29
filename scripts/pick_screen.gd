@@ -26,6 +26,7 @@ const MODELS := {
 	"void": preload("res://scripts/nexus_model.gd"),
 	"toxic": preload("res://scripts/heza_model.gd"),
 	"fox": preload("res://scripts/astrat_model.gd"),
+	"reaper": preload("res://scripts/thanatos_model.gd"),
 }
 const CARD := 58.0   # 5 per row (10 characters fit)
 const GOLD := Color(1.0, 0.85, 0.45)

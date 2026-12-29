@@ -917,6 +917,8 @@ func nearest_visible_enemy(u, max_dist: float):
 		return null   # inside an enemy pollen cloud: can't see
 	if u.blind_t > 0:
 		return null   # blinded by REX's flash
+	if in_smoke(u.global_position):
+		return null   # inside THANATOS's smoke: can't see
 	var best = null
 	var best_d := max_dist
 	var space := get_world_2d().direct_space_state
@@ -924,6 +926,8 @@ func nearest_visible_enemy(u, max_dist: float):
 		if e.team == u.team or not e.alive or e.ghost_t > 0 or e.sub_t > 0:   # bots can't see a ghost or KIFF under the ground
 			continue
 		if pollen_team_at(e.global_position) != -1:   # hidden in a pollen cloud
+			continue
+		if smoke_blocks(u.global_position, e.global_position):   # smoke in between
 			continue
 		var d: float = u.global_position.distance_to(e.global_position)
 		if d < best_d:
@@ -1416,9 +1420,9 @@ func _draw_skill_box() -> void:
 			var wf := ThemeDB.fallback_font
 			skill_box.draw_string_outline(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
-		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else ("TAIL BIND" if astrat and u.wolf_t > 0 else a.f_name)), (0.0 if (reel or heza) and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else (Unit.BIND_CD if astrat and u.wolf_t > 0 else a.cd), a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
+		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else ("TAIL BIND" if astrat and u.wolf_t > 0 else ("SCYTHE CHARGE" if u.ability == "reaper" and u.wolf_t > 0 else a.f_name))), (0.0 if (reel or heza) and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else (Unit.BIND_CD if astrat and u.wolf_t > 0 else (Unit.REAP_CD if u.ability == "reaper" and u.wolf_t > 0 else a.cd)), a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
 		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else (Color(0.55, 1.0, 0.3) if heza else (Color(1.0, 0.65, 0.2) if astrat else Color(0.7, 0.95, 1.0)))))))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else ("NINE-TAILS FIRE" if astrat and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name)), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), (Unit.NINE_CD if astrat and u.wolf_t > 0 else a.cd2), qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else "wind")))))))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else ("NINE-TAILS FIRE" if astrat and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name)), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), (Unit.NINE_CD if astrat and u.wolf_t > 0 else a.cd2), qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else ("sweep" if u.ability == "reaper" else "wind"))))))))))))))))))
 		if heza:   # HEZA: 2 trap charges under F
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
@@ -1430,9 +1434,12 @@ func _draw_skill_box() -> void:
 		var foxx: bool = astrat and u.wolf_t > 0   # kitsune: X is the forest domain (3 kills as the fox)
 		if foxx:
 			xready = u.fox_kills >= Unit.FOX_KILLS or forest_ally_ready(u)
+		var deathx: bool = u.ability == "reaper" and u.wolf_t > 0   # THANATOS as Death has no X
+		if deathx:
+			xready = false
 		var xc := Color(0.55, 0.85, 1.0) if bruno else (Color(0.5, 1.0, 0.75) if mia else (Color(1.0, 0.9, 0.4) if rex else (Color(0.75, 0.5, 1.0) if shade else (Color(0.6, 1.0, 0.4) if nayar else (Color(1.0, 0.8, 0.3) if assox else (Color(1.0, 0.45, 0.3) if fenir else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.85, 0.4, 1.0) if vex else (Color(1.0, 0.8, 0.3) if reel else (Color(0.7, 0.5, 1.0) if rio else (Color(0.4, 0.85, 1.0) if migu else (Color(0.8, 0.45, 1.0) if nexus else (Color(0.5, 1.0, 0.3) if heza else (Color(1.0, 0.55, 0.2) if astrat else Color(0.6, 1.0, 1.0)))))))))))))))
 		skill_box.draw_rect(xr, Color(0, 0, 0, 0.65))
-		var xfill: float = (1.0 if forest_ally_ready(u) else u.fox_kills / float(Unit.FOX_KILLS)) if foxx else u.ult_kills / float(ULT_KILLS)
+		var xfill: float = (1.0 if forest_ally_ready(u) else u.fox_kills / float(Unit.FOX_KILLS)) if foxx else (0.0 if deathx else u.ult_kills / float(ULT_KILLS))
 		skill_box.draw_rect(Rect2(xr.position, Vector2(xr.size.x * xfill, xr.size.y)), Color(xc, 0.45 if xready else 0.25))
 		skill_box.draw_rect(xr, xc if xready else Color(1, 1, 1, 0.4), false, 3 if xready else 2)
 		if bruno:
@@ -1660,6 +1667,14 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		skill_box.draw_line(ic + Vector2(-2, 0), ic + Vector2(11, 0), ic_col, 3)
 		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(12, 0), ic + Vector2(6, -5), ic + Vector2(6, 5)]), ic_col)
 		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(-12, -7), ic + Vector2(-9, -2), ic + Vector2(-5, -7), ic + Vector2(-5, 3), ic + Vector2(-9, 7), ic + Vector2(-13, 3)]), Color(ic_col, 0.55))
+	elif icon == "reaper":   # THANATOS's smoke grenade: a can and gray puffs
+		skill_box.draw_rect(Rect2(ic + Vector2(-11, -2), Vector2(7, 12)), ic_col)
+		skill_box.draw_circle(ic + Vector2(3, -3), 6, Color(0.75, 0.77, 0.8, 0.9))
+		skill_box.draw_circle(ic + Vector2(9, 2), 5, Color(0.75, 0.77, 0.8, 0.8))
+	elif icon == "sweep":   # THANATOS's suppressive sweep: a short fan of shots
+		for k in 3:
+			var ang := -0.35 + k * 0.35
+			skill_box.draw_line(ic + Vector2(-10, 0), ic + Vector2(-10, 0) + Vector2.from_angle(ang) * 22, ic_col, 2)
 	elif icon == "foxfire":   # ASTRAT's foxfire: a flame
 		skill_box.draw_circle(ic + Vector2(0, 3), 7, ic_col)
 		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(-6, 1), ic + Vector2(0, -12), ic + Vector2(6, 1)]), ic_col)
@@ -2364,6 +2379,7 @@ func _process(delta: float) -> void:
 	_update_critters(delta)
 	_update_arena()
 	_update_waves(delta)
+	_update_souls(delta)
 	for t in tracers:
 		t[4] -= delta
 	tracers = tracers.filter(func(t): return t[4] > 0)
@@ -2710,7 +2726,7 @@ func _send_state() -> void:
 	var wv := []
 	for w in waves:
 		wv.append([w[0], w[1], w[2], w[3], w[6]])
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view(), [g_round, g_round_t, g_out, g_duels, g_opp], tracers])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view(), [g_round, g_round_t, g_out, g_duels, g_opp], tracers, souls])
 
 
 ## Friend: draw what the host sent.
@@ -2817,6 +2833,8 @@ func net_state(st: Array) -> void:
 		net_chains = st[13]
 	if st.size() > 15:
 		tracers = st[15]   # sniper lines the host made
+	if st.size() > 16:
+		souls = st[16]
 	if st.size() > 11:
 		critters = st[11]
 	if st.size() > 12:
@@ -3046,6 +3064,9 @@ func add_zone(kind: String, p: Vector2, team: int, who = null) -> void:
 	if kind == "orb":   # MIGU's electric orb
 		zones.append([p, kind, team, ORB_TIME, 0.0])
 		return
+	if kind == "smoke":   # THANATOS's smoke: blocks sight for everyone
+		zones.append([p, kind, team, SMOKE_TIME, 99.0])
+		return
 	if kind == "ping":   # VEX's disc: sweeps now and again after 1.6 s
 		zones.append([p, kind, team, PING_TIME, 0.0])
 		return
@@ -3053,6 +3074,8 @@ func add_zone(kind: String, p: Vector2, team: int, who = null) -> void:
 
 
 func zone_radius(kind: String) -> float:
+	if kind == "smoke":
+		return SMOKE_R
 	if kind == "trail":
 		return 14.0
 	if kind == "darkstep":
@@ -3142,6 +3165,8 @@ func _update_zones(delta: float) -> void:
 		for z in zones:
 			z[3] -= delta
 			z[4] -= delta
+			if z[1] == "smoke":
+				continue
 			if z[1] == "roots" or z[1] == "shroom" or z[1] == "spores" or z[1] == "grove" or z[1] == "domain" or z[1] == "darkstep":
 				_nayar_zone(z)
 				continue
@@ -3194,6 +3219,8 @@ func _update_zones(delta: float) -> void:
 	pollen_fog.visible = pollen_fog.visible or sub > 0
 	var lost: bool = me != null and me.alive and in_forest_lost(me)
 	pollen_fog.visible = pollen_fog.visible or lost
+	var smoked: bool = me != null and me.alive and in_smoke(me.global_position)
+	pollen_fog.visible = pollen_fog.visible or smoked
 	_update_glitch(me)
 	_update_eclipse(me)
 	_update_grav_view(me)
@@ -3203,6 +3230,8 @@ func _update_zones(delta: float) -> void:
 		pollen_fog.color = Color(0.12, 0.02, 0.2, clampf(1.0 - tp / 1.2, 0.3, 0.92))
 	elif blind > 0:   # blinded by REX's flash: white screen that fades
 		pollen_fog.color = Color(1.0, 1.0, 0.95, clampf(blind / 0.8, 0.0, 1.0) * 0.98)
+	elif smoked:   # inside THANATOS's smoke: thick gray
+		pollen_fog.color = Color(0.55, 0.57, 0.6, 0.93 + 0.03 * sin(Time.get_ticks_msec() / 380.0))
 	elif lost:   # ASTRAT's forest: thick drifting mist
 		pollen_fog.color = Color(0.85, 0.9, 0.88, 0.62 + 0.08 * sin(Time.get_ticks_msec() / 420.0))
 	elif pt != -1:
@@ -4389,7 +4418,7 @@ func _update_waves(delta: float) -> void:
 		return
 	for w in waves:
 		var steel: bool = w[6] == "steel"
-		var slash: bool = w[6] == "slash"
+		var slash: bool = w[6] == "slash" or w[6] == "reap"
 		var step: float = minf((BLAST_SPEED if steel else (SLASH_SPEED if slash else WAVE_SPEED)) * delta, w[2])
 		var old: Vector2 = w[0]
 		w[0] += w[1] * step
@@ -4405,8 +4434,8 @@ func _update_waves(delta: float) -> void:
 			if along > -reach and along < step + reach and absf(to.dot(w[1].orthogonal())) < width / 2.0:
 				w[4].append(j)
 				var from = units[w[5]] if w[5] < units.size() else null
-				if slash:   # GALLAHAD's sword wave
-					e.take_hit(SLASH_DAMAGE, from)
+				if slash:   # GALLAHAD's sword wave / THANATOS's scythe charge
+					e.take_hit(REAP_DMG if w[6] == "reap" else SLASH_DAMAGE, from)
 					continue
 				if steel:   # BASTION's blast: heavy damage, stunned and blinded
 					if e.sub_t <= 0:
@@ -6232,3 +6261,96 @@ func _g_round_kills(t: int) -> int:
 
 func g_out_of(team: int) -> bool:
 	return swd and g_out[team]
+
+
+
+# ---------- THANATOS: tactical smoke, suppressive sweep (X = Death form, like Fenir's wolf) ----------
+const SMOKE_R := 115.0
+const SMOKE_TIME := 10.0
+const SWEEP_RANGE := 330.0
+const SWEEP_ANGLE := 0.36   # half the fan, in radians (about 20 degrees each side)
+const SWEEP_DMG := 30
+const SWEEP_TAG := 3.0
+
+
+func in_smoke(p: Vector2) -> bool:
+	for z in zones:
+		if z[1] == "smoke" and p.distance_to(z[0]) < SMOKE_R:
+			return true
+	return false
+
+
+## Does a smoke cloud sit between a and b?
+func smoke_blocks(a: Vector2, b: Vector2) -> bool:
+	for z in zones:
+		if z[1] != "smoke":
+			continue
+		var c: Vector2 = Geometry2D.get_closest_point_to_segment(z[0], a, b)
+		if c.distance_to(z[0]) < SMOKE_R * 0.9:
+			return true
+	return false
+
+
+func thanatos_sweep(u) -> void:
+	on_ability_used(u)
+	if together and not is_host:
+		return
+	var space := get_world_2d().direct_space_state
+	for k in 5:   # the burst you see: 5 quick lines in a tight fan
+		var d: Vector2 = u.aim_dir.rotated(-SWEEP_ANGLE + k * SWEEP_ANGLE / 2.0)
+		var end: Vector2 = u.global_position + d * SWEEP_RANGE
+		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(u.global_position, end, 2))
+		if not hit.is_empty():
+			end = hit.position
+		add_tracer(u.global_position + d * 20.0, end, 0.85, 0.85)
+	for e in units:
+		if e.team == u.team or not e.alive or e.gone:
+			continue
+		var to: Vector2 = e.global_position - u.global_position
+		if to.length() > SWEEP_RANGE or absf(u.aim_dir.angle_to(to)) > SWEEP_ANGLE + 0.08:
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters2D.create(u.global_position, e.global_position, 2)).is_empty():
+			continue   # behind a wall
+		e.take_hit(SWEEP_DMG, u)
+		e.reveal_t = maxf(e.reveal_t, SWEEP_TAG)
+		e.slow_t = maxf(e.slow_t, 1.5)
+
+
+
+## THANATOS as Death: F charges forward with the scythe; the slash hits what it sweeps past.
+const REAP_LEN := 170.0
+const REAP_DMG := 30
+## A kill as Death drops a soul orb that flies to him and heals him.
+const SOUL_HEAL := 50
+var souls := []   # [position, owner index, age]
+
+
+func thanatos_reap(u) -> void:
+	on_ability_used(u)
+	if together and not is_host:
+		return
+	waves.append([u.global_position + u.aim_dir * 10.0, u.aim_dir, REAP_LEN, u.team, [], units.find(u), "reap"])
+
+
+func thanatos_soul(k, p: Vector2) -> void:
+	if together and not is_host:
+		return
+	souls.append([p, units.find(k), 0.0])
+
+
+func _update_souls(delta: float) -> void:
+	if together and not is_host:
+		return
+	for s in souls:
+		s[2] += delta
+		var o = units[s[1]] if s[1] >= 0 and s[1] < units.size() else null
+		if o == null or not o.alive or o.wolf_t <= 0:
+			s[2] = -99.0   # Death is gone: the soul fades
+			continue
+		if s[2] < 0.4:
+			continue   # floats up first
+		s[0] = s[0].move_toward(o.global_position, (500.0 + 900.0 * (s[2] - 0.4)) * delta)   # speeds up as it flies in
+		if s[0].distance_to(o.global_position) < 24.0:
+			o.hp = mini(o.max_hp(), o.hp + SOUL_HEAL)
+			s[2] = -99.0
+	souls = souls.filter(func(s): return s[2] >= 0.0)

@@ -135,7 +135,7 @@ const BUNDLES := [
 const HIDDEN_SKINS := ["mortal_reap", "soul_harvester", "reapers_claw", "death_scythe", "death_skull"]
 
 ## GUN BUDDIES: a small charm that hangs on every gun you hold (bought in a bundle, "buddy:<id>").
-const BUDDIES := {"death_skull": {"name": "DEATH SKULL"}}
+const BUDDIES := {"death_skull": {"name": "DEATH SKULL", "copies": 3}}   # copies = on how many guns at once
 const HIDDEN_BUNDLES := ["DEATH"]
 
 ## How much one skin costs in the daily offers (a skin can set its own "price").
@@ -261,32 +261,49 @@ static func item_name(gun: String, skin: String) -> String:
 	return "%s %s" % [SKINS.get(skin, {}).get("name", skin), get_gun(gun).get("name", gun)]
 
 
-## The gun buddy I put on ("" = none).
-static var _buddy := "-"
-static var _buddy_for := "-"
+## The gun buddy on this gun ("" = none). Each gun has its own.
+static var _buds := {}
+static var _buds_for := "-"
 
 
-static func buddy() -> String:
+static func buddy(gun: String) -> String:
 	var k: String = Abilities._key()
 	if k == "":
 		return ""
-	if _buddy_for != k:
-		var b: String = Abilities._cfg().get_value(k, "buddy", "")
-		_buddy = b if owns_skin("buddy", b) else ""
-		_buddy_for = k
-	return _buddy
+	if _buds_for != k:
+		_buds = {}
+		_buds_for = k
+	if not _buds.has(gun):
+		var b: String = Abilities._cfg().get_value(k, "buddy_" + gun, "")
+		_buds[gun] = b if owns_skin("buddy", b) else ""
+	return _buds[gun]
 
 
-static func set_buddy(b: String) -> void:
+## How many guns have this buddy on now / how many copies you have.
+static func buddy_used(b: String, except_gun := "") -> int:
+	var n := 0
+	for g in LIST:
+		if g != except_gun and buddy(g) == b:
+			n += 1
+	return n
+
+
+static func buddy_copies(b: String) -> int:
+	return int(BUDDIES.get(b, {}).get("copies", 1))
+
+
+static func set_buddy(gun: String, b: String) -> void:
 	if b != "" and not owns_skin("buddy", b):
+		return
+	if b != "" and buddy_used(b, gun) >= buddy_copies(b):   # all copies are on other guns
 		return
 	var cfg: ConfigFile = Abilities._cfg()
 	var k: String = Abilities._key()
 	if k == "" or not cfg.has_section(k):
 		return
-	cfg.set_value(k, "buddy", b)
+	cfg.set_value(k, "buddy_" + gun, b)
 	cfg.save(Abilities.SAVE_PATH)
-	_buddy_for = "-"
+	_buds_for = "-"
 
 
 static func my_buddies() -> Array:

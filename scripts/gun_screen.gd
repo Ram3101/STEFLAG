@@ -8,6 +8,7 @@ const GunModel = preload("res://scripts/gun_model.gd")
 
 var cards := {}   # gun id -> card
 var skin_box: Control = null   # the skin panel (right click a gun)
+var skin_tab := "skin"         # which tab of that panel: "skin" or "buddy"
 
 
 func _ready() -> void:
@@ -80,7 +81,7 @@ func _card(id: String) -> Control:
 	var c := Panel.new()
 	c.custom_minimum_size = Vector2(180, 130)
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 60), Guns.buddy())
+	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 60), Guns.buddy(id))
 	pv.name = "Prev"
 	c.add_child(pv)
 	var nm := _label(gun.name, 17)
@@ -235,7 +236,7 @@ func _open_skins(id: String) -> void:
 	sb.set_corner_radius_all(12)
 	pan.add_theme_stylebox_override("panel", sb)
 	dim.add_child(pan)
-	var t := _label(gun.name + " SKINS", 30)
+	var t := _label(gun.name, 30)
 	t.position = Vector2(24, 14)
 	t.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	pan.add_child(t)
@@ -246,38 +247,99 @@ func _open_skins(id: String) -> void:
 	x.add_theme_font_size_override("font_size", 22)
 	x.pressed.connect(_close_skins)
 	pan.add_child(x)
-	var owned: Array = Guns.my_skins(id)
+	# two tabs: SKIN and BUDDY (the knife has no buddy)
+	var tabs := ["skin"] if id == "knife" else ["skin", "buddy"]
+	var tx := 420
+	for tb in tabs:
+		var b := Button.new()
+		b.text = "SKIN" if tb == "skin" else "BUDDY"
+		b.position = Vector2(tx, 14)
+		b.custom_minimum_size = Vector2(150, 42)
+		b.add_theme_font_size_override("font_size", 20)
+		var on_tab: bool = tb == skin_tab
+		var bs := StyleBoxFlat.new()
+		bs.bg_color = Color(1, 0.8, 0.2, 0.55) if on_tab else Color(0.1, 0.13, 0.2, 0.9)
+		bs.border_color = Color(1, 0.85, 0.3)
+		bs.set_border_width_all(2)
+		bs.set_corner_radius_all(8)
+		for st_name in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st_name, bs)
+		b.pressed.connect(func():
+			skin_tab = tb
+			_open_skins(id))
+		pan.add_child(b)
+		tx += 160
+	if skin_tab == "buddy" and id == "knife":
+		skin_tab = "skin"
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.position = Vector2(24, 70)
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	pan.add_child(grid)
-	for sk in owned:
-		grid.add_child(_skin_card(id, sk))
-	if owned.size() <= 1:
-		var none := _label("You don't have any skins for this gun yet.", 20)
-		none.position = Vector2(24, 250)
-		none.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
-		pan.add_child(none)
-	var buds: Array = Guns.my_buddies()
-	if not buds.is_empty() and id != "knife":   # gun buddy: one charm for all your guns
-		var bl := _label("GUN BUDDY (all guns):", 18)
-		bl.position = Vector2(24, 372)
-		bl.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
-		pan.add_child(bl)
-		var bx := 250
+	if skin_tab == "skin":
+		var owned: Array = Guns.my_skins(id)
+		for sk in owned:
+			grid.add_child(_skin_card(id, sk))
+		if owned.size() <= 1:
+			var none := _label("You don't have any skins for this gun yet.", 20)
+			none.position = Vector2(24, 250)
+			none.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+			pan.add_child(none)
+	else:
+		var buds: Array = Guns.my_buddies()
 		for bd in [""] + buds:
-			var bb := Button.new()
-			bb.text = ("NONE" if bd == "" else Guns.BUDDIES[bd].name) + ("  (ON)" if Guns.buddy() == bd else "")
-			bb.position = Vector2(bx, 364)
-			bb.custom_minimum_size = Vector2(190, 40)
-			bb.pressed.connect(func():
-				Guns.set_buddy(bd)
-				_update_preview(id)
-				_open_skins(id))
-			pan.add_child(bb)
-			bx += 200
+			grid.add_child(_buddy_card(id, bd))
+		if buds.is_empty():
+			var none2 := _label("You don't have any gun buddies yet.", 20)
+			none2.position = Vector2(24, 250)
+			none2.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+			pan.add_child(none2)
+
+
+func _buddy_card(id: String, bd: String) -> Control:
+	var on: bool = Guns.buddy(id) == bd
+	var c := Panel.new()
+	c.custom_minimum_size = Vector2(200, 140)
+	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.14, 0.22, 0.95) if on else Color(0.06, 0.09, 0.14, 0.9)
+	sb.border_color = Color(1, 0.85, 0.3) if on else Color(0.55, 0.65, 0.75, 0.6)
+	sb.set_border_width_all(3 if on else 2)
+	sb.set_corner_radius_all(8)
+	c.add_theme_stylebox_override("panel", sb)
+	if bd != "":
+		c.add_child(_preview("buddy", bd, Vector2(188, 80)))
+	var nm := _label("NONE" if bd == "" else Guns.BUDDIES[bd].name, 18)
+	nm.position = Vector2(10, 108)
+	c.add_child(nm)
+	var full := false
+	if bd != "":
+		var used: int = Guns.buddy_used(bd)
+		var cp: int = Guns.buddy_copies(bd)
+		full = not on and Guns.buddy_used(bd, id) >= cp
+		var ct := _label("%d / %d used" % [used, cp], 14)
+		ct.position = Vector2(10, 8)
+		ct.add_theme_color_override("font_color", Color(1, 0.4, 0.4) if full else Color(0.75, 0.85, 0.95))
+		c.add_child(ct)
+		if full:
+			var fl := _label("All on other guns", 13)
+			fl.position = Vector2(10, 88)
+			fl.add_theme_color_override("font_color", Color(1, 0.4, 0.4))
+			c.add_child(fl)
+	if on:
+		var eq := _label("ON", 14)
+		eq.position = Vector2(166, 8)
+		eq.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+		c.add_child(eq)
+	c.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			if full:
+				return
+			Guns.set_buddy(id, bd)
+			_update_preview(id)
+			_open_skins(id))
+	return c
 
 
 func _skin_card(id: String, sk: String) -> Control:
@@ -314,7 +376,7 @@ func _update_preview(id: String) -> void:
 	if old:
 		old.name = "OldPrev"
 		old.queue_free()
-	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 60), Guns.buddy())
+	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 60), Guns.buddy(id))
 	pv.name = "Prev"
 	c.add_child(pv)
 	c.move_child(pv, 0)

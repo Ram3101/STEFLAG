@@ -301,6 +301,10 @@ static func draw_lob(ci: CanvasItem, c: Vector2, kind: String) -> void:
 		ci.draw_rect(Rect2(c + Vector2(-4, -7), Vector2(8, 14)), Color(0.25, 0.3, 0.2))
 		ci.draw_circle(c, 4, Color(0.5, 1.0, 0.3))
 		return
+	if kind == "smoke":   # THANATOS's smoke grenade
+		ci.draw_rect(Rect2(c + Vector2(-4, -6), Vector2(8, 12)), Color(0.45, 0.47, 0.5))
+		ci.draw_circle(c + Vector2(0, -7), 3, Color(0.75, 0.77, 0.8))
+		return
 	if kind == "orb":   # MIGU's electric orb
 		ci.draw_circle(c, 9, Color(0.4, 0.8, 1.0, 0.4))
 		ci.draw_circle(c, 5, Color(0.8, 0.95, 1.0))

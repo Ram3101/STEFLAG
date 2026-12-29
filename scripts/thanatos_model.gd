@@ -144,7 +144,7 @@ func _build() -> void:
 		p(el, B(0.012, 0.06, 0.012), Vector3(s * 0.035, -0.12, 0.062), red)
 		p(el, B(0.09, 0.08, 0.1), Vector3(0, -0.29, 0.005), suit_d)   # fingerless glove
 		p(el, B(0.092, 0.025, 0.06), Vector3(0, -0.32, 0.03), skin)
-		if s > 0:   # folded harvester scythe in the right hand
+		if false:   # (old built-in scythe; the weapon in hand is now the real one he holds)
 			p(el, Y(0.016, 0.016, 0.5), Vector3(0, -0.5, 0.04), suit_d)   # shaft
 			for k in 4:
 				p(el, Y(0.02, 0.02, 0.02), Vector3(0, -0.34 - k * 0.11, 0.04), plate_l)

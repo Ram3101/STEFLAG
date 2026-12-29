@@ -19,7 +19,7 @@ static func make(id: String, skin := "default", buddy := "") -> Node3D:
 	else:
 		g._build(id)
 		g._skin(skin)
-	if buddy != "" and id != "knife" and id != "sword":
+	if id != "knife" and id != "sword":   # every gun has a little loop on its side to hang a gun buddy
 		var lo := Vector3(INF, INF, INF)
 		var hi := -lo
 		for m in g.get_children():
@@ -27,7 +27,10 @@ static func make(id: String, skin := "default", buddy := "") -> Node3D:
 				var a: AABB = m.transform * m.mesh.get_aabb()
 				lo = lo.min(a.position)
 				hi = hi.max(a.end)
-		g._buddy(buddy, Vector3(0.03, lo.y + (hi.y - lo.y) * 0.62, lo.z + (hi.z - lo.z) * 0.45), 1.0)
+		var spot := Vector3(hi.x + 0.004, lo.y + (hi.y - lo.y) * 0.62, lo.z + (hi.z - lo.z) * 0.45)
+		g._loop(spot)
+		if buddy != "":
+			g._buddy(buddy, spot + Vector3(0, -0.012, 0), 1.0)
 	return g
 
 
@@ -57,6 +60,23 @@ func _skin(skin: String) -> void:
 
 
 # ---------- DEATH bundle (person's "Thanatos collection: reaper weapon skins") ----------
+## The buddy loop: a small metal ring on a little plate, on the side of every gun.
+func _loop(p: Vector3) -> void:
+	var steel := _m(Color(0.62, 0.64, 0.68), 0.85, 0.3)
+	cb(Vector3(0.006, 0.018, 0.022), p + Vector3(-0.003, 0.004, 0), steel, 0.3)
+	var r := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.006
+	tm.outer_radius = 0.011
+	tm.rings = 10
+	tm.ring_segments = 5
+	r.mesh = tm
+	r.material_override = steel
+	r.position = p + Vector3(0.004, -0.004, 0)
+	r.rotation = Vector3(0, 0, PI / 2)
+	add_child(r)
+
+
 ## A gun buddy charm hanging from point p (side of the gun): a short chain and the charm.
 func _buddy(b: String, p: Vector3, sc: float) -> void:
 	var steel := _m(Color(0.7, 0.72, 0.76), 0.8, 0.3)

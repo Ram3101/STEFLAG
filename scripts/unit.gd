@@ -67,6 +67,7 @@ var wolf_t := 0.0       # FENIR's X: wolf form time left (250 HP, claws instead 
 var lunge_hit := []     # FENIR: who the blade lunge / leap already hit
 var leaping := false    # FENIR wolf: this dash is a leap (blast where he lands)
 const WOLF_HP := 250
+const REAP_CD := 15.0   # THANATOS as Death: scythe charge
 const WOLF_TIME := 20.0
 const WOLF_SPEED := 1.2
 const CLAW_DMG := 35
@@ -503,7 +504,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"gun": Guns.slot_gun(gun_slot),
 		"reload": k.call(KEY_R),
 		"skin": Guns.skin_of(Guns.slot_gun(gun_slot)),
-		"buddy": Guns.buddy(),
+		"buddy": Guns.buddy(Guns.slot_gun(gun_slot)),
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -634,6 +635,14 @@ func _player_control() -> void:
 			elif ability == "steel":   # BASTION: steel wall
 				skill_cd = a.cd
 				game.bastion_wall(self)
+			elif ability == "reaper" and wolf_t > 0:   # THANATOS as Death: charge forward with the scythe
+				skill_cd = REAP_CD
+				dash_dir = aim_dir
+				dash_t = 0.25
+				game.thanatos_reap(self)
+			elif ability == "reaper":   # THANATOS: tactical smoke grenade
+				skill_cd = a.cd
+				_throw_lob("smoke")
 			elif ability == "iron":   # GALLAHAD: sword slash wave
 				skill_cd = a.cd
 				game.gallahad_slash(self)
@@ -693,6 +702,10 @@ func _player_control() -> void:
 					skill2_cd = NINE_CD
 					gather_t = GATHER_TIME
 					game.on_ability_used(self)
+			elif ability == "reaper":   # THANATOS: suppressive sweep
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 17.0)
+					game.thanatos_sweep(self)
 			elif ability == "fox":   # ASTRAT: foxfire ping
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 14.0)
@@ -811,7 +824,7 @@ func _player_control() -> void:
 					game.astrat_ally(self)
 				elif fox_kills >= FOX_KILLS and game.astrat_forest(self):
 					fox_kills = 0
-			elif ability == "wolf" or ability == "fox":   # FENIR: apex wolf / ASTRAT: kitsune
+			elif ability == "wolf" or ability == "fox" or ability == "reaper":   # FENIR: apex wolf / ASTRAT: kitsune / THANATOS: Death
 				if wolf_t <= 0:
 					ult_kills = 0
 					human_hp = hp
@@ -831,7 +844,7 @@ func _player_control() -> void:
 		keys_was["x"] = x_now
 	elif inp.get("skill", false) and ability != "" and skill_cd <= 0 and not game.swd:
 		_use_ability()
-	if wolf_t > 0:
+	if wolf_t > 0 and ability != "reaper":
 		velocity *= WOLF_SPEED
 	if leap_t > 0:
 		_leap_tick(get_physics_process_delta_time())
@@ -865,7 +878,7 @@ func _player_control() -> void:
 	if aim != Vector2.ZERO:
 		aim_dir = aim.normalized()
 	aim_pitch = inp.get("pitch", 0.0)
-	if wolf_t > 0:   # FENIR's wolf: claws, no gun
+	if wolf_t > 0 and ability != "reaper":   # FENIR's wolf: claws, no gun (THANATOS as Death keeps his gun)
 		if inp.get("fire", false) and fire_cd <= 0 and lock_t <= 0:
 			fire_cd = 0.5 * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 			claw_t = 0.25
@@ -1406,6 +1419,8 @@ func _die(killer = null) -> void:
 		killer.kills += 1
 		if killer.ability == "fox" and killer.wolf_t > 0:
 			killer.fox_kills = mini(killer.fox_kills + 1, FOX_KILLS)
+		if killer.ability == "reaper" and killer.wolf_t > 0:   # THANATOS as Death: a soul orb drops and flies to him
+			game.thanatos_soul(killer, global_position)
 		if killer.ability == "toxic" and killer.ult_kills >= ULT_KILLS:
 			killer.bio_bonus = mini(killer.bio_bonus + 1, 6)
 		killer.ult_kills = mini(killer.ult_kills + 1, ULT_KILLS)

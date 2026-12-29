@@ -375,6 +375,7 @@ func refresh() -> void:
 			if vm_model:
 				vm_model.queue_free()
 			vm_model = GunModel.make(gid, gsk, gbd)
+			_vm_hands(vm_model, gid)
 			vm_model.position = Vector3(0.19, -0.19, -0.36)
 			vm_model.scale = Vector3.ONE * 0.8
 			vm_model.rotation = Vector3(0.03, 0.06, 0)
@@ -4221,3 +4222,76 @@ func _vm_mag() -> Node3D:
 		vm_magn.position = vm_mag_home
 		vm_model.add_child(vm_magn)
 	return vm_magn
+
+
+
+## First-person hands: gloves on the gun (right hand on the grip, left hand under the front)
+## or one hand on the knife handle, with sleeves going back toward the camera.
+## They are children of the gun model, so they move with every animation.
+func _vm_hands(g: Node3D, gid: String) -> void:
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for m in g.get_children():
+		if m is MeshInstance3D and m.mesh:
+			var ab: AABB = m.transform * m.mesh.get_aabb()
+			lo = lo.min(ab.position)
+			hi = hi.max(ab.end)
+	var L: float = hi.z - lo.z
+	var H: float = hi.y - lo.y
+	var glove := _mat(Color(0.13, 0.13, 0.15))
+	var sleeve := _mat(Color(0.2, 0.24, 0.3))
+	var cuff := _mat(Color(0.75, 0.55, 0.4))
+	if gid == "knife" or gid == "sword":
+		var hp := Vector3(0, lo.y + H * 0.45, hi.z - minf(L * 0.12, 0.05))
+		_vm_hand(g, hp, Vector3(0.05, -0.32, 0.38), glove, sleeve, cuff, 0.0)
+		return
+	var grip := Vector3(0.0, lo.y + H * 0.28, lo.z + L * 0.74)
+	var front := Vector3(-0.005, lo.y + H * 0.42, lo.z + L * (0.4 if L > 0.45 else 0.55))
+	_vm_hand(g, grip, Vector3(0.06, -0.3, 0.4), glove, sleeve, cuff, 0.0)
+	if L > 0.3:   # long guns: the left hand holds the front
+		_vm_hand(g, front, Vector3(-0.22, -0.3, 0.42), glove, sleeve, cuff, 1.0)
+	else:   # pistols: the left hand cups under the right one
+		_vm_hand(g, grip + Vector3(-0.03, -0.02, -0.015), Vector3(-0.2, -0.3, 0.38), glove, sleeve, cuff, 1.0)
+
+
+func _vm_hand(g: Node3D, p: Vector3, arm: Vector3, glove: Material, sleeve: Material, cuff: Material, left: float) -> void:
+	# the fist around the gun
+	var fist := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.042, 0.046, 0.05)
+	fist.mesh = bm
+	fist.material_override = glove
+	fist.position = p
+	g.add_child(fist)
+	var thumb := MeshInstance3D.new()
+	var tm := BoxMesh.new()
+	tm.size = Vector3(0.016, 0.016, 0.04)
+	thumb.mesh = tm
+	thumb.material_override = glove
+	thumb.position = p + Vector3(0.022 * (1.0 - 2.0 * left), 0.022, -0.018)
+	g.add_child(thumb)
+	# wrist + sleeve going back to the camera
+	var w: Vector3 = p + arm * 0.18
+	_vm_limb(g, p + arm * 0.06, w, 0.022, cuff)
+	_vm_limb(g, w, p + arm, 0.034, sleeve)
+
+
+func _vm_limb(g: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r * 1.15
+	cm.height = a.distance_to(b)
+	cm.radial_segments = 8
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = m
+	var d: Vector3 = (b - a).normalized()
+	var up := Vector3.UP
+	var x: Vector3 = up.cross(d)
+	if x.length() < 0.01:
+		x = Vector3.RIGHT
+	x = x.normalized()
+	var z: Vector3 = x.cross(d).normalized()
+	mi.transform = Transform3D(Basis(x, d, z), (a + b) * 0.5)
+	g.add_child(mi)

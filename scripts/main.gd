@@ -2347,6 +2347,9 @@ func _process(delta: float) -> void:
 	_update_critters(delta)
 	_update_arena()
 	_update_waves(delta)
+	for t in tracers:
+		t[4] -= delta
+	tracers = tracers.filter(func(t): return t[4] > 0)
 	_update_chains(delta)
 	_update_recall_ui(delta)
 	fx_layer.queue_redraw()
@@ -2659,7 +2662,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2672,7 +2675,7 @@ func _send_state() -> void:
 	var wv := []
 	for w in waves:
 		wv.append([w[0], w[1], w[2], w[3], w[6]])
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view(), [g_round, g_round_t, g_out, g_duels, g_opp]])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view(), [g_round, g_round_t, g_out, g_duels, g_opp], tracers])
 
 
 ## Friend: draw what the host sent.
@@ -2753,6 +2756,8 @@ func net_state(st: Array) -> void:
 				if d.size() > 52:
 					u.fox_kills = d[51]
 					u.gather_t = d[52]
+				if d.size() > 53:
+					u.cur_gun = d[53]   # the weapon in their hands, so everyone sees it
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -2765,8 +2770,10 @@ func net_state(st: Array) -> void:
 		zones = st[9]
 	if st.size() > 10:
 		waves = st[10]
-	if st.size() > 14:
-		net_chains = st[14]
+	if st.size() > 13:
+		net_chains = st[13]
+	if st.size() > 15:
+		tracers = st[15]   # sniper lines the host made
 	if st.size() > 11:
 		critters = st[11]
 	if st.size() > 12:
@@ -3929,6 +3936,13 @@ const TIDE_THICK := 18.0
 const TIDE_TIME := 9.0
 ## Tsunami waves: [position, direction, distance left, team, units already hit, who made it]
 var waves := []
+## Sniper shot lines: [from, to, height at start, height at end, time left]
+var tracers := []
+const TRACER_TIME := 0.35
+
+
+func add_tracer(a: Vector2, b: Vector2, ha: float, hb: float) -> void:
+	tracers.append([a, b, ha, hb, TRACER_TIME])
 const WAVE_LEN := 960.0     # 30 tiles
 const WAVE_W := 192.0       # 6 tiles wide
 const WAVE_SPEED := 420.0

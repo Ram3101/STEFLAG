@@ -323,7 +323,7 @@ func _unit_node(u) -> Dictionary:
 	world.add_child(root)
 	world.add_child(label)
 	var d := {"root": root, "label": label, "helmet": helmet, "char": "", "body": body, "gun": gun,
-			"kai": null, "ring": null, "prev": u.global_position, "speed": 0.0}
+			"kai": null, "held": null, "held_id": "", "ring": null, "prev": u.global_position, "speed": 0.0}
 	unit_nodes[u] = d
 	return d
 
@@ -422,6 +422,7 @@ func refresh() -> void:
 			d.speed = lerpf(d.speed, minf(v, 40.0), minf(1.0, dt * 12.0))
 			if not far:
 				d.kai.animate(dt, d.speed, u.dash_t > 0, u.crouching)
+			_update_held(d, u, ch)
 		d.prev = u.global_position
 		d.root.position = _to3(u.global_position, u.jump_h())
 		d.body.scale.y = 0.7 if u.crouching else 1.0
@@ -625,7 +626,41 @@ func _refresh_chains() -> void:
 	mm.visible_instance_count = n
 
 
+var tracer_pool := []
+
+
+## LONGSHOT shots: a bright thin line from the gun to where it hit, fading fast.
+func _refresh_tracers() -> void:
+	var ts: Array = game.tracers
+	while tracer_pool.size() < ts.size():
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.025, 0.025, 1.0)
+		m.mesh = bm
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(1.0, 0.95, 0.7, 0.9)
+		m.material_override = mat
+		world.add_child(m)
+		tracer_pool.append(m)
+	for i in tracer_pool.size():
+		var m: MeshInstance3D = tracer_pool[i]
+		m.visible = i < ts.size()
+		if i >= ts.size():
+			continue
+		var a3 := _to3(ts[i][0], ts[i][2])
+		var b3 := _to3(ts[i][1], ts[i][3])
+		var ln: float = maxf(a3.distance_to(b3), 0.05)
+		m.position = (a3 + b3) / 2.0
+		if ln > 0.06:
+			m.look_at(b3, Vector3.UP if absf((b3 - a3).normalized().y) < 0.99 else Vector3.RIGHT)
+		m.scale = Vector3(1, 1, ln)
+		m.material_override.albedo_color.a = 0.9 * clampf(ts[i][4] / game.TRACER_TIME, 0.0, 1.0)
+
+
 func _refresh_waves() -> void:
+	_refresh_tracers()
 	var all: Array = game.waves
 	var ws: Array = all.filter(func(w): return w[w.size() - 1] != "steel" and w[w.size() - 1] != "slash")
 	var sl: Array = all.filter(func(w): return w[w.size() - 1] == "slash")
@@ -1691,6 +1726,23 @@ func _build_potions() -> void:
 const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "iron": GallahadModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel}
 
 
+## The weapon a soldier holds is the one they really use (gun, knife or sword), so enemies can see it.
+func _update_held(d: Dictionary, u, ch: String) -> void:
+	if ch == "wolf_form" or ch == "fox_form" or not d.kai.get("arms") or d.kai.arms.size() < 2:
+		return
+	var gid: String = "sword" if game.swd else u.cur_gun
+	if gid == d.held_id and d.held != null and is_instance_valid(d.held):
+		return
+	if d.held != null and is_instance_valid(d.held):
+		d.held.queue_free()
+	var w: Node3D = GunModel.make(gid)
+	w.rotation_degrees.x = -90   # points out of the hand (down the forearm)
+	w.position = Vector3(-0.02, -0.32, 0.03)
+	d.kai.arms[1][1].add_child(w)
+	d.held = w
+	d.held_id = gid
+
+
 ## Swap the plain capsule for the character's model (and back).
 func _set_kai(d: Dictionary, u, ch: String) -> void:
 	var on := MODELS.has(ch)
@@ -1706,13 +1758,13 @@ func _set_kai(d: Dictionary, u, ch: String) -> void:
 		k.rotation_degrees.y = 90   # the model faces +Z, the game faces +X
 		d.root.add_child(k)
 		_lighten(k, 0.0)
+		d.held_id = ""
+		if ch != "wolf_form" and ch != "fox_form" and k.get("arms") and k.arms.size() > 1:
+			for c in k.arms[1][1].get_children():   # hide the gun built into the model: the real weapon goes there
+				if c is MeshInstance3D and c.position.y < -0.335:
+					c.visible = false
 		_merge_parts(k)
 		d.kai = k
-		if game.swd and k.get("arms") and k.arms.size() > 1:   # SWORDSMAN: a sword in the right hand
-			var sword: Node3D = GunModel.make("sword")
-			sword.rotation_degrees.x = -90   # the blade points out of the hand (down the forearm)
-			sword.position = Vector3(0, -0.32, 0.02)
-			k.arms[1][1].add_child(sword)
 		if d.ring == null:
 			var ring := MeshInstance3D.new()   # team colour under the feet
 			var rm := CylinderMesh.new()

@@ -1272,6 +1272,9 @@ func _shoot(dir: Vector2, g := {}) -> void:
 		return
 	if lock_t > 0 or charge_t > 0 or game.cam_open(self):
 		return   # gun locked by an air blast (or looking through the camera eye)
+	if g.get("scope", false) and is_player:   # sniper: the shot hits at once, in a straight line
+		_snipe(dir, g)
+		return
 	var b = BulletScript.new()
 	if not g.is_empty():
 		b.damage = g.dmg
@@ -1284,6 +1287,48 @@ func _shoot(dir: Vector2, g := {}) -> void:
 	b.h = shot_h()
 	b.position = global_position + dir * (RADIUS + 6)
 	game.add_child(b)
+
+
+## LONGSHOT: an instant straight shot (like a real sniper). It stops at the first wall,
+## and hits the first enemy (or animal / clone) on the line at the height you aimed.
+func _snipe(dir: Vector2, g: Dictionary) -> void:
+	var a := global_position + dir * (RADIUS + 6)
+	var far := a + dir * float(g.spd) * float(g.life)
+	var q := PhysicsRayQueryParameters2D.create(a, far, 2)
+	var wall := get_world_2d().direct_space_state.intersect_ray(q)
+	if not wall.is_empty():
+		far = wall.position
+	var length := a.distance_to(far)
+	var h0 := shot_h()
+	var slope := tan(aim_pitch) / 32.0   # metres up per px
+	var probe = BulletScript.new()   # used only to work out head / body / legs
+	probe.pitch = aim_pitch
+	var end := far
+	var step := 10.0
+	var dist := 0.0
+	var done := false
+	while dist <= length and not done:
+		var p := a + dir * dist
+		var h: float = h0 + slope * dist
+		if h < 0.0:   # went into the ground
+			end = p
+			break
+		for u in game.units:
+			if u.team == team or not u.alive or u.gone or u.sub_t > 0:
+				continue
+			if u.global_position.distance_to(p) < RADIUS + 2.0:
+				probe.h = h
+				if probe._hits_height(u):
+					u.take_hit(maxi(1, int(round(float(g.dmg) * probe._part_mult(u)))), self)
+					end = p
+					done = true
+					break
+		if not done and game.hit_critter(p, h, team, int(g.dmg), self):
+			end = p
+			done = true
+		dist += step
+	probe.free()
+	game.add_tracer(a, end, h0, h0 + slope * a.distance_to(end))
 
 
 func take_hit(dmg: int, from = null) -> void:

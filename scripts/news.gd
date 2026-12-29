@@ -1,6 +1,8 @@
 ## MAILBOX: the person's own messages to the players, newest first.
 ## Only the person writes these. Each one: {"id": <number, bigger = newer>, "title": "...", "lines": ["...", ...]}
-const NOTES := []
+const NOTES := [
+	{"id": 1, "title": "Update 1", "lines": ["New Snatcher: Thanatos", "New Bundle: Death", "Go to the game and try new update"]},
+]
 
 
 static func latest() -> int:

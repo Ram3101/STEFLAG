@@ -136,6 +136,7 @@ var vm_scy := false        # holding the DEATH SCYTHE knife skin
 var vm_swing := 0.0        # scythe swing time left
 var vm_hk := 1.0           # hand size fix when the model is scaled
 const SCY_SWING := 0.55
+const SCY_HELD_TILT := Vector3(0.0, 0.0, 0.0)
 const SCY_SCALE := 0.85
 const SCY_POS := Vector3(0.26, -0.42, -0.42)
 const SCY_ROT := Vector3(0.95, 0.42, PI - 0.18)   # shaft leaning up, blade on top facing forward
@@ -1833,8 +1834,11 @@ func _update_held(d: Dictionary, u, ch: String) -> void:
 	d.kai.arms[1][1].add_child(w)
 	d.held = w
 	d.held_id = gid + "/" + gsk + "/" + gbd
-	d.held_base = w.transform
 	d.held_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) == "scythe"
+	if d.held_scy:   # the scythe stands upright in the fist (grip in the middle of the shaft), blade on top facing forward
+		w.basis = Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, -1)) * Basis.from_euler(SCY_HELD_TILT)
+		w.position = Vector3(-0.02, -0.32, -0.03) - w.basis * Vector3(0, 0, -0.22)
+	d.held_base = w.transform
 	# muzzle flash at the front of their gun
 	var lo := 0.0
 	for m in w.get_children():
@@ -1896,6 +1900,11 @@ func _anim_held(d: Dictionary, u, ch: String, dt: float) -> void:
 		w.rotate_object_local(Vector3(1, 0, 0), -0.35 * r - 0.25 * slap)
 		arms[0][0].rotation_degrees = Vector3(-55.0 * r - 10.0 * slap, 0, 10.0 * r)
 		arms[0][1].rotation_degrees.x = -70.0 * r
+	if melee and d.get("held_scy", false):   # scythe: held upright by the side (hand low, forearm forward)
+		sh.rotation_degrees = Vector3(-22.0, 0, 14)
+		el.rotation_degrees.x = -68.0
+		arms[0][0].rotation_degrees = Vector3(-28.0, 0, -6)
+		arms[0][1].rotation_degrees.x = -40.0
 	if melee and d.get("held_scy", false):   # scythe: raise it over the head, slam it down
 		var k2: float = 1.0 - d.swing / SCY_SWING if d.swing > 0 else 0.0
 		var lift: float = _ease_out(clampf(k2 / 0.28, 0.0, 1.0))

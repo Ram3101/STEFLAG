@@ -224,6 +224,7 @@ const ARMOR_MAX := 200.0
 var ghost_t := 0.0
 var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GUN board)
 var cur_skin := "default"   # skin on that gun (GUN board, right click)
+var cur_buddy := ""         # gun buddy charm (from a bundle)
 static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2), 2 = knife (key 3)
 var sub_t := 0.0         # KIFF's F: under the ground (seconds left)
 var trail_t := 0.0
@@ -502,6 +503,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"gun": Guns.slot_gun(gun_slot),
 		"reload": k.call(KEY_R),
 		"skin": Guns.skin_of(Guns.slot_gun(gun_slot)),
+		"buddy": Guns.buddy(),
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -559,6 +561,8 @@ func _player_control() -> void:
 		cur_gun = inp.gun
 		var sk: String = inp.get("skin", "default")
 		cur_skin = sk if Guns.SKINS.has(sk) else "default"
+		var bd: String = inp.get("buddy", "")
+		cur_buddy = bd if Guns.BUDDIES.has(bd) else ""
 	velocity = dir * speed * Guns.get_gun(cur_gun).move * (RUN_BOOST if running else (CROUCH_SPEED if crouching else 1.0))
 	if dir != Vector2.ZERO:
 		dash_dir = dir

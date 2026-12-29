@@ -107,20 +107,37 @@ func _fill_bundle() -> void:
 		info.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
 		bundle_box.add_child(info)
 		return
+	var x0 := 24
+	if b.has("image") and ResourceLoader.exists(str(b.image)):   # the bundle's picture; click it to see it big
+		var pic := TextureRect.new()
+		pic.texture = load(str(b.image))
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.position = Vector2(12, 12)
+		pic.size = Vector2(540, 306)
+		pic.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		pic.tooltip_text = "Click to see it big"
+		pic.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				_show_big(pic.texture))
+		bundle_box.add_child(pic)
+		tag.move_to_front()
+		tag.position = Vector2(576, 18)
+		x0 = 576
 	var nm2 := _label(str(b.name), 36)
-	nm2.position = Vector2(24, 44)
+	nm2.position = Vector2(x0, 44)
 	bundle_box.add_child(nm2)
 	var ends := _label("Until " + str(b.get("ends", "")), 16)
-	ends.position = Vector2(24, 92)
+	ends.position = Vector2(x0, 92)
 	ends.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
 	bundle_box.add_child(ends)
 	var row := HBoxContainer.new()
-	row.position = Vector2(24, 130)
+	row.position = Vector2(x0, 130)
 	row.add_theme_constant_override("separation", 10)
 	bundle_box.add_child(row)
 	var items: Array = b.get("skins", [])
 	var all_owned := true
-	var cw: int = clampi(int(1150.0 / maxf(items.size(), 1)) - 10, 176, 360)
+	var cw: int = clampi(int((1176.0 - x0) / maxf(items.size(), 1)) - 10, 100, 360)
 	for it in items:
 		var p: PackedStringArray = str(it).split(":")
 		if not Guns.owns_skin(p[0], p[1]):
@@ -129,8 +146,10 @@ func _fill_bundle() -> void:
 		cell.custom_minimum_size = Vector2(cw, 180)
 		cell.add_theme_stylebox_override("panel", _style(Color(0.6, 0.7, 0.85, 0.5)))
 		cell.add_child(_preview(p[0], p[1], Vector2(cw - 12, 130)))
-		var l := _label("%s %s" % [Guns.SKINS.get(p[1], {}).get("name", p[1]), Guns.LIST.get(p[0], {}).get("name", p[0])], 15)
-		l.position = Vector2(10, 152)
+		var l := _label(Guns.item_name(p[0], p[1]), 15 if cw > 160 else 12)
+		l.position = Vector2(8, 128 if cw <= 160 else 152)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(cw - 12, 0)
 		cell.add_child(l)
 		row.add_child(cell)
 	var buy := Button.new()
@@ -208,3 +227,21 @@ func _buy_bundle(b: Dictionary) -> void:
 		Guns.give_skin(p[0], p[1])
 	msg.text = "You bought the %s bundle! Put the skins on in GUN (right click a gun)." % str(b.name)
 	_fill()
+
+
+## The bundle picture, full screen (click anywhere to close).
+func _show_big(tex: Texture2D) -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.85)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var pic := TextureRect.new()
+	pic.texture = tex
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(pic)
+	dim.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			dim.queue_free())

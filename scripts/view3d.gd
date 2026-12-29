@@ -359,11 +359,12 @@ func refresh() -> void:
 		vm_gun.visible = false   # old placeholder; the real gun model is below
 		var gid: String = "sword" if game.swd else Guns.slot_gun(Unit.gun_slot)
 		var gsk: String = "default" if game.swd else Guns.skin_of(gid)
-		if gid + "/" + gsk != vm_id:   # switched gun (1 / 2 / mouse wheel): build the new model
-			vm_id = gid + "/" + gsk
+		var gbd: String = "" if game.swd else Guns.buddy()
+		if gid + "/" + gsk + "/" + gbd != vm_id:   # switched gun (1 / 2 / mouse wheel): build the new model
+			vm_id = gid + "/" + gsk + "/" + gbd
 			if vm_model:
 				vm_model.queue_free()
-			vm_model = GunModel.make(gid, gsk)
+			vm_model = GunModel.make(gid, gsk, gbd)
 			vm_model.position = Vector3(0.19, -0.19, -0.36)
 			vm_model.scale = Vector3.ONE * 0.8
 			vm_model.rotation = Vector3(0.03, 0.06, 0)
@@ -1746,17 +1747,18 @@ func _update_held(d: Dictionary, u, ch: String) -> void:
 		return
 	var gid: String = "sword" if game.swd else u.cur_gun
 	var gsk: String = "default" if game.swd else u.cur_skin
-	if gid + "/" + gsk == d.held_id and d.held != null and is_instance_valid(d.held):
+	var gbd: String = "" if game.swd else u.cur_buddy
+	if gid + "/" + gsk + "/" + gbd == d.held_id and d.held != null and is_instance_valid(d.held):
 		return
 	if d.held != null and is_instance_valid(d.held):
 		d.held.queue_free()
-	var w: Node3D = GunModel.make(gid, gsk)
+	var w: Node3D = GunModel.make(gid, gsk, gbd)
 	# barrel down the forearm, top of the gun facing up (not upside down)
 	w.basis = Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
 	w.position = Vector3(-0.02, -0.32, -0.03)
 	d.kai.arms[1][1].add_child(w)
 	d.held = w
-	d.held_id = gid + "/" + gsk
+	d.held_id = gid + "/" + gsk + "/" + gbd
 
 
 ## Swap the plain capsule for the character's model (and back).

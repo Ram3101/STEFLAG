@@ -128,11 +128,14 @@ const SKINS := {
 ## BUNDLES for the big box at the top of the SKIN shop. The first one that has not ended is shown.
 ## Each: {"name": "...", "skins": ["gun:skin", ...], "price": SF, "ends": "2027-01-31"}
 const BUNDLES := [
-	{"name": "DEATH", "skins": ["thunder:mortal_reap", "longshot:soul_harvester", "talon:reapers_claw", "knife:death_scythe"], "price": 4525, "ends": "2027-01-31"},
+	{"name": "DEATH", "skins": ["thunder:mortal_reap", "longshot:soul_harvester", "talon:reapers_claw", "knife:death_scythe", "buddy:death_skull"], "image": "res://death_bundle.png", "price": 4525, "ends": "2027-01-31"},
 ]
 
 ## Built but not out yet (they wait for the person's "update"): not sold, not usable.
-const HIDDEN_SKINS := ["mortal_reap", "soul_harvester", "reapers_claw", "death_scythe"]
+const HIDDEN_SKINS := ["mortal_reap", "soul_harvester", "reapers_claw", "death_scythe", "death_skull"]
+
+## GUN BUDDIES: a small charm that hangs on every gun you hold (bought in a bundle, "buddy:<id>").
+const BUDDIES := {"death_skull": {"name": "DEATH SKULL"}}
 const HIDDEN_BUNDLES := ["DEATH"]
 
 ## How much one skin costs in the daily offers (a skin can set its own "price").
@@ -180,6 +183,12 @@ static func owns_skin(gun: String, skin: String) -> bool:
 		return true
 	if skin in HIDDEN_SKINS:
 		return false
+	if gun == "buddy":
+		if not BUDDIES.has(skin):
+			return false
+		if Abilities._key() in Abilities.FREE_ALL:
+			return true
+		return ("buddy:" + skin) in Abilities._cfg().get_value(Abilities._key(), "skins_owned", [])
 	if not gun in SKINS.get(skin, {}).get("guns", LIST.keys()):
 		return false
 	if Abilities._key() in Abilities.FREE_ALL:   # Ram (admin) owns every skin, free
@@ -234,7 +243,7 @@ static func set_skin(gun: String, skin: String) -> void:
 static func give_skin(gun: String, skin: String) -> void:
 	var cfg: ConfigFile = Abilities._cfg()
 	var k: String = Abilities._key()
-	if k == "" or not SKINS.has(skin):
+	if k == "" or not (SKINS.has(skin) or (gun == "buddy" and BUDDIES.has(skin))):
 		return
 	var owned: Array = cfg.get_value(k, "skins_owned", [])
 	var key := "%s:%s" % [gun, skin]
@@ -243,3 +252,46 @@ static func give_skin(gun: String, skin: String) -> void:
 	cfg.set_value(k, "skins_owned", owned)
 	cfg.save(Abilities.SAVE_PATH)
 	_skins_for = "-"
+
+
+## Name of a bundle item ("gun:skin" or "buddy:id").
+static func item_name(gun: String, skin: String) -> String:
+	if gun == "buddy":
+		return "%s GUN BUDDY" % BUDDIES.get(skin, {}).get("name", skin)
+	return "%s %s" % [SKINS.get(skin, {}).get("name", skin), get_gun(gun).get("name", gun)]
+
+
+## The gun buddy I put on ("" = none).
+static var _buddy := "-"
+static var _buddy_for := "-"
+
+
+static func buddy() -> String:
+	var k: String = Abilities._key()
+	if k == "":
+		return ""
+	if _buddy_for != k:
+		var b: String = Abilities._cfg().get_value(k, "buddy", "")
+		_buddy = b if owns_skin("buddy", b) else ""
+		_buddy_for = k
+	return _buddy
+
+
+static func set_buddy(b: String) -> void:
+	if b != "" and not owns_skin("buddy", b):
+		return
+	var cfg: ConfigFile = Abilities._cfg()
+	var k: String = Abilities._key()
+	if k == "" or not cfg.has_section(k):
+		return
+	cfg.set_value(k, "buddy", b)
+	cfg.save(Abilities.SAVE_PATH)
+	_buddy_for = "-"
+
+
+static func my_buddies() -> Array:
+	var out := []
+	for b in BUDDIES:
+		if owns_skin("buddy", b):
+			out.append(b)
+	return out

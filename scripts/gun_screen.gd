@@ -80,7 +80,7 @@ func _card(id: String) -> Control:
 	var c := Panel.new()
 	c.custom_minimum_size = Vector2(180, 130)
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var pv := _preview(id, Guns.skin_of(id))
+	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 60), Guns.buddy())
 	pv.name = "Prev"
 	c.add_child(pv)
 	var nm := _label(gun.name, 17)
@@ -105,7 +105,7 @@ func _card(id: String) -> Control:
 
 
 ## A small 3D picture of the gun model (drawn once).
-func _preview(id: String, skin := "default", sz := Vector2(168, 60)) -> Control:
+func _preview(id: String, skin := "default", sz := Vector2(168, 60), bud := "") -> Control:
 	var box := SubViewportContainer.new()
 	box.position = Vector2(6, 22)
 	box.size = sz
@@ -117,7 +117,7 @@ func _preview(id: String, skin := "default", sz := Vector2(168, 60)) -> Control:
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	box.add_child(vp)
-	var g := GunModel.make(id, skin)
+	var g := GunModel.make(id, skin, bud)
 	vp.add_child(g)
 	# how big is the gun? fit it in the picture
 	var lo := Vector3(INF, INF, INF)
@@ -129,7 +129,8 @@ func _preview(id: String, skin := "default", sz := Vector2(168, 60)) -> Control:
 	var mid := (lo + hi) / 2.0
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = maxf((hi.z - lo.z) * 0.42, (hi.y - lo.y) * 1.25)
+	cam.keep_aspect = Camera3D.KEEP_WIDTH   # fit the length in the width, whatever the picture's shape
+	cam.size = maxf((hi.z - lo.z) * 1.18, (hi.y - lo.y) * 1.25 * sz.x / sz.y)
 	vp.add_child(cam)
 	cam.look_at_from_position(mid + Vector3(-1.0, 0.12, 0.0), mid, Vector3.UP)
 	var sun := DirectionalLight3D.new()
@@ -259,6 +260,24 @@ func _open_skins(id: String) -> void:
 		none.position = Vector2(24, 250)
 		none.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
 		pan.add_child(none)
+	var buds: Array = Guns.my_buddies()
+	if not buds.is_empty() and id != "knife":   # gun buddy: one charm for all your guns
+		var bl := _label("GUN BUDDY (all guns):", 18)
+		bl.position = Vector2(24, 372)
+		bl.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+		pan.add_child(bl)
+		var bx := 250
+		for bd in [""] + buds:
+			var bb := Button.new()
+			bb.text = ("NONE" if bd == "" else Guns.BUDDIES[bd].name) + ("  (ON)" if Guns.buddy() == bd else "")
+			bb.position = Vector2(bx, 364)
+			bb.custom_minimum_size = Vector2(190, 40)
+			bb.pressed.connect(func():
+				Guns.set_buddy(bd)
+				_update_preview(id)
+				_open_skins(id))
+			pan.add_child(bb)
+			bx += 200
 
 
 func _skin_card(id: String, sk: String) -> Control:
@@ -295,7 +314,7 @@ func _update_preview(id: String) -> void:
 	if old:
 		old.name = "OldPrev"
 		old.queue_free()
-	var pv := _preview(id, Guns.skin_of(id))
+	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 60), Guns.buddy())
 	pv.name = "Prev"
 	c.add_child(pv)
 	c.move_child(pv, 0)

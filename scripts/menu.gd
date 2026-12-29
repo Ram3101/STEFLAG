@@ -156,7 +156,7 @@ func _ready() -> void:
 	# MAIL at the top: news of every update, red dot when there is something unread
 	var mail := shop.duplicate()
 	mail.text = "MAIL"
-	mail.tooltip_text = "Update news"
+	mail.tooltip_text = "Mailbox"
 	mail.custom_minimum_size = Vector2(160, 56)
 	mail.size = Vector2(160, 56)
 	mail.position = Vector2(830, 34)
@@ -172,7 +172,7 @@ func _ready() -> void:
 	mail_dot.position = Vector2(148, -6)
 	mail_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mail.add_child(mail_dot)
-	mail_dot.visible = _mail_seen() < News.latest()
+	mail_dot.visible = News.latest() > 0 and _mail_seen() < News.latest()
 
 	single.grab_focus()
 
@@ -219,7 +219,7 @@ func _show_mail() -> void:
 	var top := HBoxContainer.new()
 	col.add_child(top)
 	var title := Label.new()
-	title.text = "MAILBOX - UPDATE NEWS"
+	title.text = "MAILBOX"
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -238,6 +238,12 @@ func _show_mail() -> void:
 	list.add_theme_constant_override("separation", 12)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
+	if News.NOTES.is_empty():
+		var empty := Label.new()
+		empty.text = "No mail yet."
+		empty.add_theme_font_size_override("font_size", 22)
+		empty.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+		list.add_child(empty)
 	var first := true
 	for n in News.NOTES:
 		var card := PanelContainer.new()
@@ -252,7 +258,7 @@ func _show_mail() -> void:
 		var v := VBoxContainer.new()
 		card.add_child(v)
 		var h := Label.new()
-		h.text = "UPDATE %d  -  %s%s" % [n.build, n.title, "   (NEW)" if first else ""]
+		h.text = "%s%s" % [n.title, "   (NEW)" if first else ""]
 		h.add_theme_font_size_override("font_size", 24)
 		h.add_theme_color_override("font_color", Color(1, 0.9, 0.4) if first else Color(0.6, 0.85, 1))
 		v.add_child(h)

@@ -8,14 +8,26 @@ var mats := {}
 static var mesh_cache := {}
 
 
-static func make(id: String, skin := "default") -> Node3D:
+static func make(id: String, skin := "default", buddy := "") -> Node3D:
 	var g = load("res://scripts/gun_model.gd").new()
+	if id == "buddy":   # just the charm (shop picture)
+		g._buddy(skin, Vector3.ZERO, 1.6)
+		return g
 	var sk: Dictionary = load("res://scripts/guns.gd").SKINS.get(skin, {})
 	if sk.has("model"):   # a skin with its own shape (the DEATH scythe) instead of recolouring
 		g._build(sk.model)
 	else:
 		g._build(id)
 		g._skin(skin)
+	if buddy != "" and id != "knife" and id != "sword":
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		for m in g.get_children():
+			if m is MeshInstance3D:
+				var a: AABB = m.transform * m.mesh.get_aabb()
+				lo = lo.min(a.position)
+				hi = hi.max(a.end)
+		g._buddy(buddy, Vector3(0.03, lo.y + (hi.y - lo.y) * 0.62, lo.z + (hi.z - lo.z) * 0.45), 1.0)
 	return g
 
 
@@ -45,6 +57,17 @@ func _skin(skin: String) -> void:
 
 
 # ---------- DEATH bundle (person's "Thanatos collection: reaper weapon skins") ----------
+## A gun buddy charm hanging from point p (side of the gun): a short chain and the charm.
+func _buddy(b: String, p: Vector3, sc: float) -> void:
+	var steel := _m(Color(0.7, 0.72, 0.76), 0.8, 0.3)
+	match b:
+		"death_skull":
+			cb(Vector3(0.012, 0.012, 0.012) * sc, p, _m(Color(0.1, 0.1, 0.11), 0.4, 0.5), 0.3)
+			for k in 3:
+				cb(Vector3(0.005, 0.014, 0.007) * sc, p + Vector3(0, -0.014 - k * 0.013, 0) * sc, steel, 0.3)
+			_skull(p + Vector3(0, -0.07, 0) * sc, 0.019 * sc, Vector3(0, -PI / 2, 0))
+
+
 func _bone() -> StandardMaterial3D:
 	return _m(Color(0.74, 0.68, 0.56), 0.0, 0.7)
 

@@ -154,22 +154,38 @@ func _ready() -> void:
 	gun.pressed.connect(func(): get_tree().change_scene_to_file("res://gun.tscn"))
 	add_child(gun)
 	# MAIL at the top: news of every update, red dot when there is something unread
-	var mail := shop.duplicate()
-	mail.text = "MAIL"
+	var mail := Button.new()   # the envelope picture (person's icon)
 	mail.tooltip_text = "Mailbox"
-	mail.custom_minimum_size = Vector2(160, 56)
-	mail.size = Vector2(160, 56)
+	mail.custom_minimum_size = Vector2(84, 56)
 	mail.position = Vector2(830, 34)
+	var ms := StyleBoxFlat.new()
+	ms.bg_color = Color(0.97, 0.97, 1.0, 0.95)
+	ms.border_color = Color(1, 0.85, 0.25)
+	ms.set_border_width_all(3)
+	ms.set_corner_radius_all(10)
+	var mh := ms.duplicate()
+	mh.bg_color = Color(1, 0.95, 0.75)
+	for st_name in ["normal", "focus"]:
+		mail.add_theme_stylebox_override(st_name, ms)
+	for st_name in ["hover", "pressed"]:
+		mail.add_theme_stylebox_override(st_name, mh)
+	var icon := TextureRect.new()
+	icon.texture = load("res://mail_icon.png")
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.position = Vector2(14, 9)
+	icon.size = Vector2(56, 38)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mail.add_child(icon)
 	mail.pressed.connect(_show_mail)
 	add_child(mail)
-	mail.set_deferred("size", Vector2(160, 56))
 	mail_dot = Panel.new()
 	var ds := StyleBoxFlat.new()
 	ds.bg_color = Color(1, 0.2, 0.2)
 	ds.set_corner_radius_all(9)
 	mail_dot.add_theme_stylebox_override("panel", ds)
 	mail_dot.size = Vector2(18, 18)
-	mail_dot.position = Vector2(148, -6)
+	mail_dot.position = Vector2(72, -6)
 	mail_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mail.add_child(mail_dot)
 	mail_dot.visible = News.latest() > 0 and _mail_seen() < News.latest()

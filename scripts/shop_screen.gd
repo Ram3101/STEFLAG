@@ -53,7 +53,7 @@ func _ready() -> void:
 	back.position = Vector2(90, 650)
 	back.custom_minimum_size = Vector2(180, 50)
 	back.add_theme_font_size_override("font_size", 24)
-	back.pressed.connect(func(): get_tree().change_scene_to_file("res://menu.tscn"))
+	back.pressed.connect(func(): get_tree().change_scene_to_file("res://shop_menu.tscn"))
 	add_child(back)
 	_refresh()
 

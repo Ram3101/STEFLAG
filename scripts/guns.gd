@@ -96,3 +96,121 @@ static func equip(id: String) -> void:
 	cfg.set_value(k, "gun_small", _small)
 	cfg.set_value(k, "gun_big", _big)
 	cfg.save(Abilities.SAVE_PATH)
+
+
+## GUN SKINS: recolours for any gun. "default" = the normal look, everyone has it.
+## Other skins must be bought in SHOP > SKIN (saved per account as "gun:skin"). Nobody gets them free, Ram too.
+const SKINS := {
+	"default": {"name": "DEFAULT"},
+	# The person designs the skins and sends them; add each one here, like:
+	# "gold": {"name": "GOLDEN", "body": Color(0.95, 0.74, 0.25), "glow": Color(1.0, 0.95, 0.6), "metal": 0.85},
+}
+
+
+## BUNDLES for the big box at the top of the SKIN shop. The first one that has not ended is shown.
+## Each: {"name": "...", "skins": ["gun:skin", ...], "price": SF, "ends": "2027-01-31"}
+const BUNDLES := [
+]
+
+## How much one skin costs in the daily offers (a skin can set its own "price").
+const DAILY_PRICE := 600
+
+
+## Every skin you can buy, as "gun:skin" (each skin works on the guns in its "guns" list, or all guns).
+static func all_offers() -> Array:
+	var out := []
+	for sk in SKINS:
+		if sk == "default":
+			continue
+		var gl: Array = SKINS[sk].get("guns", LIST.keys())
+		for g in gl:
+			out.append("%s:%s" % [g, sk])
+	return out
+
+
+## Today's 4 daily skins: the same for everyone, new ones every day at midnight.
+static func daily_offers() -> Array:
+	var all := all_offers()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Time.get_date_string_from_system())
+	var out := []
+	while out.size() < 4 and all.size() > 0:
+		out.append(all.pop_at(rng.randi() % all.size()))
+	return out
+
+
+static func price_of(gun: String, skin: String) -> int:
+	return int(SKINS.get(skin, {}).get("price", DAILY_PRICE))
+
+
+## The bundle on sale now, or {}.
+static func featured_bundle() -> Dictionary:
+	var today := Time.get_date_string_from_system()
+	for b in BUNDLES:
+		if str(b.get("ends", "9999-12-31")) >= today:
+			return b
+	return {}
+
+
+static func owns_skin(gun: String, skin: String) -> bool:
+	if skin == "default":
+		return true
+	var k: String = Abilities._key()
+	if k == "":
+		return false
+	var owned: Array = Abilities._cfg().get_value(k, "skins_owned", [])
+	return ("%s:%s" % [gun, skin]) in owned
+
+
+## Skins of this gun that I own (default first).
+static func my_skins(gun: String) -> Array:
+	var out := []
+	for s in SKINS:
+		if owns_skin(gun, s):
+			out.append(s)
+	return out
+
+
+## The skin I put on this gun ("default" if none or not owned any more).
+static var _skins := {}   # gun -> skin, cached (read every frame in a match)
+static var _skins_for := "-"
+
+
+static func skin_of(gun: String) -> String:
+	var k: String = Abilities._key()
+	if k == "":
+		return "default"
+	if _skins_for != k:
+		_skins = {}
+		_skins_for = k
+	if not _skins.has(gun):
+		var s: String = Abilities._cfg().get_value(k, "skin_" + gun, "default")
+		_skins[gun] = s if SKINS.has(s) and owns_skin(gun, s) else "default"
+	return _skins[gun]
+
+
+static func set_skin(gun: String, skin: String) -> void:
+	if not owns_skin(gun, skin):
+		return
+	var cfg: ConfigFile = Abilities._cfg()
+	var k: String = Abilities._key()
+	if k == "" or not cfg.has_section(k):
+		return
+	cfg.set_value(k, "skin_" + gun, skin)
+	cfg.save(Abilities.SAVE_PATH)
+	_skins_for = "-"
+
+
+## Give a skin to my account (for a shop / reward later).
+static func give_skin(gun: String, skin: String) -> void:
+	var cfg: ConfigFile = Abilities._cfg()
+	var k: String = Abilities._key()
+	if k == "" or not SKINS.has(skin):
+		return
+	var owned: Array = cfg.get_value(k, "skins_owned", [])
+	var key := "%s:%s" % [gun, skin]
+	if not key in owned:
+		owned.append(key)
+	cfg.set_value(k, "skins_owned", owned)
+	cfg.save(Abilities.SAVE_PATH)
+	_skins_for = "-"

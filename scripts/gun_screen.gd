@@ -7,6 +7,7 @@ const Guns = preload("res://scripts/guns.gd")
 const GunModel = preload("res://scripts/gun_model.gd")
 
 var cards := {}   # gun id -> card
+var skin_box: Control = null   # the skin panel (right click a gun)
 
 
 func _ready() -> void:
@@ -17,7 +18,7 @@ func _ready() -> void:
 	title.position = Vector2(90, 20)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)
-	var sub := _label("You carry 1 SMALL gun and 1 BIG gun. Click a gun to take it.  In the match: 1 = big, 2 = small, or the mouse wheel.", 17)
+	var sub := _label("You carry 1 SMALL gun and 1 BIG gun. Click a gun to take it. Right click a gun for its skins.  In the match: 1 = big, 2 = small, 3 = knife.", 17)
 	sub.position = Vector2(92, 84)
 	add_child(sub)
 
@@ -75,7 +76,9 @@ func _card(id: String) -> Control:
 	var c := Panel.new()
 	c.custom_minimum_size = Vector2(180, 130)
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	c.add_child(_preview(id))
+	var pv := _preview(id, Guns.skin_of(id))
+	pv.name = "Prev"
+	c.add_child(pv)
 	var nm := _label(gun.name, 17)
 	nm.position = Vector2(10, 100)
 	c.add_child(nm)
@@ -91,15 +94,17 @@ func _card(id: String) -> Control:
 	c.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			Guns.equip(id)
-			_refresh())
+			_refresh()
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+			_open_skins(id))
 	return c
 
 
 ## A small 3D picture of the gun model (drawn once).
-func _preview(id: String) -> Control:
+func _preview(id: String, skin := "default", sz := Vector2(168, 60)) -> Control:
 	var box := SubViewportContainer.new()
 	box.position = Vector2(6, 22)
-	box.size = Vector2(168, 60)
+	box.size = sz
 	box.stretch = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vp := SubViewport.new()
@@ -108,7 +113,7 @@ func _preview(id: String) -> Control:
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	box.add_child(vp)
-	var g := GunModel.make(id)
+	var g := GunModel.make(id, skin)
 	vp.add_child(g)
 	# how big is the gun? fit it in the picture
 	var lo := Vector3(INF, INF, INF)
@@ -201,3 +206,98 @@ func _label(t: String, size: int) -> Label:
 	l.add_theme_constant_override("outline_size", 6)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	return l
+
+
+## Right click a gun: a panel with the skins of that gun I own. Click one to put it on.
+func _open_skins(id: String) -> void:
+	_close_skins()
+	var gun: Dictionary = Guns.LIST[id]
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			_close_skins())
+	add_child(dim)
+	skin_box = dim
+	var pan := Panel.new()
+	pan.position = Vector2(190, 140)
+	pan.size = Vector2(900, 420)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.07, 0.12, 0.97)
+	sb.border_color = Color(1, 0.85, 0.3)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(12)
+	pan.add_theme_stylebox_override("panel", sb)
+	dim.add_child(pan)
+	var t := _label(gun.name + " SKINS", 30)
+	t.position = Vector2(24, 14)
+	t.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
+	pan.add_child(t)
+	var x := Button.new()
+	x.text = "X"
+	x.position = Vector2(846, 12)
+	x.custom_minimum_size = Vector2(40, 40)
+	x.add_theme_font_size_override("font_size", 22)
+	x.pressed.connect(_close_skins)
+	pan.add_child(x)
+	var owned: Array = Guns.my_skins(id)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.position = Vector2(24, 70)
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	pan.add_child(grid)
+	for sk in owned:
+		grid.add_child(_skin_card(id, sk))
+	if owned.size() <= 1:
+		var none := _label("You don't have any skins for this gun yet.", 20)
+		none.position = Vector2(24, 250)
+		none.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+		pan.add_child(none)
+
+
+func _skin_card(id: String, sk: String) -> Control:
+	var on: bool = Guns.skin_of(id) == sk
+	var c := Panel.new()
+	c.custom_minimum_size = Vector2(200, 140)
+	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.14, 0.22, 0.95) if on else Color(0.06, 0.09, 0.14, 0.9)
+	sb.border_color = Color(1, 0.85, 0.3) if on else Color(0.55, 0.65, 0.75, 0.6)
+	sb.set_border_width_all(3 if on else 2)
+	sb.set_corner_radius_all(8)
+	c.add_theme_stylebox_override("panel", sb)
+	c.add_child(_preview(id, sk, Vector2(188, 80)))
+	var nm := _label(Guns.SKINS[sk].name, 18)
+	nm.position = Vector2(10, 108)
+	c.add_child(nm)
+	if on:
+		var eq := _label("ON", 14)
+		eq.position = Vector2(166, 8)
+		eq.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+		c.add_child(eq)
+	c.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			Guns.set_skin(id, sk)
+			_update_preview(id)
+			_open_skins(id))
+	return c
+
+
+func _update_preview(id: String) -> void:
+	var c: Control = cards[id]
+	var old := c.get_node_or_null("Prev")
+	if old:
+		old.name = "OldPrev"
+		old.queue_free()
+	var pv := _preview(id, Guns.skin_of(id))
+	pv.name = "Prev"
+	c.add_child(pv)
+	c.move_child(pv, 0)
+
+
+func _close_skins() -> void:
+	if skin_box and is_instance_valid(skin_box):
+		skin_box.queue_free()
+	skin_box = null

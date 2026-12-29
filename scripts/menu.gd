@@ -141,7 +141,7 @@ func _ready() -> void:
 	shop.add_theme_stylebox_override("hover", sh)
 	shop.add_theme_stylebox_override("pressed", sh)
 	shop.add_theme_stylebox_override("focus", sh)
-	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://shop.tscn"))
+	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://shop_menu.tscn"))
 	add_child(shop)
 	# GUN at the top, next to SHOP: the gun board
 	var gun := shop.duplicate()

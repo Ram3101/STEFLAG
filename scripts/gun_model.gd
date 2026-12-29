@@ -8,10 +8,34 @@ var mats := {}
 static var mesh_cache := {}
 
 
-static func make(id: String) -> Node3D:
+static func make(id: String, skin := "default") -> Node3D:
 	var g = load("res://scripts/gun_model.gd").new()
 	g._build(id)
+	g._skin(skin)
 	return g
+
+
+## Recolour the painted parts and the glowing lines for a skin.
+## Black/grey parts, steel and gold metal keep their colour.
+func _skin(skin: String) -> void:
+	var sk: Dictionary = load("res://scripts/guns.gd").SKINS.get(skin, {})
+	if not sk.has("body"):
+		return
+	var paint := _m(sk.body, sk.get("metal", 0.3), 0.35)
+	var glow := _glow(sk.glow)
+	for c in get_children():
+		if not c is MeshInstance3D:
+			continue
+		var m = c.material_override
+		if not m is StandardMaterial3D:
+			continue
+		if m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+			c.material_override = glow
+			continue
+		var col: Color = m.albedo_color
+		var sat: float = col.s
+		if m.metallic < 0.8 and (sat > 0.25 or col.v > 0.6):
+			c.material_override = paint
 
 
 func _m(c: Color, metal := 0.3, rough := 0.5) -> StandardMaterial3D:

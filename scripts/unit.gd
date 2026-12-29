@@ -220,6 +220,7 @@ var armor := 0.0      # BRUNO's shields: extra HP lost before real HP (50 per sh
 const ARMOR_MAX := 200.0
 var ghost_t := 0.0
 var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GUN board)
+var cur_skin := "default"   # skin on that gun (GUN board, right click)
 static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2), 2 = knife (key 3)
 var sub_t := 0.0         # KIFF's F: under the ground (seconds left)
 var trail_t := 0.0
@@ -496,6 +497,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"ult": k.call(KEY_X),
 		"pitch": fps_pitch if fps else 0.0,
 		"gun": Guns.slot_gun(gun_slot),
+		"skin": Guns.skin_of(Guns.slot_gun(gun_slot)),
 	}
 	# Phone / iPad: the touch pad and gun button.
 	if TouchControls.active:
@@ -551,6 +553,8 @@ func _player_control() -> void:
 			tired = false
 	if is_player and (Guns.LIST.has(inp.get("gun", "")) or inp.get("gun", "") == "knife"):
 		cur_gun = inp.gun
+		var sk: String = inp.get("skin", "default")
+		cur_skin = sk if Guns.SKINS.has(sk) else "default"
 	velocity = dir * speed * Guns.get_gun(cur_gun).move * (RUN_BOOST if running else (CROUCH_SPEED if crouching else 1.0))
 	if dir != Vector2.ZERO:
 		dash_dir = dir

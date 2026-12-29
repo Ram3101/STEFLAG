@@ -24,8 +24,8 @@ func _ready() -> void:
 	add_child(sub)
 
 	_part("SMALL", Guns.SMALL_TYPES, Vector2(40, 122), Vector2(214, 500))
-	_part("BIG", Guns.BIG_TYPES, Vector2(270, 122), Vector2(980, 350))
-	_part("MELEE", ["KNIVES"], Vector2(270, 492), Vector2(214, 200))
+	_part("BIG", Guns.BIG_TYPES, Vector2(270, 122), Vector2(980, 380))
+	_part("MELEE", ["KNIVES"], Vector2(270, 522), Vector2(214, 160))
 
 	var back := Button.new()
 	back.text = "BACK"
@@ -59,7 +59,7 @@ func _part(title: String, types: Array, pos: Vector2, size: Vector2) -> void:
 	add_child(cols)
 	for ty in types:
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 10)
+		col.add_theme_constant_override("separation", 8)
 		cols.add_child(col)
 		var head := _label(ty, 20)
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -79,16 +79,17 @@ func _part(title: String, types: Array, pos: Vector2, size: Vector2) -> void:
 func _card(id: String) -> Control:
 	var gun: Dictionary = Guns.get_gun(id)
 	var c := Panel.new()
-	c.custom_minimum_size = Vector2(180, 130)
+	c.custom_minimum_size = Vector2(180, 104)
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 60), Guns.buddy(id))
+	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 46), Guns.buddy(id))
 	pv.name = "Prev"
+	pv.position = Vector2(6, 14)
 	c.add_child(pv)
 	var nm := _label(gun.name, 17)
-	nm.position = Vector2(10, 100)
+	nm.position = Vector2(10, 78)
 	c.add_child(nm)
 	var inf := _label(gun.info, 12)
-	inf.position = Vector2(10, 80)
+	inf.position = Vector2(10, 62)
 	inf.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
 	c.add_child(inf)
 	var eq := _label("EQUIPPED", 12)
@@ -376,8 +377,9 @@ func _update_preview(id: String) -> void:
 	if old:
 		old.name = "OldPrev"
 		old.queue_free()
-	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 60), Guns.buddy(id))
+	var pv := _preview(id, Guns.skin_of(id), Vector2(168, 46), Guns.buddy(id))
 	pv.name = "Prev"
+	pv.position = Vector2(6, 14)
 	c.add_child(pv)
 	c.move_child(pv, 0)
 

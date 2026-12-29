@@ -14,20 +14,32 @@ const LIST := {
 			"info": "5 x 10 dmg, very close"},
 	"thunder":  {"name": "THUNDER",  "slot": "small", "type": "PISTOLS",  "dmg": 55, "rate": 1.3,  "pellets": 1, "spread": 0.0,  "spd": 900.0,  "life": 1.4,  "move": 1.0,  "len": 0.16, "look": "revolver",
 			"info": "55 dmg, 1.3 shots/s"},
+	"flick":    {"name": "FLICK",    "slot": "small", "type": "PISTOLS",  "dmg": 12, "rate": 9.0,  "pellets": 1, "spread": 0.07, "spd": 720.0,  "life": 0.9,  "move": 1.05, "len": 0.14,
+			"info": "12 dmg, 9 shots/s, full auto"},
 	"hornet":   {"name": "HORNET",   "slot": "big",   "type": "SMGS",     "dmg": 14, "rate": 10.0, "pellets": 1, "spread": 0.06, "spd": 720.0,  "life": 1.0,  "move": 1.0,  "len": 0.2,
 			"info": "14 dmg, 10 shots/s"},
 	"blitz":    {"name": "BLITZ",    "slot": "big",   "type": "SMGS",     "dmg": 10, "rate": 13.0, "pellets": 1, "spread": 0.09, "spd": 700.0,  "life": 0.9,  "move": 1.0,  "len": 0.18,
 			"info": "10 dmg, 13 shots/s"},
+	"razor":    {"name": "RAZOR",    "slot": "big",   "type": "SMGS",     "dmg": 16, "rate": 9.0,  "pellets": 1, "spread": 0.045, "spd": 760.0, "life": 1.1,  "move": 1.02, "len": 0.21,
+			"info": "16 dmg, 9 shots/s, steady"},
 	"boomer":   {"name": "BOOMER",   "slot": "big",   "type": "SHOTGUNS", "dmg": 13, "rate": 1.1,  "pellets": 6, "spread": 0.2,  "spd": 650.0,  "life": 0.38, "move": 0.95, "len": 0.26,
 			"info": "6 x 13 dmg, short range"},
+	"crusher":  {"name": "CRUSHER",  "slot": "big",   "type": "SHOTGUNS", "dmg": 9,  "rate": 3.0,  "pellets": 6, "spread": 0.22, "spd": 640.0,  "life": 0.33, "move": 0.95, "len": 0.27,
+			"info": "6 x 9 dmg, auto shotgun"},
 	"standard": {"name": "STANDARD", "slot": "big",   "type": "RIFLES",   "dmg": 25, "rate": 10.2, "pellets": 1, "spread": 0.0,  "spd": 650.0,  "life": 1.2,  "move": 1.0,  "len": 0.24,
 			"info": "25 dmg, 10.2 shots/s"},
 	"talon":    {"name": "TALON",    "slot": "big",   "type": "RIFLES",   "dmg": 38, "rate": 8.5,  "pellets": 1, "spread": 0.0,  "spd": 820.0,  "life": 1.4,  "move": 0.95, "len": 0.28,
 			"info": "38 dmg, 8.5 shots/s"},
+	"nova":     {"name": "NOVA",     "slot": "big",   "type": "RIFLES",   "dmg": 45, "rate": 4.0,  "pellets": 1, "spread": 0.0,  "spd": 950.0,  "life": 1.5,  "move": 0.97, "len": 0.3,
+			"info": "45 dmg, 4 shots/s, far"},
 	"longshot": {"name": "LONGSHOT", "slot": "big",   "type": "SNIPERS",  "dmg": 90, "rate": 0.8,  "pellets": 1, "spread": 0.0, "scope": true,  "spd": 1500.0, "life": 1.6,  "move": 0.85, "len": 0.34,
 			"info": "90 dmg, slow, very far"},
+	"hawk":     {"name": "HAWK",     "slot": "big",   "type": "SNIPERS",  "dmg": 70, "rate": 1.6,  "pellets": 1, "spread": 0.0, "scope": true,  "spd": 1400.0, "life": 1.6,  "move": 0.9,  "len": 0.32,
+			"info": "70 dmg, quick sniper"},
 	"rumble":   {"name": "RUMBLE",   "slot": "big",   "type": "HEAVY",    "dmg": 17, "rate": 8.0,  "pellets": 1, "spread": 0.08, "spd": 700.0,  "life": 1.5,  "move": 0.8,  "len": 0.32,
 			"info": "17 dmg, 8/s, walk slower"},
+	"titan":    {"name": "TITAN",    "slot": "big",   "type": "HEAVY",    "dmg": 12, "rate": 15.0, "pellets": 1, "spread": 0.09, "spd": 720.0,  "life": 1.4,  "move": 0.75, "len": 0.34,
+			"info": "12 dmg, 15/s, very slow walk"},
 }
 
 const SMALL_TYPES := ["PISTOLS"]
@@ -40,7 +52,8 @@ static var _for := "x"   # account the saved guns belong to
 
 ## AMMO: how many shots a full magazine has, and how long a reload takes (seconds).
 const MAGS := {"spark": [12, 1.2], "snub": [2, 1.5], "thunder": [6, 2.0], "hornet": [30, 1.8], "blitz": [35, 1.7],
-		"boomer": [6, 2.4], "standard": [30, 2.0], "talon": [20, 2.2], "longshot": [5, 2.8], "rumble": [60, 3.2]}
+		"boomer": [6, 2.4], "standard": [30, 2.0], "talon": [20, 2.2], "longshot": [5, 2.8], "rumble": [60, 3.2],
+		"flick": [20, 1.4], "razor": [25, 1.6], "crusher": [8, 2.6], "nova": [15, 2.1], "hawk": [7, 2.4], "titan": [100, 4.0]}
 
 
 static func mag(id: String) -> int:

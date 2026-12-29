@@ -38,6 +38,19 @@ static var _big := ""
 static var _for := "x"   # account the saved guns belong to
 
 
+## AMMO: how many shots a full magazine has, and how long a reload takes (seconds).
+const MAGS := {"spark": [12, 1.2], "snub": [2, 1.5], "thunder": [6, 2.0], "hornet": [30, 1.8], "blitz": [35, 1.7],
+		"boomer": [6, 2.4], "standard": [30, 2.0], "talon": [20, 2.2], "longshot": [5, 2.8], "rumble": [60, 3.2]}
+
+
+static func mag(id: String) -> int:
+	return int(MAGS.get(id, [30, 2.0])[0])
+
+
+static func reload_time(id: String) -> float:
+	return float(MAGS.get(id, [30, 2.0])[1])
+
+
 ## The knife (key 3): every player has it. Click = stab in front of you. Walk faster with it out.
 const KNIFE := {"name": "KNIFE", "slot": "melee", "type": "MELEE", "dmg": 50, "rate": 1.6, "move": 1.15, "len": 0.12,
 		"range": 75.0, "info": "50 dmg stab, walk faster"}
@@ -99,9 +112,13 @@ static func equip(id: String) -> void:
 
 
 ## GUN SKINS: recolours for any gun. "default" = the normal look, everyone has it.
-## Other skins must be bought in SHOP > SKIN (saved per account as "gun:skin"). Nobody gets them free, Ram too.
+## Other skins must be bought in SHOP > SKIN (saved per account as "gun:skin"). Ram (admin) owns every skin free.
 const SKINS := {
 	"default": {"name": "DEFAULT"},
+	# DEATH bundle (person's "Thanatos collection"): one skin for one gun each
+	"mortal_reap":    {"name": "MORTAL REAP", "guns": ["thunder"], "body": Color(0.24, 0.23, 0.22), "glow": Color(1.0, 0.12, 0.05), "metal": 0.6, "deco": "mortal_reap", "fx": "red", "price": 2900},
+	"soul_harvester": {"name": "SOUL HARVESTER", "guns": ["longshot"], "body": Color(0.2, 0.19, 0.18), "glow": Color(1.0, 0.12, 0.05), "metal": 0.55, "deco": "soul_harvester", "fx": "red", "price": 2900},
+	"reapers_claw":   {"name": "REAPER'S CLAW", "guns": ["talon"], "body": Color(0.22, 0.21, 0.2), "glow": Color(1.0, 0.12, 0.05), "metal": 0.55, "deco": "reapers_claw", "fx": "red", "price": 2900},
 	# The person designs the skins and sends them; add each one here, like:
 	# "gold": {"name": "GOLDEN", "body": Color(0.95, 0.74, 0.25), "glow": Color(1.0, 0.95, 0.6), "metal": 0.85},
 }
@@ -110,7 +127,12 @@ const SKINS := {
 ## BUNDLES for the big box at the top of the SKIN shop. The first one that has not ended is shown.
 ## Each: {"name": "...", "skins": ["gun:skin", ...], "price": SF, "ends": "2027-01-31"}
 const BUNDLES := [
+	{"name": "DEATH", "skins": ["thunder:mortal_reap", "longshot:soul_harvester", "talon:reapers_claw"], "price": 4525, "ends": "2027-01-31"},
 ]
+
+## Built but not out yet (they wait for the person's "update"): not sold, not usable.
+const HIDDEN_SKINS := ["mortal_reap", "soul_harvester", "reapers_claw"]
+const HIDDEN_BUNDLES := ["DEATH"]
 
 ## How much one skin costs in the daily offers (a skin can set its own "price").
 const DAILY_PRICE := 600
@@ -120,7 +142,7 @@ const DAILY_PRICE := 600
 static func all_offers() -> Array:
 	var out := []
 	for sk in SKINS:
-		if sk == "default":
+		if sk == "default" or sk in HIDDEN_SKINS:
 			continue
 		var gl: Array = SKINS[sk].get("guns", LIST.keys())
 		for g in gl:
@@ -147,7 +169,7 @@ static func price_of(gun: String, skin: String) -> int:
 static func featured_bundle() -> Dictionary:
 	var today := Time.get_date_string_from_system()
 	for b in BUNDLES:
-		if str(b.get("ends", "9999-12-31")) >= today:
+		if str(b.get("ends", "9999-12-31")) >= today and not str(b.name) in HIDDEN_BUNDLES:
 			return b
 	return {}
 
@@ -155,6 +177,10 @@ static func featured_bundle() -> Dictionary:
 static func owns_skin(gun: String, skin: String) -> bool:
 	if skin == "default":
 		return true
+	if skin in HIDDEN_SKINS:
+		return false
+	if Abilities._key() in Abilities.FREE_ALL:   # Ram (admin) owns every skin, free
+		return SKINS.has(skin)
 	var k: String = Abilities._key()
 	if k == "":
 		return false

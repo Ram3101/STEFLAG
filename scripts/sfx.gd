@@ -18,6 +18,8 @@ func _ready() -> void:
 		players.append(p)
 	sounds = {
 		"shoot": _make(_shoot(), -14.0),
+		"reap": _make(_reap(), -11.0),   # DEATH skins: a dark whoosh + low boom
+		"reload": _make(_notes([330, 520], 0.05, "square"), -14.0),   # magazine click
 		"hit": _make(_hit(), -8.0),
 		"take": _make(_notes([660, 990], 0.09, "square"), -12.0),
 		"score": _make(_notes([523, 659, 784, 1047], 0.1, "square"), -10.0),
@@ -60,6 +62,26 @@ func _shoot() -> PackedFloat32Array:
 		phase += (900.0 - 600.0 * t) / RATE
 		var tone := 1.0 if fmod(phase, 1.0) < 0.5 else -1.0
 		s[i] = (tone * 0.5 + randf_range(-1, 1) * 0.5) * (1.0 - t) * 0.8
+	return s
+
+
+## DEATH skin shot: a sharp crack, a deep falling boom and a ghostly whisper tail.
+func _reap() -> PackedFloat32Array:
+	var n := int(RATE * 0.32)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	var ph2 := 0.0
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / n
+		ph += (140.0 - 90.0 * t) / RATE
+		ph2 += (620.0 + 180.0 * sin(t * 18.0)) / RATE
+		lp = lerpf(lp, randf_range(-1, 1), 0.25)
+		var crack := randf_range(-1, 1) * maxf(0.0, 1.0 - t * 12.0)
+		var boom := sin(ph * TAU) * (1.0 - t) * 0.9
+		var whisper := (sin(ph2 * TAU) * 0.25 + lp * 0.6) * minf(1.0, t * 6.0) * (1.0 - t) * 0.5
+		s[i] = clampf(crack * 0.7 + boom + whisper, -1.0, 1.0) * 0.8
 	return s
 
 

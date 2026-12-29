@@ -1572,6 +1572,23 @@ func _draw_gun_box() -> void:
 		var t := "%d  %s" % [i + 1, Guns.get_gun(ids[i]).name]
 		gun_box.draw_string_outline(f, r.position + Vector2(10, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
 		gun_box.draw_string(f, r.position + Vector2(10, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if on else Color(0.7, 0.7, 0.7))
+	# ammo of the gun in my hands, above the boxes: "23 / 30", or a RELOADING bar
+	if Guns.LIST.has(u.cur_gun):
+		var mg: int = Guns.mag(u.cur_gun)
+		var left: int = u.ammo_left()
+		var ar := Rect2(Vector2(gun_box.size.x - 200, -40), Vector2(200, 34))
+		gun_box.draw_rect(ar, Color(0, 0, 0, 0.6))
+		if u.reload_t > 0:
+			var k: float = 1.0 - u.reload_t / Guns.reload_time(u.cur_gun)
+			gun_box.draw_rect(Rect2(ar.position, Vector2(ar.size.x * clampf(k, 0.0, 1.0), ar.size.y)), Color(1, 0.85, 0.3, 0.45))
+			gun_box.draw_string(f, ar.position + Vector2(12, 24), "RELOADING...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		else:
+			var col := Color(1, 0.3, 0.25) if left <= int(mg * 0.25) else Color.WHITE
+			gun_box.draw_string_outline(f, ar.position + Vector2(12, 26), "%d / %d" % [left, mg], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 4, Color.BLACK)
+			gun_box.draw_string(f, ar.position + Vector2(12, 26), "%d / %d" % [left, mg], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, col)
+			if left <= 0:
+				gun_box.draw_string(f, ar.position + Vector2(108, 24), "R reload", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.85, 0.3))
+		gun_box.draw_rect(ar, Color(1, 1, 1, 0.4), false, 1)
 
 
 ## Two little bars under a skill: full = a charge ready, the next one fills as it comes back.
@@ -2399,13 +2416,31 @@ var snd_hp := {}
 var snd_flags := ["base", "base", "base", "base", "base", "base", "base", "base"]
 var snd_score := [0, 0]
 var snd_bullets := 0
+var snd_red := 0
+var snd_shots := 0
+var snd_red_shots := 0
 var snd_pots := [0.0, 0.0]
 
 func _sounds() -> void:
-	var bullets: int = net_bullets.size() if (together and not is_host) else get_tree().get_nodes_in_group("bullets").size()
-	if bullets > snd_bullets:
+	var bl: Array = net_bullets if (together and not is_host) else get_tree().get_nodes_in_group("bullets")
+	var bullets: int = bl.size()
+	var red := 0   # DEATH skin bullets: they get the reaper sound
+	for b in bl:
+		if (b[9] if b is Array and b.size() > 9 else (b.tint if b is Node else "")) == "red":
+			red += 1
+	var shots: int = tracers.size()   # sniper shots (instant, no bullet)
+	var red_shots := 0
+	for t in tracers:
+		if t.size() > 5 and t[5] == "red":
+			red_shots += 1
+	if red > snd_red or (shots > snd_shots and red_shots > snd_red_shots):
+		sfx.play("reap")
+	elif bullets > snd_bullets or shots > snd_shots:
 		sfx.play("shoot")
 	snd_bullets = bullets
+	snd_red = red
+	snd_shots = shots
+	snd_red_shots = red_shots
 	var hurt := false
 	for u in units:
 		var old: int = snd_hp.get(u, u.hp)
@@ -2662,13 +2697,13 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun, u.cur_skin])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun, u.cur_skin, u.ammo_left(), u.reload_t, Guns.mag(u.cur_gun)])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
 	var bs := []
 	for b in get_tree().get_nodes_in_group("bullets"):
-		bs.append([b.global_position, b.team, b.air, b.grenade, b.h, b.lob, b.arrow, b.dir, b.crow])
+		bs.append([b.global_position, b.team, b.air, b.grenade, b.h, b.lob, b.arrow, b.dir, b.crow, b.tint])
 	var ps := []
 	for p in potions:
 		ps.append(p.wait)
@@ -2760,6 +2795,10 @@ func net_state(st: Array) -> void:
 					u.cur_gun = d[53]   # the weapon in their hands, so everyone sees it
 				if d.size() > 54:
 					u.cur_skin = d[54]
+				if d.size() > 56:
+					u.ammo[u.cur_gun] = d[55]
+					u.reload_t = d[56]
+					u.reload_gun = u.cur_gun
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -3943,8 +3982,8 @@ var tracers := []
 const TRACER_TIME := 0.35
 
 
-func add_tracer(a: Vector2, b: Vector2, ha: float, hb: float) -> void:
-	tracers.append([a, b, ha, hb, TRACER_TIME])
+func add_tracer(a: Vector2, b: Vector2, ha: float, hb: float, tint := "") -> void:
+	tracers.append([a, b, ha, hb, TRACER_TIME, tint])
 const WAVE_LEN := 960.0     # 30 tiles
 const WAVE_W := 192.0       # 6 tiles wide
 const WAVE_SPEED := 420.0
@@ -4744,7 +4783,7 @@ func _update_help(ab: String) -> void:
 	if swd:   # SWORDSMAN: no guns, no skills
 		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   Esc menu"
 	elif my_ab.get("keys", false):
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
 		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):

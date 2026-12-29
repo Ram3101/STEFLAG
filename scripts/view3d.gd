@@ -376,6 +376,12 @@ func refresh() -> void:
 			else:
 				vm_kick = maxf(vm_kick - get_process_delta_time() * 0.3, 0.0)
 			vm_model.position.z = -0.36 + vm_kick * absf(sin(t * 40.0))
+			if me2 and me2.reload_t > 0 and Guns.LIST.has(gid):   # reloading: the gun dips down and tilts
+				var rk: float = sin(clampf(1.0 - me2.reload_t / Guns.reload_time(gid), 0.0, 1.0) * PI)
+				vm_model.position = Vector3(0.19, -0.19 - rk * 0.14, -0.36)
+				vm_model.rotation = Vector3(0.03 + rk * 0.5, 0.06, rk * 0.4)
+			elif not game.swd:
+				vm_model.rotation = Vector3(0.03, 0.06, 0)
 			if gid == "knife" and me2:   # the knife jabs forward on click
 				var kj: float = clampf(me2.claw_t / 0.25, 0.0, 1.0)
 				vm_model.position = Vector3(0.2 - kj * 0.08, -0.2 + kj * 0.05, -0.36 - kj * 0.18)
@@ -484,10 +490,10 @@ func refresh() -> void:
 	var list := []
 	if game.together and not game.is_host:
 		for b in game.net_bullets:
-			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75, b[5] if b.size() > 5 else "", b.size() > 6 and b[6], b.size() > 8 and b[8], b[7] if b.size() > 7 else Vector2.RIGHT])
+			list.append([b[0], b.size() > 2 and b[2], b.size() > 3 and b[3], b[4] if b.size() > 4 else 0.75, b[5] if b.size() > 5 else "", b.size() > 6 and b[6], b.size() > 8 and b[8], b[7] if b.size() > 7 else Vector2.RIGHT, b[9] if b.size() > 9 else ""])
 	else:
 		for b in game.get_tree().get_nodes_in_group("bullets"):
-			list.append([b.global_position, b.air, b.grenade, b.h, b.lob, b.arrow, b.crow, b.dir])
+			list.append([b.global_position, b.air, b.grenade, b.h, b.lob, b.arrow, b.crow, b.dir, b.tint])
 	if gren_mat == null:
 		gren_mat = _mat(Color(0.25, 0.35, 0.18))
 		blast_mat = _mat(Color(1.0, 0.65, 0.2, 0.6))
@@ -527,6 +533,11 @@ func refresh() -> void:
 			bullet_pool[i].position.y = list[i][3] + (0.1 if gren else 0.0)
 			bullet_pool[i].scale = Vector3.ONE * (9.0 if big else (1.6 if gren else 1.0))
 			bullet_pool[i].material_override = air_mat if big else (gren_mat if gren else bullet_mat)
+			if list[i].size() > 8 and list[i][8] == "red":   # DEATH skins: red bullets
+				if not lob_mats.has("red_shot"):
+					lob_mats["red_shot"] = _glow(Color(1.0, 0.1, 0.05))
+				bullet_pool[i].material_override = lob_mats["red_shot"]
+				bullet_pool[i].scale = Vector3.ONE * 1.25
 			if list[i][5]:   # REX's fire arrow
 				if not lob_mats.has("arrow"):
 					lob_mats["arrow"] = _glow(Color(1.0, 0.45, 0.1))
@@ -657,7 +668,9 @@ func _refresh_tracers() -> void:
 		if ln > 0.06:
 			m.look_at(b3, Vector3.UP if absf((b3 - a3).normalized().y) < 0.99 else Vector3.RIGHT)
 		m.scale = Vector3(1, 1, ln)
-		m.material_override.albedo_color.a = 0.9 * clampf(ts[i][4] / game.TRACER_TIME, 0.0, 1.0)
+		var tc := Color(1.0, 0.12, 0.05) if ts[i].size() > 5 and ts[i][5] == "red" else Color(1.0, 0.95, 0.7)
+		tc.a = 0.9 * clampf(ts[i][4] / game.TRACER_TIME, 0.0, 1.0)
+		m.material_override.albedo_color = tc
 
 
 func _refresh_waves() -> void:

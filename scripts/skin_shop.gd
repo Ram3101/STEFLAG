@@ -120,16 +120,17 @@ func _fill_bundle() -> void:
 	bundle_box.add_child(row)
 	var items: Array = b.get("skins", [])
 	var all_owned := true
+	var cw: int = clampi(int(1150.0 / maxf(items.size(), 1)) - 10, 176, 360)
 	for it in items:
 		var p: PackedStringArray = str(it).split(":")
 		if not Guns.owns_skin(p[0], p[1]):
 			all_owned = false
 		var cell := Panel.new()
-		cell.custom_minimum_size = Vector2(176, 150)
+		cell.custom_minimum_size = Vector2(cw, 180)
 		cell.add_theme_stylebox_override("panel", _style(Color(0.6, 0.7, 0.85, 0.5)))
-		cell.add_child(_preview(p[0], p[1], Vector2(164, 100)))
-		var l := _label("%s %s" % [Guns.SKINS.get(p[1], {}).get("name", p[1]), Guns.LIST.get(p[0], {}).get("name", p[0])], 13)
-		l.position = Vector2(10, 122)
+		cell.add_child(_preview(p[0], p[1], Vector2(cw - 12, 130)))
+		var l := _label("%s %s" % [Guns.SKINS.get(p[1], {}).get("name", p[1]), Guns.LIST.get(p[0], {}).get("name", p[0])], 15)
+		l.position = Vector2(10, 152)
 		cell.add_child(l)
 		row.add_child(cell)
 	var buy := Button.new()

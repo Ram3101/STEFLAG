@@ -36,6 +36,9 @@ var carrying = null    # the enemy flag, if we have it
 var aim_dir := Vector2.RIGHT
 var speed := 200.0
 var fire_cd := 0.0
+var ammo := {}   # gun id -> shots left in the magazine (players; empty = full)
+var reload_t := 0.0   # > 0 = reloading (R, or click with an empty gun)
+var reload_gun := ""
 var aim_pitch := 0.0   # shots go up / down with the first-person crosshair
 var my_grenade = null  # BRUNO: the grenade in the air (Q again blows it up)
 var respawn_t := 0.0
@@ -497,6 +500,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"ult": k.call(KEY_X),
 		"pitch": fps_pitch if fps else 0.0,
 		"gun": Guns.slot_gun(gun_slot),
+		"reload": k.call(KEY_R),
 		"skin": Guns.skin_of(Guns.slot_gun(gun_slot)),
 	}
 	# Phone / iPad: the touch pad and gun button.
@@ -874,14 +878,47 @@ func _player_control() -> void:
 		if inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and lock_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 			fire_cd = 1.0 / Guns.KNIFE.rate * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 			_knife_stab()
+	elif is_player and _ammo_tick(inp):
+		pass   # reloading or empty: no shot
 	elif inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 		var g: Dictionary = Guns.get_gun(cur_gun)
+		if is_player:
+			ammo[cur_gun] = ammo_left() - 1
 		var spread: float = g.spread
 		if g.get("scope", false) and not inp.get("scope", false):
 			spread = HIP_SPREAD   # sniper without the scope: not accurate
 		for i in int(g.pellets):
 			_shoot(aim_dir.rotated(randf_range(-spread, spread)), g)
 		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0) * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
+
+
+func ammo_left() -> int:
+	return int(ammo.get(cur_gun, Guns.mag(cur_gun)))
+
+
+## Reloading: R starts it (if not full), an empty gun starts it on click. Switching guns stops it.
+## Returns true while the gun can't shoot.
+func _ammo_tick(inp: Dictionary) -> bool:
+	if not Guns.LIST.has(cur_gun):
+		return false
+	var dt := get_physics_process_delta_time()
+	if reload_t > 0 and reload_gun != cur_gun:
+		reload_t = 0.0
+	if reload_t > 0:
+		reload_t -= dt
+		if reload_t <= 0:
+			reload_t = 0.0
+			ammo[cur_gun] = Guns.mag(cur_gun)
+			if is_local():
+				game.sfx.play("reload")
+			return false
+		return true
+	var left := ammo_left()
+	if (inp.get("reload", false) and left < Guns.mag(cur_gun) and not game.game_over) or (left <= 0 and inp.get("fire", false)):
+		reload_t = Guns.reload_time(cur_gun)
+		reload_gun = cur_gun
+		return true
+	return left <= 0
 
 
 var claw_t := 0.0   # FENIR's wolf: a claw swipe is showing (also the SWORDSMAN sword swing)
@@ -1280,6 +1317,7 @@ func _shoot(dir: Vector2, g := {}) -> void:
 		_snipe(dir, g)
 		return
 	var b = BulletScript.new()
+	b.tint = str(Guns.SKINS.get(cur_skin, {}).get("fx", ""))
 	if not g.is_empty():
 		b.damage = g.dmg
 		b.spd = g.spd
@@ -1332,7 +1370,7 @@ func _snipe(dir: Vector2, g: Dictionary) -> void:
 			done = true
 		dist += step
 	probe.free()
-	game.add_tracer(a, end, h0, h0 + slope * a.distance_to(end))
+	game.add_tracer(a, end, h0, h0 + slope * a.distance_to(end), str(Guns.SKINS.get(cur_skin, {}).get("fx", "")))
 
 
 func take_hit(dmg: int, from = null) -> void:
@@ -1389,6 +1427,8 @@ func _respawn() -> void:
 	if gone:
 		return
 	alive = true
+	ammo = {}   # full magazines again
+	reload_t = 0.0
 	wolf_t = 0.0
 	slam_t = 0.0
 	charge_t = 0.0

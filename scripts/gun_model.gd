@@ -36,6 +36,114 @@ func _skin(skin: String) -> void:
 		var sat: float = col.s
 		if m.metallic < 0.8 and (sat > 0.25 or col.v > 0.6):
 			c.material_override = paint
+	if sk.has("deco"):
+		call("_deco_" + str(sk.deco))
+
+
+# ---------- DEATH bundle (person's "Thanatos collection: reaper weapon skins") ----------
+func _bone() -> StandardMaterial3D:
+	return _m(Color(0.74, 0.68, 0.56), 0.0, 0.7)
+
+
+## A curved hook / scythe blade: starts at base, curves up (dir 1) or down (dir -1) and back.
+func _hook(base: Vector3, radius: float, dir: float, m: Material, width := 0.03, sweep := 1.9) -> void:
+	var n := 7
+	for i in n:
+		var a := sweep * (i + 0.5) / n
+		var pos := base + Vector3(0, dir * radius * sin(a), radius * (1.0 - cos(a)))
+		var seg := radius * sweep / n * 1.15
+		var w: float = width * (1.0 - 0.8 * float(i) / n)
+		cb(Vector3(0.007, seg, w), pos, m, 0.35, Vector3(dir * a, 0, 0))
+
+
+func _skull(p: Vector3, r: float, rot := Vector3.ZERO) -> void:
+	var bone := _bone()
+	var hole := _m(Color(0.03, 0.02, 0.02), 0.0, 0.9)
+	var red := _glow(Color(1.0, 0.12, 0.05))
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.1
+	mi.mesh = sm
+	mi.position = p
+	mi.rotation = rot
+	mi.material_override = bone
+	add_child(mi)
+	var fwd := Basis.from_euler(rot)
+	cb(Vector3(r * 1.3, r * 0.7, r * 1.1), p + fwd * Vector3(0, -r * 0.85, r * 0.15), bone, 0.3, rot)   # jaw
+	for s in [-1, 1]:
+		cb(Vector3(r * 0.45, r * 0.45, r * 0.3), p + fwd * Vector3(s * r * 0.38, r * 0.05, r * 0.85), hole, 0.4, rot)
+		cb(Vector3(r * 0.2, r * 0.2, r * 0.2), p + fwd * Vector3(s * r * 0.38, r * 0.05, r * 0.98), red, 0.4, rot)
+
+
+## MORTAL REAP (THUNDER): worn dark steel, red cracks, wrapped grip, skull charm on a chain
+func _deco_mortal_reap() -> void:
+	var red := _glow(Color(1.0, 0.15, 0.06))
+	var wrap := _m(Color(0.16, 0.15, 0.14), 0.0, 0.9)
+	for s in [-1, 1]:
+		box(Vector3(0.003, 0.004, 0.06), Vector3(s * 0.016, 0.08, -0.2), red, Vector3(0, 0, 0.0))
+		box(Vector3(0.003, 0.004, 0.04), Vector3(s * 0.016, 0.07, -0.15), red, Vector3(0.5, 0, 0))
+		box(Vector3(0.003, 0.004, 0.035), Vector3(s * 0.016, 0.082, -0.11), red, Vector3(-0.4, 0, 0))
+		for k in 3:
+			box(Vector3(0.003, 0.012, 0.01), Vector3(s * 0.016, 0.095, -0.24 + k * 0.016), _m(Color(0.05, 0.05, 0.05), 0.3, 0.6))   # vents
+	var gb := Basis.from_euler(Vector3(-0.4, 0, 0))
+	for k in 4:   # wrapped grip
+		cb(Vector3(0.04, 0.012, 0.054), Vector3(0, -0.012, 0.055) + gb * Vector3(0, -0.04 + k * 0.026, 0), wrap, 0.4, Vector3(-0.4 + (k % 2) * 0.15, 0, 0))
+	var bottom := Vector3(0, -0.012, 0.055) + gb * Vector3(0, -0.062, 0)
+	box(Vector3(0.003, 0.04, 0.003), bottom + Vector3(0, -0.02, 0), _m(Color(0.6, 0.6, 0.62), 0.9, 0.3))   # chain
+	_skull(bottom + Vector3(0, -0.05, 0), 0.014)
+	var dsteel := _m(Color(0.3, 0.29, 0.28), 0.7, 0.35)
+	for c in get_children():   # the gold cylinder turns dark steel with red glow
+		var m = c.material_override
+		if m is StandardMaterial3D and m.albedo_color.r > 0.8 and m.albedo_color.g > 0.55 and m.albedo_color.b < 0.3:
+			c.material_override = dsteel
+	for k in 3:
+		box(Vector3(0.067, 0.006, 0.004), Vector3(0, 0.062 + (k - 1) * 0.02, 0.01), red)
+
+
+## SOUL HARVESTER (LONGSHOT): bone ribs on the barrel, scythe hook at the muzzle, skulls, torn cloth
+func _deco_soul_harvester() -> void:
+	var bone := _bone()
+	var red := _glow(Color(1.0, 0.12, 0.05))
+	var cloth := _m(Color(0.1, 0.1, 0.09), 0.0, 0.95)
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var steel := _m(Color(0.78, 0.79, 0.82), 0.6, 0.3)
+	for k in 7:   # ribs around the barrel
+		var z := -0.22 - k * 0.055
+		tube(0.024, 0.014, Vector3(0, 0.07, z), bone)
+		cb(Vector3(0.05, 0.008, 0.012), Vector3(0, 0.1, z), bone, 0.4, Vector3(-0.3, 0, 0))
+	cb(Vector3(0.012, 0.012, 0.36), Vector3(0, 0.094, -0.4), bone, 0.4)   # spine on top
+	_hook(Vector3(0, 0.085, -0.74), 0.07, 1.0, steel, 0.035)   # scythe hook rising at the muzzle
+	_hook(Vector3(0, 0.055, -0.7), 0.04, -1.0, steel, 0.02)    # small hook below
+	for s in [-1, 1]:
+		_skull(Vector3(s * 0.034, 0.065, -0.12), 0.018, Vector3(0, s * PI / 2, 0))
+	box(Vector3(0.06, 0.004, 0.12), Vector3(0, 0.04, -0.03), red)   # red seam on the body
+	for k in 3:   # bone ribs on the stock, glowing red between
+		cb(Vector3(0.05, 0.08, 0.012), Vector3(0, 0.045, 0.16 + k * 0.045), bone, 0.4)
+		box(Vector3(0.048, 0.06, 0.02), Vector3(0, 0.045, 0.182 + k * 0.045), red)
+	tube(0.026, 0.004, Vector3(0, 0.14, -0.25), red)   # red lens
+	for k in 3:   # torn cloth hanging from the barrel
+		var ln := 0.06 + k * 0.02
+		cb(Vector3(0.004, ln, 0.025), Vector3(0.017, 0.06 - ln / 2.0, -0.6 + k * 0.028), cloth, 0.2, Vector3(0.12 * k, 0, 0.08))
+
+
+## REAPER'S CLAW (TALON): bone rail with cut-outs, glowing red coil, claw hook under the barrel, bone stock
+func _deco_reapers_claw() -> void:
+	var bone := _bone()
+	var red := _glow(Color(1.0, 0.12, 0.05))
+	var hole := _m(Color(0.04, 0.04, 0.04), 0.3, 0.6)
+	var steel := _m(Color(0.78, 0.79, 0.82), 0.6, 0.3)
+	cb(Vector3(0.06, 0.03, 0.3), Vector3(0, 0.1, -0.2), bone, 0.35)   # bone handguard top
+	for k in 5:
+		cb(Vector3(0.062, 0.016, 0.03), Vector3(0, 0.1, -0.32 + k * 0.055), hole, 0.4)
+	for k in 6:   # glowing red coil on the side
+		tube(0.03, 0.008, Vector3(0, 0.055, -0.08 - k * 0.025), red)
+	_hook(Vector3(0, 0.05, -0.5), 0.06, -1.0, steel, 0.03)   # claw hook under the barrel
+	cb(Vector3(0.054, 0.1, 0.22), Vector3(0, 0.045, 0.18), bone, 0.35)   # bone stock
+	for k in 3:
+		cb(Vector3(0.056, 0.012, 0.15), Vector3(0, 0.02 + k * 0.03, 0.18), hole, 0.4)
+	for s in [-1, 1]:
+		_skull(Vector3(s * 0.03, 0.04, -0.02), 0.014, Vector3(0, s * PI / 2, 0))
 
 
 func _m(c: Color, metal := 0.3, rough := 0.5) -> StandardMaterial3D:

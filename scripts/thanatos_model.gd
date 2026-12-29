@@ -6,6 +6,9 @@ extends "res://scripts/bastion_model.gd"
 ## Same joints and animation as Kai. NOT in the game yet (person's ask).
 
 
+var head_node: Node3D   # the Death form swaps this head for the skull mask
+
+
 func _init() -> void:
 	super()
 	name = "Thanatos"
@@ -155,6 +158,7 @@ func _build() -> void:
 
 	# ---- head: stubble, short messy dark hair, serious face ----
 	var head := node(torso, Vector3(0, 1.665 - o, 0.005))
+	head_node = head
 	p(head, S(0.137), Vector3(0, -0.002, 0), skin, Vector3(0.98, 1.12, 1.0))
 	p(head, S(0.137), Vector3(0, -0.062, 0.003), stub, Vector3(0.985, 0.98, 1.0))
 	var ez := 0.122

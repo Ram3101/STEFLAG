@@ -4,6 +4,7 @@ extends Area2D
 const SPEED := 650.0
 const DAMAGE := 25
 
+var tint := ""   # gun skin effect: "red" = DEATH skins (red bullets + reaper sound)
 var team := 0
 var shooter = null   # who fired it (for the kill board)
 var dir := Vector2.RIGHT

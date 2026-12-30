@@ -7121,8 +7121,8 @@ func _update_souls(delta: float) -> void:
 # ---------- STORM FLAG: round mode. Buy time, one life, plant the flag on A / B (hold R),
 # the flag rises for 60 s, then lightning strikes and an electric ring spreads 15 m.
 # Defenders win by pulling it out (hold R for 10 s), by killing all attackers first, or when time runs out.
-const SF_WIN := 7            # first team to 7 rounds
-const SF_HALF := 6           # sides swap after round 6
+const SF_WIN := 13           # first team to 13 rounds (person, BUILD 155)
+const SF_HALF := 12          # sides swap after round 12
 const SF_BUY_TIME := 20.0
 const SF_ROUND_TIME := 100.0
 const SF_PLANT_TIME := 4.0

@@ -60,6 +60,9 @@ const LIST := {
 	"reaper": {"char": "THANATOS", "role": "attack", "name": "REAPER", "price": 1850, "cd": 14.0, "time": 0.0, "color": Color(0.85, 0.15, 0.15),
 			"keys": true, "cd2": 17.0, "f_name": "TACTICAL SMOKE", "q_name": "SUPPRESSIVE SWEEP", "x_name": "DEATH", "x_short": "DEATH",
 			"desc": "F: throw a gray smoke grenade, a thick smoke cloud for 10 s that blocks sight (14 s).  Q: a tight burst in front of you, 30 damage to enemies in reach, they are marked for your team for 3 s and slowed (17 s).  X: turn into Death with 250 HP and keep your guns; you turn back when Death's HP is gone (8 kills)."},
+	"angel":  {"char": "AZRAEL", "role": "help", "name": "HEAVENLY ARBITER", "price": 1850, "cd": 14.0, "time": 0.0, "color": Color(1.0, 0.85, 0.4),
+			"keys": true, "cd2": 15.0, "f_name": "HEAVENLY ASCEND", "q_name": "CELESTIAL WARD", "x_name": "DIVINE JUDGEMENT", "x_short": "JUDGEMENT",
+			"desc": "F: spread your wings and jump forward over walls, leaving a holy trail; teammates who touch it get +20% speed for 2.5 s (14 s).  Q: a sacred beacon makes a 4 m zone for 4 s: teammates inside take 20% less damage and heal, enemies inside are 15% slower (15 s).  X: rise for 2 s, then a holy beam falls where you clicked on the map: damage and knock back, then a sanctum for 5 s where enemies can't take a flag and teammates can't die (8 kills)."},
 	"iron":   {"char": "GALLAHAD", "role": "defend", "name": "IRON KNIGHT", "price": 1850, "cd": 12.0, "time": 0.0, "color": Color(0.95, 0.2, 0.2),
 			"keys": true, "cd2": 25.0, "f_name": "SWORD SLASH", "q_name": "IRON BASTION", "x_name": "IRON ECLIPSE", "x_short": "ECLIPSE",
 			"desc": "F: swing your sword, a slash wave flies forward and hits enemies for 35 damage (12 s).  Q: +100 extra HP for 10 s (25 s).  X: a shadow wave spreads across the map for 2 s and marks every enemy it reaches in red for your team; then enemies' screens go black for 10 s while the red marks stay (8 kills)."},
@@ -72,7 +75,7 @@ const FREE_ALL := ["ram"]
 ## Roles (person's design, like agent classes): each character has one role.
 ## ATTACK (Kai, Shade) steals the flag, HELPER (Rex, Bruno) helps attack or defense, DEFENDER (Mia) guards the flag.
 ## Characters that are made but not in the game yet (the person will say when they are ready).
-const HIDDEN := []
+const HIDDEN := ["angel"]
 
 
 ## Every character players can pick, buy or meet (the hidden ones left out).

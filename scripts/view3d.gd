@@ -25,6 +25,7 @@ const HezaModel = preload("res://scripts/heza_model.gd")
 const AstratModel = preload("res://scripts/astrat_model.gd")
 const AstratFoxModel = preload("res://scripts/astrat_fox_model.gd")
 const ThanatosModel = preload("res://scripts/thanatos_model.gd")
+const AzraelModel = preload("res://scripts/azrael_model.gd")
 const ThanatosDeathModel = preload("res://scripts/thanatos_death_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
@@ -134,6 +135,22 @@ var vm_last_claw := 0.0
 var vm_alt := false        # knife: stab or slash
 var vm_scy := false        # holding the DEATH SCYTHE knife skin
 var vm_swing := 0.0        # scythe swing time left
+var vm_inspect := 0.0      # Y: inspect the weapon (time left)
+const INSPECT_TIME := 2.8
+# inspect poses: [time 0..1, position offset, rotation offset]
+const INSPECT_KEYS := [
+	[0.0, Vector3.ZERO, Vector3.ZERO],
+	[0.16, Vector3(-0.1, 0.06, 0.1), Vector3(0.2, -1.25, 0.45)],     # bring it closer, turn it: left side
+	[0.42, Vector3(-0.11, 0.07, 0.1), Vector3(0.28, -1.35, 0.5)],
+	[0.58, Vector3(-0.04, 0.08, 0.0), Vector3(0.3, 0.45, -0.95)],   # flip it over: right side
+	[0.82, Vector3(-0.04, 0.08, 0.0), Vector3(0.26, 0.5, -1.05)],
+	[1.0, Vector3.ZERO, Vector3.ZERO],
+]
+
+
+## Y: start the weapon inspect (the hands turn it to show both sides).
+func inspect() -> void:
+	vm_inspect = INSPECT_TIME
 var vm_hk := 1.0           # hand size fix when the model is scaled
 const SCY_SWING := 0.55
 const SCY_HELD_TILT := Vector3(0.0, 0.0, 0.0)
@@ -452,6 +469,20 @@ func refresh() -> void:
 					var across: float = k
 					vm_model.position = Vector3(0.24 - across * 0.32, -0.18 + sw * 0.05, -0.4 - sw * 0.08)
 					vm_model.rotation = Vector3(0.2 - sw * 0.4, 0.5 - across * 1.1, -0.6 + across * 1.2)
+			if vm_inspect > 0:   # Y: inspect the weapon; shooting, reloading or attacking stops it
+				vm_inspect = maxf(vm_inspect - dt, 0.0)
+				if vm_shot > 0.5 or (me2 and (me2.reload_t > 0 or me2.claw_t > 0)) or me2 == null or not me2.alive:
+					vm_inspect = 0.0
+				else:
+					var ik: float = 1.0 - vm_inspect / INSPECT_TIME
+					for ki in INSPECT_KEYS.size() - 1:
+						var ka: Array = INSPECT_KEYS[ki]
+						var kb: Array = INSPECT_KEYS[ki + 1]
+						if ik >= ka[0] and ik <= kb[0]:
+							var f: float = smoothstep(0.0, 1.0, (ik - ka[0]) / (kb[0] - ka[0]))
+							vm_model.position += (ka[1] as Vector3).lerp(kb[1], f) * (0.6 if vm_scy else 1.0)
+							vm_model.rotation += (ka[2] as Vector3).lerp(kb[2], f) * (0.5 if vm_scy else 1.0)
+							break
 			if game.swd:   # SWORDSMAN: the sword swings across on click
 				var sw: float = clampf(me2.claw_t / 0.25, 0.0, 1.0) if me2 else 0.0
 				vm_model.position = Vector3(0.22 - sw * 0.25, -0.2 + sw * 0.06, -0.4)
@@ -1035,6 +1066,26 @@ func _refresh_zones() -> void:
 		elif z[1] == "foxalert":   # only a HUD message
 			root.visible = false
 			continue
+		elif z[1] == "ward" or z[1] == "sanctum":   # AZRAEL: a soft golden dome of light
+			var wt := Time.get_ticks_msec() / 1000.0
+			cloud.scale = Vector3(r, r * (0.55 if z[1] == "ward" else 0.75), r)
+			cloud.position.y = 0.0
+			cm.albedo_color = Color(1.0, 0.85, 0.4, (0.2 + 0.04 * sin(wt * 4.0)) * a)
+		elif z[1] == "holy":   # AZRAEL's wing trail: golden light on the ground
+			var hk: float = clampf(z[3] / game.HOLY_TIME, 0.0, 1.0)
+			cloud.scale = Vector3(r, 0.05 + 0.25 * hk, r)
+			cloud.position.y = 0.05
+			cm.albedo_color = Color(1.0, 0.9, 0.55, 0.55 * hk)
+		elif z[1] == "judge":   # AZRAEL's X: the beam grows down from the sky onto the target
+			var jk: float = 1.0 - clampf(z[3] / Unit.RISE_TIME, 0.0, 1.0)
+			cloud.scale = Vector3(0.25 + jk * 0.6, 14.0, 0.25 + jk * 0.6)
+			cloud.position.y = 14.0
+			cm.albedo_color = Color(1.0, 0.93, 0.6, 0.25 + jk * 0.5)
+		elif z[1] == "judgeblast":   # the beam hits: a bright flash
+			var bk: float = 1.0 - z[3] / 0.6
+			cloud.scale = Vector3.ONE * r * (0.4 + 0.7 * bk)
+			cloud.position.y = 0.4
+			cm.albedo_color = Color(1.0, 0.95, 0.7, 0.85 * (1.0 - bk))
 		elif z[1] == "ninefire":   # ASTRAT kitsune: a fire dome that grows and fades
 			var nk: float = 1.0 - z[3] / 0.6
 			cloud.scale = Vector3(r, r * 0.45, r) * (0.4 + 0.6 * nk)
@@ -1813,7 +1864,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "iron": GallahadModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel, "reaper": ThanatosModel, "reaper_form": ThanatosDeathModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "iron": GallahadModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel, "reaper": ThanatosModel, "angel": AzraelModel, "reaper_form": ThanatosDeathModel}
 
 
 ## The weapon a soldier holds is the one they really use (gun, knife or sword), so enemies can see it.

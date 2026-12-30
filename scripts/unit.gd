@@ -78,6 +78,12 @@ const HOWL_RANGE := 260.0
 var frenzy_t := 0.0     # FENIR's F: blood frenzy time left
 var frenzy_cost := 0    # HP he paid (given back on a kill or assist)
 var scent_t := 0.0      # FENIR's Q: blood scent time left
+var haste_t := 0.0      # AZRAEL's holy trail: +20% speed for allies
+var rise_t := 0.0       # AZRAEL's X: rising into the air before the beam falls
+var ascend := false     # AZRAEL's F: the leap is his wing jump (no damage)
+const ASCEND_DIST := 300.0
+const HASTE_SPEED := 1.2
+const RISE_TIME := 2.0
 var step_t := 0.0       # ANNIE's Q: dark step time left (fast, shadow trail)
 var step_tick := 0.0
 var reveal_t := 0.0     # VEX's ping disc found me: the enemy team sees me
@@ -138,8 +144,8 @@ const REND_CD := 10.0
 
 
 ## FENIR wolf F: leap over walls toward where he aims, landing on a free spot.
-func _feral_leap() -> void:
-	var to: Vector2 = global_position + aim_dir * LEAP_DIST
+func _feral_leap(dist := LEAP_DIST) -> void:
+	var to: Vector2 = global_position + aim_dir * dist
 	if game.in_arena_pos(global_position):
 		var c: Vector2 = game.arena_center_at(global_position)
 		var lim: float = (game.ARENA_HALF - 1.5) * game.TILE
@@ -167,6 +173,13 @@ func _leap_tick(delta: float) -> void:
 	var k := clampf(1.0 - leap_t / LEAP_TIME, 0.0, 1.0)
 	global_position = leap_from.lerp(leap_to, k)
 	velocity = Vector2.ZERO
+	if ascend:   # AZRAEL: no damage, a holy trail behind him
+		game.azrael_trail(self)
+		if leap_t <= 0:
+			leap_t = 0.0
+			collision_mask = 6
+			ascend = false
+		return
 	_lunge_hits(LEAP_PATH_DMG, 45.0)
 	if leap_t <= 0:   # pounce: damage and a short stun where he lands
 		leap_t = 0.0
@@ -349,6 +362,8 @@ func _physics_process(delta: float) -> void:
 	if frenzy_t <= 0:
 		frenzy_cost = 0
 	scent_t = maxf(scent_t - delta, 0.0)
+	haste_t = maxf(haste_t - delta, 0.0)
+	rise_t = maxf(rise_t - delta, 0.0)
 	if bleed_t > 0 and not puppet:   # FENIR's savage rend: bleeding 15 HP/s
 		bleed_t -= delta
 		bleed_tick -= delta
@@ -646,6 +661,11 @@ func _player_control() -> void:
 			elif ability == "iron":   # GALLAHAD: sword slash wave
 				skill_cd = a.cd
 				game.gallahad_slash(self)
+			elif ability == "angel":   # AZRAEL: heavenly ascend, a wing jump over walls leaving a holy trail
+				if leap_t <= 0 and rise_t <= 0:
+					skill_cd = a.cd
+					ascend = true
+					_feral_leap(ASCEND_DIST)
 			elif ability == "fox" and wolf_t > 0:   # ASTRAT kitsune: tail bind
 				skill_cd = BIND_CD
 				game.astrat_bind(self)
@@ -702,6 +722,10 @@ func _player_control() -> void:
 					skill2_cd = NINE_CD
 					gather_t = GATHER_TIME
 					game.on_ability_used(self)
+			elif ability == "angel":   # AZRAEL: celestial ward
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 15.0)
+					game.azrael_ward(self)
 			elif ability == "reaper":   # THANATOS: suppressive sweep
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 17.0)
@@ -776,7 +800,7 @@ func _player_control() -> void:
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and mute_t <= 0 and (ult_kills >= ULT_KILLS or orbs > 0 or (ability == "fox" and wolf_t > 0 and (fox_kills >= FOX_KILLS or game.forest_ally_ready(self)))) and ability != "heal" and ability != "ghost" and ability != "water":   # Mia's X: the recall panel (main.gd)
+		if x_now and not keys_was.get("x", false) and mute_t <= 0 and (ult_kills >= ULT_KILLS or orbs > 0 or (ability == "fox" and wolf_t > 0 and (fox_kills >= FOX_KILLS or game.forest_ally_ready(self)))) and ability != "heal" and ability != "ghost" and ability != "water" and ability != "angel":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -854,6 +878,10 @@ func _player_control() -> void:
 		velocity *= VOLT_SPEED
 	if scent_t > 0:
 		velocity *= SCENT_SPEED
+	if haste_t > 0:
+		velocity *= HASTE_SPEED
+	if rise_t > 0:   # AZRAEL rising: hangs in the air
+		velocity = Vector2.ZERO
 	if step_t > 0:
 		velocity *= STEP_SPEED
 	if gather_t > 0:   # ASTRAT kitsune: slow while the tails gather fire
@@ -943,7 +971,7 @@ var claw_t := 0.0   # FENIR's wolf: a claw swipe is showing (also the SWORDSMAN 
 
 ## SWORDSMAN: swing the sword. Hits every enemy close in front.
 func _sword_swing() -> void:
-	if lock_t > 0 or charge_t > 0 or game.cam_open(self):
+	if lock_t > 0 or charge_t > 0 or rise_t > 0 or game.cam_open(self):
 		return
 	claw_t = 0.25
 	for u in game.units:
@@ -1038,6 +1066,9 @@ func shot_h() -> float:
 
 ## How high the soldier is in a jump (metres in 3D, 0 on the ground).
 func jump_h() -> float:
+	if rise_t > 0:   # AZRAEL's X: rises up, then drops back
+		var rk := 1.0 - rise_t / RISE_TIME
+		return minf(rk * 4.0, 1.0) * 1.8 * (1.0 if rk < 0.85 else (1.0 - rk) / 0.15)
 	if leap_t > 0:   # FENIR's feral leap: high arc
 		return sin(PI * (1.0 - leap_t / LEAP_TIME)) * 1.6
 	if jump_t <= 0:
@@ -1328,7 +1359,7 @@ func _shoot(dir: Vector2, g := {}) -> void:
 		aim_dir = dir.normalized()
 		_sword_swing()
 		return
-	if lock_t > 0 or charge_t > 0 or game.cam_open(self):
+	if lock_t > 0 or charge_t > 0 or rise_t > 0 or game.cam_open(self):
 		return   # gun locked by an air blast (or looking through the camera eye)
 	if g.get("scope", false) and is_player:   # sniper: the shot hits at once, in a straight line
 		_snipe(dir, g)
@@ -1395,6 +1426,8 @@ func take_hit(dmg: int, from = null) -> void:
 		return
 	if corrode_t > 0:   # HEZA's acid: 15% more damage
 		dmg = int(round(dmg * 1.15))
+	if game.in_ward(global_position, team):   # AZRAEL's ward: 20% less damage
+		dmg = int(round(dmg * (1.0 - game.WARD_REDUCE)))
 	if armor > 0:   # shields take the damage first
 		var a := minf(armor, float(dmg))
 		armor -= a
@@ -1407,6 +1440,8 @@ func take_hit(dmg: int, from = null) -> void:
 	hp -= dmg
 	if from and is_instance_valid(from):
 		damaged_by[from] = Time.get_ticks_msec()
+	if hp <= 0 and game.in_sanctum(global_position, team):   # AZRAEL's sanctum: allies can't die inside
+		hp = 1
 	if hp <= 0:
 		_die(from)
 

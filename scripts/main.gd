@@ -1263,6 +1263,8 @@ func on_ability_used(_u) -> void:
 func can_take_flag(u) -> bool:
 	if u.carrying or u.sub_t > 0:
 		return false
+	if in_enemy_sanctum(u.global_position, u.team):   # AZRAEL's sanctum: enemies can't take a flag inside
+		return false
 	for f in flags:
 		if f.team != u.team and f.state != "carried" and u.global_position.distance_to(f.global_position) < 40:
 			return true
@@ -1422,7 +1424,7 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else ("TAIL BIND" if astrat and u.wolf_t > 0 else ("SCYTHE CHARGE" if u.ability == "reaper" and u.wolf_t > 0 else a.f_name))), (0.0 if (reel or heza) and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else (Unit.BIND_CD if astrat and u.wolf_t > 0 else (Unit.REAP_CD if u.ability == "reaper" and u.wolf_t > 0 else a.cd)), a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
 		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else (Color(0.55, 1.0, 0.3) if heza else (Color(1.0, 0.65, 0.2) if astrat else Color(0.7, 0.95, 1.0)))))))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else ("NINE-TAILS FIRE" if astrat and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name)), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), (Unit.NINE_CD if astrat and u.wolf_t > 0 else a.cd2), qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else ("sweep" if u.ability == "reaper" else "wind"))))))))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else ("NINE-TAILS FIRE" if astrat and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name)), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), (Unit.NINE_CD if astrat and u.wolf_t > 0 else a.cd2), qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else ("sweep" if u.ability == "reaper" else ("ward" if u.ability == "angel" else "wind")))))))))))))))))))
 		if heza:   # HEZA: 2 trap charges under F
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
@@ -1671,6 +1673,15 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 		skill_box.draw_rect(Rect2(ic + Vector2(-11, -2), Vector2(7, 12)), ic_col)
 		skill_box.draw_circle(ic + Vector2(3, -3), 6, Color(0.75, 0.77, 0.8, 0.9))
 		skill_box.draw_circle(ic + Vector2(9, 2), 5, Color(0.75, 0.77, 0.8, 0.8))
+	elif icon == "angel":   # AZRAEL's wing jump: two little wings and an up arrow
+		for sd in [-1, 1]:
+			for k in 3:
+				skill_box.draw_line(ic + Vector2(sd * 3, 2), ic + Vector2(sd * (9 + k * 2), -6 + k * 5), ic_col, 2)
+		skill_box.draw_line(ic + Vector2(0, 8), ic + Vector2(0, -10), ic_col, 2)
+	elif icon == "ward":   # AZRAEL's beacon: a golden dome with a light on top
+		skill_box.draw_arc(ic + Vector2(0, 6), 11, PI, TAU, 14, ic_col, 2)
+		skill_box.draw_line(ic + Vector2(-12, 6), ic + Vector2(12, 6), ic_col, 2)
+		skill_box.draw_circle(ic + Vector2(0, -8), 3, ic_col)
 	elif icon == "sweep":   # THANATOS's suppressive sweep: a short fan of shots
 		for k in 3:
 			var ang := -0.35 + k * 0.35
@@ -2493,6 +2504,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cast_vote(event.physical_keycode == KEY_Y)
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Y and not game_over and view3d != null:
+		view3d.inspect()   # Y: inspect your weapon
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		# R works only when the game is over.
 		if event.physical_keycode == KEY_R and game_over:
@@ -2713,7 +2728,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun, u.cur_skin, u.ammo_left(), u.reload_t, Guns.mag(u.cur_gun), u.cur_buddy, u.fire_cd])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun, u.cur_skin, u.ammo_left(), u.reload_t, Guns.mag(u.cur_gun), u.cur_buddy, u.fire_cd, u.rise_t])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -2819,6 +2834,8 @@ func net_state(st: Array) -> void:
 					u.cur_buddy = d[58]
 				if d.size() > 59:
 					u.fire_cd = d[59]   # so everyone sees their shots (recoil + flash on their model)
+				if d.size() > 60:
+					u.rise_t = d[60]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -3076,6 +3093,12 @@ func add_zone(kind: String, p: Vector2, team: int, who = null) -> void:
 
 
 func zone_radius(kind: String) -> float:
+	if kind == "ward":
+		return WARD_R
+	if kind == "holy":
+		return HOLY_R
+	if kind == "judge" or kind == "sanctum" or kind == "judgeblast":
+		return JUDGE_R
 	if kind == "smoke":
 		return SMOKE_R
 	if kind == "trail":
@@ -3185,6 +3208,9 @@ func _update_zones(delta: float) -> void:
 			if z[1] == "eclipse":
 				_eclipse_tick(z)
 				continue
+			if z[1] == "ward" or z[1] == "holy" or z[1] == "judge" or z[1] == "sanctum" or z[1] == "judgeblast":
+				_azrael_zone(z)
+				continue
 			if z[1] == "miasma" or z[1] == "acid" or z[1] == "biohazard":
 				_heza_zone(z)
 				continue
@@ -3201,6 +3227,8 @@ func _update_zones(delta: float) -> void:
 					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < zone_radius(z[1]):
 						u.hp = mini(u.max_hp(), u.hp + 5)
 		zones = zones.filter(func(z): return z[3] > 0)
+		zones.append_array(zones_new)
+		zones_new.clear()
 		_portal_walk()
 	_sync_steel_walls()
 	# pink fog on your screen when you stand in a pollen cloud (thick if it is the enemy's)
@@ -3264,6 +3292,13 @@ func _draw_zones() -> void:
 		elif z[1] == "portal":   # NEXUS's portal: a purple ring
 			fx_layer.draw_circle(z[0], r, Color(0.3, 0.1, 0.5, 0.6))
 			fx_layer.draw_arc(z[0], r, t * 3.0, t * 3.0 + 5.0, 16, Color(0.8, 0.5, 1.0), 3)
+		elif z[1] == "ward" or z[1] == "sanctum" or z[1] == "holy":   # AZRAEL: golden light
+			fx_layer.draw_circle(z[0], r, Color(1.0, 0.85, 0.4, (0.15 if z[1] == "holy" else 0.22) * a))
+			if z[1] != "holy":
+				fx_layer.draw_arc(z[0], r, 0, TAU, 40, Color(1.0, 0.9, 0.5, 0.9 * a), 3)
+		elif z[1] == "judge" or z[1] == "judgeblast":   # AZRAEL's beam: target ring, then the blast
+			fx_layer.draw_arc(z[0], r, t * 2.0, t * 2.0 + 5.0, 40, Color(1.0, 0.9, 0.5, 0.9), 3)
+			fx_layer.draw_circle(z[0], 12, Color(1.0, 0.95, 0.7, 0.9))
 		elif z[1] == "ninefire":   # ASTRAT kitsune's fire blast
 			fx_layer.draw_circle(z[0], NINE_R, Color(1.0, 0.5, 0.15, 0.4 * a))
 		elif z[1] == "tailbind":
@@ -3971,6 +4006,16 @@ func _tp_input(ev: InputEvent) -> void:
 			else:
 				nexus_portals(units.find(mp), tsu_a, p)
 			return
+		if tp_mode == "judge":   # AZRAEL: where the holy beam falls
+			tp_map.visible = false
+			var mj = _local_unit()
+			if mj == null:
+				return
+			if together and not is_host:
+				net_judgement.rpc_id(1, p)
+			else:
+				azrael_judgement(units.find(mj), p)
+			return
 		if tp_mode == "tsunami":
 			if tsu_a.x < 0:
 				tsu_a = p   # 1st click: where the wave starts
@@ -4323,6 +4368,113 @@ func bastion_slam(u) -> void:
 			e.knock = (to.normalized() if to.length() > 1 else u.aim_dir) * 450.0
 
 
+# ---------- AZRAEL: heavenly ascend (F), celestial ward (Q), divine judgement (X) ----------
+const WARD_R := 128.0        # 4 m
+const WARD_TIME := 4.0
+const WARD_REDUCE := 0.2     # allies inside take 20% less damage
+const WARD_HEAL := 3         # every 0.5 s (6 HP a second)
+const WARD_SLOW := 0.85      # enemies inside 15% slower
+const HOLY_R := 26.0         # the holy trail behind his wing jump
+const HOLY_TIME := 3.0
+const HASTE_TIME := 2.5      # allies who touch the trail: +20% speed
+const JUDGE_R := 150.0       # the beam's blast + the sanctum
+const JUDGE_DMG := 60
+const SANCTUM_TIME := 5.0
+var zones_new := []          # zones made while the zone loop runs
+
+
+## Q: a sacred beacon at his feet. [pos, "ward", team, time, tick, owner]
+func azrael_ward(u) -> void:
+	if together and not is_host:
+		return
+	zones.append([u.global_position, "ward", u.team, WARD_TIME, 0.0, units.find(u)])
+	on_ability_used(u)
+
+
+## F (every frame of the wing jump): drop holy light every few steps.
+func azrael_trail(u) -> void:
+	if together and not is_host:
+		return
+	for z in zones:
+		if z[1] == "holy" and z[2] == u.team and z[0].distance_to(u.global_position) < HOLY_R * 0.8:
+			return
+	zones.append([u.global_position, "holy", u.team, HOLY_TIME, 0.0, units.find(u)])
+
+
+func in_ward(p: Vector2, team: int) -> bool:
+	for z in zones:
+		if z[1] == "ward" and z[2] == team and p.distance_to(z[0]) < WARD_R:
+			return true
+	return false
+
+
+func in_sanctum(p: Vector2, team: int) -> bool:
+	for z in zones:
+		if z[1] == "sanctum" and z[2] == team and p.distance_to(z[0]) < JUDGE_R:
+			return true
+	return false
+
+
+func in_enemy_sanctum(p: Vector2, team: int) -> bool:
+	for z in zones:
+		if z[1] == "sanctum" and z[2] != team and p.distance_to(z[0]) < JUDGE_R:
+			return true
+	return false
+
+
+## X: he rises for 2 s, then the holy beam falls on the spot he clicked.
+func azrael_judgement(i: int, p: Vector2) -> void:
+	if i < 0 or i >= units.size():
+		return
+	var u = units[i]
+	if not u.alive or u.gone or u.ability != "angel" or u.ult_kills < ULT_KILLS or u.rise_t > 0:
+		return
+	p.x = clampf(p.x, 0.0, mcols * TILE)
+	p.y = clampf(p.y, 0.0, mrows * TILE)
+	u.ult_kills = 0
+	u.rise_t = Unit.RISE_TIME
+	zones.append([p, "judge", u.team, Unit.RISE_TIME, 99.0, i])
+	on_ability_used(u)
+
+
+@rpc("any_peer", "reliable")
+func net_judgement(p: Vector2) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	for i in units.size():
+		if units[i].peer_id == id:
+			azrael_judgement(i, p)
+
+
+## Host: what Azrael's areas do.
+func _azrael_zone(z: Array) -> void:
+	match z[1]:
+		"ward":
+			if z[4] <= 0:
+				z[4] = 0.5
+				for u in units:
+					if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < WARD_R:
+						u.hp = mini(u.max_hp(), u.hp + WARD_HEAL)
+		"holy":
+			for u in units:
+				if u.team == z[2] and u.alive and not u.gone and u.global_position.distance_to(z[0]) < HOLY_R:
+					u.haste_t = HASTE_TIME
+		"judge":
+			if z[3] <= 0:   # the beam lands: damage, knock back, then the sanctum
+				var o = _owner_of(z)
+				add_blast(z[0])
+				for e in units:
+					if e.team == z[2] or not e.alive or e.gone or e.sub_t > 0:
+						continue
+					var to: Vector2 = e.global_position - z[0]
+					if to.length() < JUDGE_R:
+						e.take_hit(JUDGE_DMG, o)
+						e.knock = (to.normalized() if to.length() > 1 else Vector2.RIGHT) * 650.0
+				zones_new.append([z[0], "judgeblast", z[2], 0.6, 99.0, z[5]])
+				zones_new.append([z[0], "sanctum", z[2], SANCTUM_TIME, 99.0, z[5]])
+
+
 # ---------- GALLAHAD: sword slash (F), iron eclipse (X) ----------
 const SLASH_LEN := 380.0     # about 12 m
 const SLASH_SPEED := 950.0
@@ -4488,9 +4640,11 @@ func _draw_tp() -> void:
 	var title := "SHADOW STEP  -  click where to go   (Esc / right click: cancel)"
 	if por:
 		title = ("SPATIAL LINK  -  click the first portal" if tsu_a.x < 0 else "SPATIAL LINK  -  click the second portal") + "   (Q / Esc / right click: close)"
+	if tp_mode == "judge":
+		title = "DIVINE JUDGEMENT  -  click where the holy beam falls   (Esc / right click: cancel)"
 	if tsu:
 		title = ("TSUNAMI  -  click where the wave starts" if tsu_a.x < 0 else "TSUNAMI  -  click which way it goes") + "   (Esc / right click: cancel)"
-	var tcol := Color(0.45, 0.85, 1.0) if tsu or por else Color(0.85, 0.65, 1.0)
+	var tcol := Color(0.45, 0.85, 1.0) if tsu or por else (Color(1.0, 0.85, 0.4) if tp_mode == "judge" else Color(0.85, 0.65, 1.0))
 	c.draw_string_outline(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, 6, Color.BLACK)
 	c.draw_string(f, Vector2(0, 62), title, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 24, tcol)
 	var r := _tp_rect()
@@ -4617,6 +4771,14 @@ func _recall_key(key: int) -> bool:
 				show_msg("TSUNAMI needs %d more kills" % (ULT_KILLS - me.ult_kills), 1.5)
 			else:
 				_open_tp("tsunami")
+			return true
+		if me and me.alive and me.ability == "angel" and not swd:
+			if me.mute_t > 0:
+				show_msg("SKILLS MUTED", 1.2)
+			elif me.ult_kills < ULT_KILLS:
+				show_msg("DIVINE JUDGEMENT needs %d more kills" % (ULT_KILLS - me.ult_kills), 1.5)
+			elif me.rise_t <= 0:
+				_open_tp("judge")
 			return true
 		if me and me.alive and me.ability == "heal":
 			if me.ult_kills < ULT_KILLS:
@@ -4816,7 +4978,7 @@ func _update_help(ab: String) -> void:
 	if swd:   # SWORDSMAN: no guns, no skills
 		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   Esc menu"
 	elif my_ab.get("keys", false):
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Y inspect   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
 		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
@@ -5643,6 +5805,8 @@ func tox_slow(p: Vector2, team: int) -> float:
 			continue
 		if z[1] == "miasma" and p.distance_to(z[0]) < MIASMA_R:
 			f = minf(f, MIASMA_SLOW)
+		elif z[1] == "ward" and p.distance_to(z[0]) < WARD_R:
+			f = minf(f, WARD_SLOW)
 		elif z[1] == "biohazard" and p.distance_to(z[0]) < z[6]:
 			f = minf(f, BIO_SLOW)
 	return f

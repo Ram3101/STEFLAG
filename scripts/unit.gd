@@ -240,6 +240,8 @@ var plant_t := 0.0       # STORM FLAG: planting / pulling out the flag (seconds 
 var sf_credits := 800
 var sf_big := ""         # STORM FLAG: the guns I bought this round
 var sf_small := "spark"
+var spray_n := 0      # person: shots in a row while holding fire (the more, the more the bullets drift)
+var spray_t := 0.0    # time left before the spray counter resets
 var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GUN board)
 var cur_skin := "default"   # skin on that gun (GUN board, right click)
 var cur_buddy := ""         # gun buddy charm (from a bundle)
@@ -319,6 +321,7 @@ func _physics_process(delta: float) -> void:
 			_respawn()
 		return
 	fire_cd -= delta
+	spray_t -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	skill2_cd = maxf(skill2_cd - delta, 0.0)
 	if ability == "chain" or ability == "toxic":   # REEL / HEZA: the cooldown refills one charge at a time
@@ -951,11 +954,23 @@ func _player_control() -> void:
 			spread = HIP_SPREAD   # sniper without the scope: not accurate
 		var ms := move_spread() if is_player else 0.0   # person: moving = bullets fly wild, standing still = accurate
 		spread += ms
+		# person: holding fire too long = the bullets drift (first 2 shots stay accurate, then they climb and wander)
+		if spray_t <= 0.0:
+			spray_n = 0
+		spray_n += 1
+		var drift := 0.0
+		var climb := 0.0
+		if is_player and int(g.pellets) == 1 and not g.get("scope", false):
+			var k := clampf((spray_n - 2) / 10.0, 0.0, 1.0)
+			spread += k * 0.05
+			drift = sin(spray_n * 0.7) * k * 0.06       # sways left and right
+			climb = k * 0.07                             # goes up
 		var p0 := aim_pitch
 		for i in int(g.pellets):
-			aim_pitch = p0 + randf_range(-ms, ms) * 0.6
-			_shoot(aim_dir.rotated(randf_range(-spread, spread)), g)
+			aim_pitch = p0 + randf_range(-ms, ms) * 0.6 + climb
+			_shoot(aim_dir.rotated(randf_range(-spread, spread) + drift), g)
 		aim_pitch = p0
+		spray_t = 1.0 / float(g.rate) + 0.25
 		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0) * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 
 
@@ -1402,7 +1417,9 @@ func _shoot(dir: Vector2, g := {}) -> void:
 		return
 	if lock_t > 0 or charge_t > 0 or rise_t > 0 or plant_t > 0 or game.cam_open(self):
 		return   # gun locked by an air blast (or looking through the camera eye)
-	if g.get("scope", false) and is_player:   # sniper: the shot hits at once, in a straight line
+	if g.is_empty() and not is_player:   # bots: their gun's shot, in a straight line too
+		g = Guns.get_gun(cur_gun if cur_gun != "" else "standard")
+	if not g.is_empty():   # person (BUILD 171): every gun shot hits at once in a straight line (each pellet too)
 		_snipe(dir, g)
 		return
 	var b = BulletScript.new()
@@ -1431,9 +1448,10 @@ func _snipe(dir: Vector2, g: Dictionary) -> void:
 		far = wall.position
 	var length := a.distance_to(far)
 	var h0 := shot_h()
-	var slope := tan(aim_pitch) / 32.0   # metres up per px
+	var pitch := aim_pitch if is_player else 0.0   # bots shoot flat (as before)
+	var slope := tan(pitch) / 32.0   # metres up per px
 	var probe = BulletScript.new()   # used only to work out head / body / legs
-	probe.pitch = aim_pitch
+	probe.pitch = pitch
 	var end := far
 	var step := 10.0
 	var dist := 0.0

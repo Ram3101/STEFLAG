@@ -5002,7 +5002,7 @@ const TIDE_TIME := 9.0
 var waves := []
 ## Sniper shot lines: [from, to, height at start, height at end, time left]
 var tracers := []
-const TRACER_TIME := 0.35
+const TRACER_TIME := 0.2
 
 
 func add_tracer(a: Vector2, b: Vector2, ha: float, hb: float, tint := "") -> void:

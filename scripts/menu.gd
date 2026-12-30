@@ -189,6 +189,17 @@ func _ready() -> void:
 	mail_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mail.add_child(mail_dot)
 	mail_dot.visible = News.latest() > 0 and _mail_seen() < News.latest()
+	# CONTROLS at the top (person): a page with every key
+	var keys := Button.new()
+	keys.text = "CONTROLS"
+	keys.tooltip_text = "How to play: all the keys"
+	keys.position = Vector2(600, 222)   # next to MORE (the top row is full)
+	keys.custom_minimum_size = Vector2(200, 66)
+	keys.add_theme_font_size_override("font_size", 22)
+	for st_name in ["normal", "hover", "pressed", "focus"]:
+		keys.add_theme_stylebox_override(st_name, shop.get_theme_stylebox(st_name))
+	keys.pressed.connect(_show_controls)
+	add_child(keys)
 
 	single.grab_focus()
 
@@ -435,3 +446,122 @@ func _start(mode: String) -> void:
 	Engine.set_meta("plant", false)
 	# Together goes to the team board first.
 	get_tree().change_scene_to_file("res://lobby.tscn" if mode == "together" else "res://main.tscn")
+
+
+# ---------- CONTROLS (person): a tutorial page with every key ----------
+const CONTROLS := [
+	["MOVING", [
+		["W A S D", "Walk"],
+		["Mouse", "Look around and aim"],
+		["Shift (hold)", "Run (uses energy)"],
+		["Space", "Jump (bullets can miss you in the air)"],
+		["Ctrl", "Crouch (slower, harder to hit)"],
+	]],
+	["SHOOTING", [
+		["Left click", "Shoot. Taps and short bursts are accurate; holding too long makes the bullets climb and sway"],
+		["Right click", "Scope (Longshot)"],
+		["1 / 2 / 3 or mouse wheel", "Big gun / small gun / knife"],
+		["R", "Reload"],
+		["Y", "Inspect your gun"],
+	]],
+	["ROUND (STORM FLAG)", [
+		["B", "Buy menu (only in buy time). Right click a gun = ask a teammate to buy it for you"],
+		["Hold R", "Attackers: plant the flag on site A or B.  Defenders: pull the planted flag out"],
+		["C", "Flag carrier: take the flag in your hands (press again to put it away)"],
+		["V", "With the flag in your hands: drop it for a teammate.  Otherwise: pick up / drop a gun"],
+	]],
+	["SNATCHER SKILLS", [
+		["F", "First skill"],
+		["Q", "Second skill"],
+		["X", "Ultimate (needs 8 kills)"],
+	]],
+	["OTHER", [
+		["Enter", "Chat to your team (Enter again to send)"],
+		["Shift + Enter", "Chat to everyone"],
+		["Tab (hold)", "Kill board"],
+		["Esc", "Menu / settings"],
+	]],
+]
+var controls_board: Control
+
+
+func _show_controls() -> void:
+	if controls_board:
+		controls_board.visible = true
+		return
+	controls_board = Control.new()
+	controls_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(controls_board)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: controls_board.visible = false)
+	controls_board.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(160, 30)
+	panel.custom_minimum_size = Vector2(960, 640)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.07, 0.09, 0.14, 0.97)
+	st.border_color = Color(1, 0.85, 0.25)
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(12)
+	st.set_content_margin_all(22)
+	panel.add_theme_stylebox_override("panel", st)
+	controls_board.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	panel.add_child(col)
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	var title := Label.new()
+	title.text = "CONTROLS"
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var x_btn := Button.new()
+	x_btn.text = "X"
+	x_btn.custom_minimum_size = Vector2(52, 52)
+	x_btn.add_theme_font_size_override("font_size", 28)
+	x_btn.pressed.connect(func(): controls_board.visible = false)
+	top.add_child(x_btn)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(916, 540)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	for sec in CONTROLS:
+		var h := Label.new()
+		h.text = sec[0]
+		h.add_theme_font_size_override("font_size", 22)
+		h.add_theme_color_override("font_color", Color(0.6, 0.85, 1))
+		list.add_child(h)
+		for row in sec[1]:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 14)
+			list.add_child(line)
+			var key := PanelContainer.new()   # the key in a little box
+			var ks := StyleBoxFlat.new()
+			ks.bg_color = Color(0.2, 0.22, 0.3)
+			ks.border_color = Color(1, 0.85, 0.25)
+			ks.set_border_width_all(2)
+			ks.set_corner_radius_all(6)
+			ks.set_content_margin_all(6)
+			key.add_theme_stylebox_override("panel", ks)
+			key.custom_minimum_size = Vector2(230, 0)
+			line.add_child(key)
+			var kl := Label.new()
+			kl.text = row[0]
+			kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			kl.add_theme_font_size_override("font_size", 18)
+			key.add_child(kl)
+			var dl := Label.new()
+			dl.text = row[1]
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			dl.add_theme_font_size_override("font_size", 18)
+			dl.add_theme_color_override("font_color", Color(0.9, 0.92, 0.95))
+			line.add_child(dl)

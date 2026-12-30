@@ -7593,8 +7593,8 @@ func _sf_build_panel() -> void:
 	sb.set_content_margin_all(18)
 	box.add_theme_stylebox_override("panel", sb)
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-430, -270)
-	box.custom_minimum_size = Vector2(860, 540)
+	box.position = Vector2(-430, -300)
+	box.custom_minimum_size = Vector2(860, 600)
 	sf_panel.add_child(box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
@@ -7603,35 +7603,23 @@ func _sf_build_panel() -> void:
 	sf_title.add_theme_font_size_override("font_size", 26)
 	sf_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sf_title)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	col.add_child(row)
-	for big in [false, true]:
-		var c := VBoxContainer.new()
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.add_theme_constant_override("separation", 6)
-		row.add_child(c)
+	var ids := SF_PRICES.keys()
+	ids.sort_custom(func(a, b): return SF_PRICES[a] < SF_PRICES[b])
+	for big in [false, true]:   # gun pictures in a grid (person's ask), cheapest first
 		var h := Label.new()
 		h.text = "BIG GUNS (key 1)" if big else "SMALL GUNS (key 2)"
-		h.add_theme_font_size_override("font_size", 18)
+		h.add_theme_font_size_override("font_size", 17)
 		h.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
-		c.add_child(h)
-		var ids := SF_PRICES.keys()
-		ids.sort_custom(func(a, b): return SF_PRICES[a] < SF_PRICES[b])
+		col.add_child(h)
+		var grid := GridContainer.new()
+		grid.columns = 4
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		col.add_child(grid)
 		for id in ids:
 			if (Guns.LIST[id].slot == "big") != big:
 				continue
-			var b := Button.new()
-			b.custom_minimum_size = Vector2(0, 30 if big else 40)
-			b.add_theme_font_size_override("font_size", 15)
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.focus_mode = Control.FOCUS_NONE
-			b.pressed.connect(func():
-				sf_want = id
-				sf_want_t = 1.5
-				sfx.play("take"))
-			c.add_child(b)
-			sf_btns[id] = b
+			grid.add_child(_sf_gun_card(id))
 	var tip := Label.new()
 	tip.text = "Click a gun to buy it.  B = close.  You keep your guns if you live; you lose them when you go down."
 	tip.add_theme_font_size_override("font_size", 14)
@@ -7640,14 +7628,83 @@ func _sf_build_panel() -> void:
 	col.add_child(tip)
 
 
+## One buy card: the gun's 3D picture, its name and price (hover = its stats).
+func _sf_gun_card(id: String) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(200, 92)
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = "%s: %s" % [Guns.LIST[id].name, Guns.LIST[id].get("info", "")]
+	b.pressed.connect(func():
+		sf_want = id
+		sf_want_t = 1.5
+		sfx.play("take"))
+	var pic := SubViewportContainer.new()
+	pic.position = Vector2(14, 8)
+	pic.size = Vector2(172, 60)
+	pic.stretch = true
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	pic.add_child(vp)
+	var g = preload("res://scripts/gun_model.gd").make(id, Guns.skin_of(id))
+	vp.add_child(g)
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for m in g.get_children():
+		if m is MeshInstance3D:
+			var a: AABB = m.transform * m.mesh.get_aabb()
+			lo = lo.min(a.position)
+			hi = hi.max(a.end)
+	var mid := (lo + hi) / 2.0
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.size = maxf((hi.z - lo.z) * 1.15, (hi.y - lo.y) * 1.2 * 172.0 / 60.0)
+	vp.add_child(cam)
+	cam.look_at_from_position(mid + Vector3(-1.0, 0.12, 0.0), mid, Vector3.UP)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, -70, 0)
+	sun.light_energy = 1.4
+	vp.add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.7, 0.75, 0.85)
+	env.environment.ambient_light_energy = 0.8
+	vp.add_child(env)
+	b.add_child(pic)
+	var nm := Label.new()
+	nm.text = Guns.LIST[id].name
+	nm.position = Vector2(10, 66)
+	nm.add_theme_font_size_override("font_size", 15)
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(nm)
+	var pr := Label.new()
+	pr.name = "Price"
+	pr.position = Vector2(110, 66)
+	pr.size = Vector2(82, 22)
+	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pr.add_theme_font_size_override("font_size", 15)
+	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(pr)
+	sf_btns[id] = b
+	return b
+
+
 func _sf_panel_refresh(me) -> void:
 	sf_title.text = "BUY  -  %d CREDITS   (%d s)" % [me.sf_credits, ceili(sf_t)]
 	for id in sf_btns:
 		var b: Button = sf_btns[id]
 		var owned: bool = me.sf_big == id or me.sf_small == id
 		var p: int = SF_PRICES[id]
-		b.text = "%s    %s    %s" % [Guns.LIST[id].name, "OWNED" if owned else ("FREE" if p == 0 else "%d" % p), Guns.LIST[id].get("info", "")]
+		var pr: Label = b.get_node("Price")
+		pr.text = "OWNED" if owned else ("FREE" if p == 0 else "%d" % p)
+		pr.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6) if owned else (Color(1, 0.85, 0.3) if me.sf_credits >= p else Color(1, 0.4, 0.35)))
 		b.disabled = owned or me.sf_credits < p or sf_want != ""
+		b.modulate = Color(1, 1, 1, 1.0 if owned or me.sf_credits >= p else 0.45)
 
 
 ## HUD: round, phase timer, players alive, the flag, credits and the plant / pull bar.

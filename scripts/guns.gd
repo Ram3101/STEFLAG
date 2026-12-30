@@ -76,9 +76,14 @@ static func get_gun(id: String) -> Dictionary:
 
 
 ## What I hold in slot 0 (big gun, key 1), 1 (small gun, key 2) or 2 (knife, key 3).
+static var round_on := false     # STORM FLAG: only the guns you bought this round
+static var round_big := ""
+static var round_small := "spark"
 static func slot_gun(slot: int) -> String:
 	if slot == 2:
 		return "knife"
+	if round_on:
+		return round_big if slot == 0 and round_big != "" else round_small
 	return my_big() if slot == 0 else my_small()
 
 

@@ -42,6 +42,7 @@ var normal := false   # NORMAL mode (MORE in the menu): like Ranked, but no rank
 var oam := false      # ONE AND MANY (MORE in the menu): BOTS ON = start at once, OFF = find players
 var obo := false      # ONE BY ONE (MORE in the menu): 1 vs 1 in the Roman Arena
 var swd := false      # SWORDSMAN (MORE in the menu): 8 teams of 2, swords only
+var plant := false    # STORM FLAG (MORE in the menu): rounds, plant / pull out the flag
 var bots := true
 var bots_btn: Button
 
@@ -52,6 +53,8 @@ func _tag() -> String:
 		return "ONE BY ONE"
 	if swd:
 		return "SWORDSMAN"
+	if plant:
+		return "STORM FLAG"
 	return "NORMAL" if normal else "RANKED"
 
 
@@ -61,6 +64,8 @@ func _pick_map() -> String:
 		return preload("res://scripts/main.gd").OBO_MAP
 	if swd:
 		return "Gauntlet:%d" % (randi() % 1000000)
+	if plant:
+		return preload("res://scripts/main.gd").plant_maps().pick_random()
 	return preload("res://scripts/main.gd").random_map()
 
 
@@ -75,6 +80,8 @@ func _proto() -> String:
 		return "OBO"
 	if swd:
 		return "SWD"
+	if plant:
+		return "STF"
 	return "OAM" if oam else _tag()
 
 
@@ -84,6 +91,7 @@ func _ready() -> void:
 	oam = Engine.get_meta("oam", false)
 	obo = Engine.get_meta("obo", false)
 	swd = Engine.get_meta("swd", false)
+	plant = Engine.get_meta("plant", false)
 	Ranks.check_unfinished()
 	if not normal and Ranks.ban_left() != 0:   # banned: back to the Ranking screen
 		get_tree().change_scene_to_file.call_deferred("res://ranking.tscn")
@@ -382,8 +390,8 @@ func _team_count(team: int) -> int:
 func _on_start() -> void:
 	if not multiplayer.is_server():
 		return
-	if (oam or obo or swd) and bots and not searching:   # bots fill the places: start right away
-		start_game.rpc(players, _pick_map(), true, oam, true, obo, swd)
+	if (oam or obo or swd or plant) and bots and not searching:   # bots fill the places: start right away
+		start_game.rpc(players, _pick_map(), true, oam, true, obo, swd, plant)
 		return
 	if searching:
 		searching = false
@@ -419,7 +427,8 @@ func move_to(ip: String, party_size: int) -> void:
 
 
 @rpc("authority", "reliable", "call_local")
-func start_game(p: Dictionary, map: String, is_normal := false, is_oam := false, with_bots := false, is_obo := false, is_swd := false) -> void:
+func start_game(p: Dictionary, map: String, is_normal := false, is_oam := false, with_bots := false, is_obo := false, is_swd := false, is_plant := false) -> void:
+	Engine.set_meta("plant", is_plant)
 	Engine.set_meta("swd", is_swd)
 	Engine.set_meta("oam", is_oam)
 	Engine.set_meta("obo", is_obo)
@@ -454,7 +463,7 @@ func _process(delta: float) -> void:
 	if start_t > 0:
 		start_t -= delta
 		if start_t <= 0:
-			start_game.rpc(players, _pick_map(), normal, oam, false, obo, swd)
+			start_game.rpc(players, _pick_map(), normal, oam, false, obo, swd, plant)
 			return
 
 	# Answer other computers.
@@ -539,7 +548,7 @@ func _rebuild() -> void:
 		else:
 			cards.add_child(_card(friends[k] if friends.size() > k else 0, false))
 	start_btn.visible = multiplayer.is_server() and my_team == 0
-	bots_btn.visible = (oam or obo or swd) and start_btn.visible
+	bots_btn.visible = (oam or obo or swd or plant) and start_btn.visible
 	if not start_btn.visible and code_label.text != "":
 		code_label.text = ""
 

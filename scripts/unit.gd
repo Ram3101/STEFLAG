@@ -236,9 +236,14 @@ const IRON_TIME := 10.0
 var armor := 0.0      # BRUNO's shields: extra HP lost before real HP (50 per shield)
 const ARMOR_MAX := 200.0
 var ghost_t := 0.0
+var plant_t := 0.0       # STORM FLAG: planting / pulling out the flag (seconds held)
+var sf_credits := 800
+var sf_big := ""         # STORM FLAG: the guns I bought this round
+var sf_small := "spark"
 var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GUN board)
 var cur_skin := "default"   # skin on that gun (GUN board, right click)
 var cur_buddy := ""         # gun buddy charm (from a bundle)
+static var buy_want := ""    # STORM FLAG: the gun I clicked in the buy menu
 static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2), 2 = knife (key 3)
 var sub_t := 0.0         # KIFF's F: under the ground (seconds left)
 var trail_t := 0.0
@@ -304,7 +309,7 @@ func _physics_process(delta: float) -> void:
 	if game.game_over:
 		return
 	if not alive:
-		if game.g_out_of(team):   # SWORDSMAN tournament: your team lost, no respawn
+		if game.g_out_of(team) or game.plant:   # SWORDSMAN tournament: your team lost / STORM FLAG: one life a round
 			return
 		respawn_t -= delta
 		if respawn_t <= 0:
@@ -477,6 +482,8 @@ func _physics_process(delta: float) -> void:
 		global_position = rp
 		velocity = Vector2.ZERO
 	else:
+		if game.plant and plant_t > 0:   # STORM FLAG: you stand still while planting / pulling
+			velocity = Vector2.ZERO
 		move_and_slide()
 	queue_redraw()
 
@@ -518,6 +525,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"pitch": fps_pitch if fps else 0.0,
 		"gun": Guns.slot_gun(gun_slot),
 		"reload": k.call(KEY_R),
+		"buy": buy_want,
 		"skin": Guns.skin_of(Guns.slot_gun(gun_slot)),
 		"buddy": Guns.buddy(Guns.slot_gun(gun_slot)),
 	}
@@ -548,6 +556,10 @@ func _input_now() -> Dictionary:
 
 
 ## Hold E to take the enemy flag.
+func reload_key_down() -> bool:
+	return _input_now().get("reload", false)
+
+
 func take_key_down() -> bool:
 	return _input_now().get("take", false)
 
@@ -573,7 +585,8 @@ func _player_control() -> void:
 		energy = minf(energy + delta / REFILL_TIME, 1.0)
 		if energy >= 1.0:
 			tired = false
-	if is_player and (Guns.LIST.has(inp.get("gun", "")) or inp.get("gun", "") == "knife"):
+	if is_player and (Guns.LIST.has(inp.get("gun", "")) or inp.get("gun", "") == "knife") \
+			and (not game.plant or inp.get("gun", "") in [sf_big, sf_small, "knife"]):
 		cur_gun = inp.gun
 		var sk: String = inp.get("skin", "default")
 		cur_skin = sk if Guns.SKINS.has(sk) else "default"
@@ -964,7 +977,7 @@ func _ammo_tick(inp: Dictionary) -> bool:
 			return false
 		return true
 	var left := ammo_left()
-	if (inp.get("reload", false) and left < Guns.mag(cur_gun) and not game.game_over) or (left <= 0 and inp.get("fire", false)):
+	if (inp.get("reload", false) and not game.sf_r_spot(self) and left < Guns.mag(cur_gun) and not game.game_over) or (left <= 0 and inp.get("fire", false)):
 		reload_t = Guns.reload_time(cur_gun)
 		reload_gun = cur_gun
 		return true
@@ -1288,6 +1301,8 @@ func _bot_control(delta: float) -> void:
 
 
 func _choose_goal() -> Vector2:
+	if game.plant:   # STORM FLAG: carry, plant, guard, defend, pull out
+		return game.sf_bot_goal(self)
 	var my_flag = game.flags[team]
 	var enemy_flag = game.target_flag(self) if game.swd else game.flags[1 - team]
 	var home: Vector2 = game.base_pos[team]
@@ -1381,7 +1396,7 @@ func _shoot(dir: Vector2, g := {}) -> void:
 		aim_dir = dir.normalized()
 		_sword_swing()
 		return
-	if lock_t > 0 or charge_t > 0 or rise_t > 0 or game.cam_open(self):
+	if lock_t > 0 or charge_t > 0 or rise_t > 0 or plant_t > 0 or game.cam_open(self):
 		return   # gun locked by an air blast (or looking through the camera eye)
 	if g.get("scope", false) and is_player:   # sniper: the shot hits at once, in a straight line
 		_snipe(dir, g)

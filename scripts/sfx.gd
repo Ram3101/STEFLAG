@@ -26,6 +26,9 @@ func _ready() -> void:
 		"potion": _make(_notes([880, 1175, 1568], 0.07, "sine"), -8.0),
 		"victory": _make(_notes([523, 659, 784, 1047, 784, 1047], 0.16, "square", 0.5), -8.0),
 		"defeat": _make(_notes([392, 349, 311, 262], 0.22, "square", 0.6), -8.0),
+		"plant": _make(_plant(), -7.0),      # STORM FLAG: the pole goes into the ground
+		"zap": _make(_zap(), -5.0),          # the lightning strike
+		"thunder": _make(_thunder(), -9.0),  # far thunder in the last seconds
 	}
 
 
@@ -111,4 +114,54 @@ func _notes(freqs: Array, each: float, wave: String, last_hold := 0.0) -> Packed
 				v = 0.6 if fmod(phase, 1.0) < 0.5 else -0.6
 			var env := minf(1.0, t * 20.0) * (1.0 - t * 0.7)
 			s.append(v * env * 0.7)
+	return s
+
+
+## A heavy thud with a metal ring (the flag pole hits the ground).
+func _plant() -> PackedFloat32Array:
+	var n := int(RATE * 0.45)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	var ph2 := 0.0
+	for i in n:
+		var t := float(i) / n
+		ph += (95.0 - 50.0 * t) / RATE
+		ph2 += 1240.0 / RATE
+		var thud := sin(ph * TAU) * maxf(0.0, 1.0 - t * 3.0)
+		var ring := sin(ph2 * TAU) * 0.25 * (1.0 - t)
+		var dirt := randf_range(-1, 1) * maxf(0.0, 0.4 - t * 2.0)
+		s[i] = clampf(thud + ring + dirt, -1.0, 1.0) * 0.9
+	return s
+
+
+## Lightning: a loud crack, a sizzle and a long rumble.
+func _zap() -> PackedFloat32Array:
+	var n := int(RATE * 1.6)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / n
+		lp = lerpf(lp, randf_range(-1, 1), 0.05)
+		ph += (60.0 + 20.0 * sin(t * 9.0)) / RATE
+		var crack := randf_range(-1, 1) * maxf(0.0, 1.0 - t * 14.0)
+		var sizzle := (randf_range(-1, 1) * 0.35) * maxf(0.0, 1.0 - t * 2.5) * (0.6 + 0.4 * sin(t * 300.0))
+		var rumble := (lp * 3.0 + sin(ph * TAU) * 0.4) * minf(1.0, t * 8.0) * (1.0 - t)
+		s[i] = clampf(crack + sizzle + rumble, -1.0, 1.0) * 0.95
+	return s
+
+
+## Far thunder: a low, rolling rumble.
+func _thunder() -> PackedFloat32Array:
+	var n := int(RATE * 1.3)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / n
+		lp = lerpf(lp, randf_range(-1, 1), 0.03)
+		var roll := 0.6 + 0.4 * sin(t * 17.0) * sin(t * 5.0)
+		s[i] = clampf(lp * 4.0 * roll * minf(1.0, t * 5.0) * (1.0 - t), -1.0, 1.0) * 0.9
 	return s

@@ -560,7 +560,7 @@ func refresh() -> void:
 				var sw: float = clampf(me2.claw_t / 0.25, 0.0, 1.0) if me2 else 0.0
 				vm_model.position = Vector3(0.22 - sw * 0.25, -0.2 + sw * 0.06, -0.4)
 				vm_model.rotation = Vector3(0.35 - sw * 0.9, 0.1 + sw * 0.6, -0.25 + sw * 1.1)
-			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and (me2.wolf_t <= 0 or me2.ability == "reaper") and not game.scoped and game.spectate_target() == null and game.cam_view() == null
+			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and (me2.wolf_t <= 0 or me2.ability == "reaper") and not game.scoped and game.spectate_target() == null and game.cam_view() == null and me2.plant_t <= 0
 			# FENIR's wolf form: two furry clawed arms instead of the gun; they swipe on click
 			var wolf_on: bool = me2 != null and me2.alive and me2.wolf_t > 0 and me2.ability != "reaper" and game.spectate_target() == null
 			if wolf_on and vm_claws == null:
@@ -601,13 +601,13 @@ func refresh() -> void:
 			var v: float = u.global_position.distance_to(d.prev) / dt / TILE
 			d.speed = lerpf(d.speed, minf(v, 40.0), minf(1.0, dt * 12.0))
 			if not far:
-				d.kai.animate(dt, d.speed, u.dash_t > 0, u.crouching)
+				d.kai.animate(dt, d.speed, u.dash_t > 0, u.crouching or u.plant_t > 0)   # STORM FLAG: kneel while planting / pulling
 			_update_held(d, u, ch)
 			if not far:
 				_anim_held(d, u, ch, dt)
 		d.prev = u.global_position
 		d.root.position = _to3(u.global_position, u.jump_h())
-		d.body.scale.y = 0.7 if u.crouching else 1.0
+		d.body.scale.y = 0.7 if (u.crouching or u.plant_t > 0) else 1.0
 		d.root.rotation.y = -u.aim_dir.angle()
 		d.label.position = _to3(u.global_position, 1.25 if d.kai and d.kai.visible else 1.55)
 		d.label.text = "%s  %d" % [u.board_name, u.hp] + ("  GUN LOCKED" if u.lock_t > 0 else "")
@@ -649,6 +649,7 @@ func refresh() -> void:
 		var f = game.flags[i]
 		flag_nodes[i].visible = f.visible   # no flag for empty SWORDSMAN teams (and none in 1 vs 1)
 		flag_nodes[i].position = _to3(f.global_position, 0.6 if f.state == "carried" else 0.0)
+	_sf_refresh(get_process_delta_time())
 	if potion_nodes.size() != game.potions.size():
 		for pn in potion_nodes:
 			pn.queue_free()
@@ -4857,3 +4858,294 @@ func _vm_limb(g: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:
 	var z: Vector3 = x.cross(d).normalized()
 	mi.transform = Transform3D(Basis(x, d, z), (a + b) * 0.5)
 	g.add_child(mi)
+
+
+# ---------- STORM FLAG 3D: the flag, planting / pulling animations, the lightning and its ring ----------
+var sf_root: Node3D = null
+var sf_cloth: MeshInstance3D
+var sf_tip: OmniLight3D
+var sf_bolt: Node3D
+var sf_bolt_light: OmniLight3D
+var sf_ringm: MeshInstance3D
+var sf_ring2: MeshInstance3D
+var sf_rig: Node3D = null     # first person: my hands on the pole
+var sf_rig_pole: Node3D
+var sf_dust: CPUParticles3D
+var sf_dust_done := false
+var sf_bolt_pts := []
+
+
+func _sf_flag_parts(parent: Node3D, h: float) -> MeshInstance3D:
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.78, 0.8, 0.85)
+	steel.metallic = 0.85
+	steel.roughness = 0.25
+	var pole := MeshInstance3D.new()
+	var pc := CylinderMesh.new()
+	pc.top_radius = 0.028
+	pc.bottom_radius = 0.034
+	pc.height = h
+	pc.radial_segments = 10
+	pole.mesh = pc
+	pole.position.y = h / 2.0
+	pole.material_override = steel
+	parent.add_child(pole)
+	var spike := MeshInstance3D.new()   # the pointed foot that goes into the ground
+	var sc := CylinderMesh.new()
+	sc.top_radius = 0.034
+	sc.bottom_radius = 0.0
+	sc.height = 0.18
+	spike.mesh = sc
+	spike.position.y = -0.09
+	spike.material_override = steel
+	parent.add_child(spike)
+	var tip := MeshInstance3D.new()   # glowing storm orb on top
+	var sm := SphereMesh.new()
+	sm.radius = 0.07
+	sm.height = 0.14
+	tip.mesh = sm
+	tip.position.y = h + 0.05
+	tip.material_override = _glow(Color(0.55, 0.85, 1.0))
+	parent.add_child(tip)
+	var cloth := MeshInstance3D.new()
+	var cb := BoxMesh.new()
+	cb.size = Vector3(0.75, 0.46, 0.025)
+	cloth.mesh = cb
+	var cm := StandardMaterial3D.new()
+	cm.albedo_color = Color(1.0, 0.78, 0.22)
+	cm.emission_enabled = true
+	cm.emission = Color(1.0, 0.7, 0.15)
+	cm.emission_energy_multiplier = 0.6
+	cloth.material_override = cm
+	parent.add_child(cloth)
+	# a white lightning mark on the cloth
+	for k in 3:
+		var z := MeshInstance3D.new()
+		var zb := BoxMesh.new()
+		zb.size = Vector3(0.05, 0.2, 0.03)
+		z.mesh = zb
+		z.material_override = _glow(Color(0.9, 0.97, 1.0))
+		z.position = Vector3(-0.08 + k * 0.08, 0.1 - k * 0.1, 0.0)
+		z.rotation.z = 0.5 if k != 1 else -0.5
+		cloth.add_child(z)
+	return cloth
+
+
+func _sf_build() -> void:
+	sf_root = Node3D.new()
+	world.add_child(sf_root)
+	sf_cloth = _sf_flag_parts(sf_root, 2.6)
+	sf_tip = OmniLight3D.new()
+	sf_tip.light_color = Color(0.55, 0.8, 1.0)
+	sf_tip.omni_range = 7.0
+	sf_tip.light_energy = 0.0
+	sf_tip.position.y = 2.7
+	sf_root.add_child(sf_tip)
+	# the lightning bolt: jagged glowing pieces from the sky to the flag
+	sf_bolt = Node3D.new()
+	world.add_child(sf_bolt)
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.92, 0.97, 1.0)
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var p := Vector3(0, 45, 0)
+	for i in 10:
+		var q := Vector3(randf_range(-1.6, 1.6), 45.0 * (1.0 - (i + 1) / 10.0), randf_range(-1.6, 1.6)) if i < 9 else Vector3(0, 2.6, 0)
+		var seg := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.16
+		cm.bottom_radius = 0.16
+		cm.height = p.distance_to(q)
+		cm.radial_segments = 6
+		cm.rings = 1
+		seg.mesh = cm
+		seg.material_override = bm
+		sf_bolt.add_child(seg)
+		seg.position = (p + q) / 2.0
+		var up := (q - p).normalized()
+		seg.basis = _basis_y(up)
+		p = q
+	sf_bolt_light = OmniLight3D.new()
+	sf_bolt_light.light_color = Color(0.7, 0.85, 1.0)
+	sf_bolt_light.omni_range = 40.0
+	sf_bolt_light.light_energy = 0.0
+	sf_bolt_light.position.y = 6.0
+	sf_bolt.add_child(sf_bolt_light)
+	sf_bolt.visible = false
+	# the electric ring that spreads out
+	var rm := StandardMaterial3D.new()   # bright electric blue, no shading (it glows in the dark storm)
+	rm.albedo_color = Color(0.55, 0.9, 1.0)
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sf_ringm = MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.86
+	tm.outer_radius = 1.0
+	tm.rings = 64
+	tm.ring_segments = 6
+	sf_ringm.mesh = tm
+	sf_ringm.material_override = rm
+	world.add_child(sf_ringm)
+	sf_ringm.visible = false
+	sf_ring2 = MeshInstance3D.new()
+	var dm := CylinderMesh.new()
+	dm.top_radius = 1.0
+	dm.bottom_radius = 1.0
+	dm.height = 0.02
+	dm.radial_segments = 48
+	sf_ring2.mesh = dm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.45, 0.8, 1.0, 0.3)
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sf_ring2.material_override = fm
+	world.add_child(sf_ring2)
+	sf_ring2.visible = false
+
+
+func _basis_y(up: Vector3) -> Basis:
+	var x := up.cross(Vector3.FORWARD)
+	if x.length() < 0.01:
+		x = Vector3.RIGHT
+	x = x.normalized()
+	var z := x.cross(up).normalized()
+	return Basis(x, up, z)
+
+
+## First person: two gloved hands holding a flag pole in front of the camera.
+func _sf_build_rig() -> void:
+	sf_rig = Node3D.new()
+	sf_rig.scale = Vector3.ONE * 0.55
+	cam.add_child(sf_rig)
+	sf_rig_pole = Node3D.new()
+	sf_rig.add_child(sf_rig_pole)
+	var cl := _sf_flag_parts(sf_rig_pole, 1.5)
+	cl.position = Vector3(0.39, 1.25, 0)
+	cl.scale = Vector3(0.7, 0.7, 0.7)
+	var glove := _mat(Color(0.13, 0.13, 0.15))
+	var sleeve := _mat(Color(0.2, 0.24, 0.3))
+	var cuff := _mat(Color(0.35, 0.33, 0.3))
+	vm_hk = 1.2
+	# right hand high on the pole, left hand lower; arms go back and down to the camera
+	_vm_hand(sf_rig_pole, Vector3(0.0, 0.78, 0.0), Vector3(0.34, -0.5, 0.7), glove, sleeve, cuff, 0.0)
+	_vm_hand(sf_rig_pole, Vector3(0.0, 0.5, 0.0), Vector3(-0.36, -0.36, 0.7), glove, sleeve, cuff, 1.0)
+	vm_hk = 1.0
+	sf_dust = CPUParticles3D.new()   # dirt when the pole goes into the ground
+	sf_dust.emitting = false
+	sf_dust.one_shot = true
+	sf_dust.amount = 40
+	sf_dust.lifetime = 0.7
+	sf_dust.explosiveness = 0.9
+	sf_dust.direction = Vector3.UP
+	sf_dust.spread = 70.0
+	sf_dust.initial_velocity_min = 0.6
+	sf_dust.initial_velocity_max = 1.6
+	sf_dust.gravity = Vector3(0, -3.0, 0)
+	var pm := SphereMesh.new()
+	pm.radius = 0.02
+	pm.height = 0.04
+	sf_dust.mesh = pm
+	sf_dust.material_override = _mat(Color(0.55, 0.45, 0.32))
+	sf_rig.add_child(sf_dust)
+
+
+func _sf_refresh(dt: float) -> void:
+	if not game.plant:
+		return
+	if sf_root == null:
+		_sf_build()
+	var me = game._local_unit()
+	var eye_u = game.spectate_target()
+	if eye_u == null:
+		eye_u = me
+	var st: String = game.sf_state
+	var c = game.sf_carrier_unit()
+	sf_root.visible = st != "none" and not (st == "carried" and (c == null or c == eye_u or not c.alive))
+	if st == "planted" and eye_u == me and me != null and me.alive and me.plant_t > 0:
+		sf_root.visible = false   # I'm pulling it: my hands hold it (first person)
+	sf_root.rotation = Vector3.ZERO
+	sf_root.scale = Vector3.ONE
+	sf_tip.light_energy = 0.0
+	var wave := sin(t * 5.0) * 0.12
+	if st == "carried" and c:
+		var back: Vector2 = c.global_position - c.aim_dir * 9.0
+		if c.plant_t > 0:   # planting: the pole goes down into the ground in front of them
+			var k: float = clampf(c.plant_t / game.SF_PLANT_TIME, 0.0, 1.0)
+			var e := _ease_in(k)
+			sf_root.position = _to3(c.global_position + c.aim_dir * 20.0, 0.9 * (1.0 - e))
+			sf_root.scale = Vector3.ONE * 0.6
+			sf_cloth.position = Vector3(0.4, 0.55, 0)
+		else:   # carried on the back, leaning
+			sf_root.position = _to3(back, 0.55)
+			sf_root.rotation = Vector3(0, -c.aim_dir.angle(), 0.35)
+			sf_root.scale = Vector3.ONE * 0.55
+			sf_cloth.position = Vector3(0.4, 2.2, 0)
+	elif st == "dropped":   # lying on the ground, glowing
+		sf_root.position = _to3(game.sf_pos, 0.06)
+		sf_root.rotation = Vector3(0, 0.6, 1.5)
+		sf_cloth.position = Vector3(0.4, 2.2, 0)
+		sf_tip.light_energy = 0.8 + sin(t * 4.0) * 0.4
+	elif st == "planted":
+		var pull: float = clampf(game.sf_pull / game.SF_PULL_TIME, 0.0, 1.0)
+		var puller := false
+		for u in game.units:
+			if u.alive and u.team != game.sf_atk and u.plant_t > 0:
+				puller = true
+		var shake := Vector3(randf_range(-0.03, 0.03), 0, randf_range(-0.03, 0.03)) if puller else Vector3.ZERO
+		sf_root.position = _to3(game.sf_pos, pull * 0.9) + shake   # pulled out: it comes up from the ground
+		sf_root.rotation = Vector3(shake.z * 2.0, 0, shake.x * 2.0)
+		var rise: float = game.sf_rise()
+		sf_cloth.position = Vector3(0.4, lerpf(0.35, 2.3, rise), 0)
+		var storm: float = game.sf_storm()
+		sf_tip.light_energy = 0.6 + storm * (2.0 + sin(t * 30.0) * 1.5)
+		wave *= 1.0 + storm * 3.0
+	sf_cloth.rotation = Vector3(0, wave, 0)
+	# lightning and the ring
+	var r: float = game.sf_ring_radius()
+	sf_ringm.visible = r >= 0 and game.sf_ring < game.SF_RING_TIME + 0.6
+	sf_ring2.visible = sf_ringm.visible
+	sf_bolt.visible = game.sf_ring >= 0 and game.sf_ring < 0.7 and fmod(game.sf_ring * 18.0, 1.0) < 0.75   # flickers
+	if r >= 0:
+		var rm: float = maxf(r / TILE, 0.3)
+		var c3 := _to3(game.sf_pos, 0.15)
+		sf_ringm.position = c3
+		sf_ringm.scale = Vector3(rm, 4.0 + sin(t * 40.0) * 1.5, rm)   # a crackling electric wall
+		sf_ringm.rotation.y = t * 3.0
+		sf_ring2.position = _to3(game.sf_pos, 0.04)
+		sf_ring2.scale = Vector3(rm, 1, rm)
+		sf_bolt.position = _to3(game.sf_pos)
+		sf_bolt_light.light_energy = 14.0 if sf_bolt.visible else 0.0
+	_sf_rig_tick(me, dt)
+
+
+func _sf_rig_tick(me, dt: float) -> void:
+	var on: bool = me != null and me.alive and me.plant_t > 0 and game.spectate_target() == null
+	if not on:
+		if sf_rig:
+			sf_rig.visible = false
+		sf_dust_done = false
+		return
+	if sf_rig == null:
+		_sf_build_rig()
+	sf_rig.visible = true
+	var planting: bool = me.team == game.sf_atk
+	if planting:   # push the pole down into the ground: lift, then a strong push, a thud and dirt
+		var k: float = clampf(me.plant_t / game.SF_PLANT_TIME, 0.0, 1.0)
+		var lift: float = _ease_out(clampf(k / 0.2, 0.0, 1.0))
+		var push: float = _ease_in(clampf((k - 0.2) / 0.8, 0.0, 1.0))
+		var y := -0.3 + lift * 0.06 - push * 0.42
+		var jolt := sin(t * 40.0) * 0.006 * push
+		sf_rig.position = Vector3(0.06 + jolt, y, -0.5)
+		sf_rig.rotation = Vector3(-0.12 + push * 0.1, 0.0, 0.05)
+		sf_rig_pole.rotation = Vector3(0, sin(t * 3.0) * 0.05, 0)
+		if k > 0.93 and not sf_dust_done:
+			sf_dust_done = true
+			sf_dust.position = Vector3(0, -0.05, 0)
+			sf_dust.restart()
+			sf_dust.emitting = true
+	else:   # pull it up out of the ground: tugging, shaking, coming up bit by bit
+		var k2: float = clampf(me.plant_t / game.SF_PULL_TIME, 0.0, 1.0)
+		var tug: float = absf(sin(t * 7.0)) * 0.035
+		var y2 := -0.78 + k2 * 0.42 + tug
+		sf_rig.position = Vector3(0.06 + randf_range(-0.004, 0.004), y2, -0.5)
+		sf_rig.rotation = Vector3(-0.15 + sin(t * 7.0) * 0.06, 0.0, sin(t * 5.0) * 0.08)
+		sf_rig_pole.rotation = Vector3(0, 0, 0)

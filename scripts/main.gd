@@ -1142,6 +1142,7 @@ func _ready() -> void:
 	if swd:
 		win_score = SWD_WIN_SCORE
 	plant = Engine.get_meta("plant", false) and not swd and not obo
+	Guns.round_on = plant   # STORM FLAG: you only have the guns you buy
 	if together:
 		is_host = multiplayer.is_server()
 		multiplayer.peer_disconnected.connect(_on_friend_left)
@@ -1161,6 +1162,8 @@ func _ready() -> void:
 		match_time = 3600.0   # the rounds have their own clock
 	elif not MAPS.has(map_name):
 		map_name = random_map()
+	if plant and not map_name in plant_maps():   # STORM FLAG: only the maps with A / B sites
+		map_name = plant_maps().pick_random()
 	_build_map()
 	_build_hud()
 	_apply_view()
@@ -1270,10 +1273,14 @@ func _ready() -> void:
 
 	if swd and (is_host or not together):   # SWORDSMAN: round 1 of the tournament
 		_g_start_round()
+	if plant:
+		_sf_setup()
 	_update_score()
 	if not autoplay and not Engine.get_meta("skip_pick", false):
 		_start_picks()
-	if swd:
+	if plant:
+		show_msg("STORM FLAG - Map: %s\nAttackers plant the flag on A or B (hold R). Defenders pull it out (hold R). First to %d rounds." % [map_name, SF_WIN], 5.0)
+	elif swd:
 		show_msg("SWORDSMAN - Map: %s\nSwords only! Steal any other team's flag. First team to %d wins." % [map_name, win_score], 5.0)
 	elif together:
 		show_msg("Map: %s\nSteal the other team's flag!" % map_name, 4.0)
@@ -1518,6 +1525,11 @@ func _physics_process(delta: float) -> void:
 			return
 		_send_state()
 	if game_over:
+		return
+	if plant:   # STORM FLAG rounds
+		_update_potions(delta)
+		_sf_update(delta)
+		hint_label.text = _my_hint()
 		return
 	match_time = maxf(match_time - delta, 0.0)
 	if match_time <= 0:
@@ -2116,7 +2128,7 @@ func _draw_gun_box() -> void:
 		gun_box.draw_rect(r0, Color(0.6, 0.9, 1.0), false, 2)
 		gun_box.draw_string(f, Vector2(10, 23), "SWORD  -  click to swing", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 		return
-	var ids := [Guns.my_big(), Guns.my_small(), "knife"]
+	var ids := [Guns.slot_gun(0), Guns.slot_gun(1), "knife"]
 	var w := (gun_box.size.x - 12) / 3.0
 	for i in 3:
 		var r := Rect2(i * (w + 6), 0, w, gun_box.size.y)
@@ -2124,6 +2136,8 @@ func _draw_gun_box() -> void:
 		gun_box.draw_rect(r, Color(0, 0, 0, 0.7 if on else 0.45))
 		gun_box.draw_rect(r, Color(1, 0.85, 0.3) if on else Color(1, 1, 1, 0.3), false, 2 if on else 1)
 		var t := "%d  %s" % [i + 1, Guns.get_gun(ids[i]).name]
+		if plant and i == 0 and Guns.round_big == "":   # STORM FLAG: no big gun bought
+			t = "1  (B: buy)"
 		gun_box.draw_string_outline(f, r.position + Vector2(10, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
 		gun_box.draw_string(f, r.position + Vector2(10, 23), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if on else Color(0.7, 0.7, 0.7))
 	# ammo of the gun in my hands, above the boxes: "23 / 30", or a RELOADING bar
@@ -2341,7 +2355,7 @@ func _update_view() -> void:
 	if mouse_check_t <= 0:   # the Mouse slider in the Esc MENU
 		mouse_check_t = 0.5
 		mouse_mult = maxf(Settings.get_value("mouse", 50), 5) / 50.0
-	var lock := not picking and not settings.visible and not game_over and DisplayServer.window_is_focused() and not recall_ui_open()
+	var lock := not picking and not settings.visible and not game_over and DisplayServer.window_is_focused() and not recall_ui_open() and not sf_buy_open()
 	var want := Input.MOUSE_MODE_CAPTURED if lock else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
@@ -2380,7 +2394,7 @@ func _update_spectate() -> void:
 	spec_label.visible = w != null
 	if w:
 		var me = _local_unit()
-		spec_label.text = "WATCHING  %s     revive in %ds\nclick: next teammate" % [w.board_name, ceili(maxf(me.respawn_t, 0.0))]
+		spec_label.text = ("WATCHING  %s     back next round\nclick: next teammate" % w.board_name) if plant else ("WATCHING  %s     revive in %ds\nclick: next teammate" % [w.board_name, ceili(maxf(me.respawn_t, 0.0))])
 
 
 func _input(event: InputEvent) -> void:
@@ -2409,6 +2423,7 @@ func _input(event: InputEvent) -> void:
 
 func _exit_tree() -> void:
 	Unit.fps = false
+	Guns.round_on = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -2502,6 +2517,8 @@ func _draw_top_bar() -> void:
 			var u = list[i]
 			var x: float = cx - 145 - i * 64 if team == 0 else cx + 145 + i * 64
 			_draw_portrait(u, Vector2(x, 0), f)
+	if plant and not game_over:
+		_draw_sf_hud(top_bar)
 
 
 ## The picture on the top board and the MVP card: the player's own avatar,
@@ -2544,7 +2561,7 @@ func _draw_portrait(u, top: Vector2, f: Font) -> void:
 	var nc := Color(0.5, 0.5, 0.55) if dead else Color.WHITE
 	top_bar.draw_string(f, Vector2(card.position.x, top.y + 52), name, HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 12, nc)
 	if dead and not game_over:
-		top_bar.draw_string(f, Vector2(card.position.x, top.y + 66), "%ds" % int(ceil(maxf(u.respawn_t, 0.0))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 13, Color(1, 0.45, 0.4))
+		top_bar.draw_string(f, Vector2(card.position.x, top.y + 66), ("OUT" if plant else "%ds" % int(ceil(maxf(u.respawn_t, 0.0)))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 13, Color(1, 0.45, 0.4))
 	else:
 		var ri: Dictionary = Abilities.role_of(u.role)
 		top_bar.draw_string(f, Vector2(card.position.x, top.y + 65), ri.short, HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 11, ri.color.darkened(0.5) if dead else ri.color)
@@ -2567,6 +2584,8 @@ func drop_flag(f, pos: Vector2) -> void:
 
 
 func on_unit_died(u, killer = null) -> void:
+	if plant and (is_host or not together) and not game_over:
+		_sf_on_death(u, killer)
 	# ONE BY ONE: every kill is a point, first to 20 wins.
 	if obo and (is_host or not together) and not game_over and killer and is_instance_valid(killer) \
 			and killer.team != u.team:
@@ -2588,7 +2607,7 @@ func on_unit_died(u, killer = null) -> void:
 		if together:
 			show_msg("%s was hit!" % u.pname, 2.0)
 		else:
-			show_msg("You were hit! Back in %d seconds..." % u.RESPAWN_TIME, 2.5)
+			show_msg("You are down until the next round." if plant else "You were hit! Back in %d seconds..." % u.RESPAWN_TIME, 2.5)
 
 
 const STREAK_NAMES := {2: "DOUBLE KILL!", 3: "TRIPLE KILL!", 4: "QUAD KILL!"}
@@ -2699,6 +2718,7 @@ func _draw_minimap() -> void:
 			var sp: Vector2 = site_pos(sk) * k
 			minimap.draw_arc(sp, SITE_R * TILE * k, 0, TAU, 24, Color(1, 0.85, 0.3, 0.9), 1.5)
 			minimap.draw_string(sfn, sp + Vector2(-4, 5), "AB"[sk], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.4))
+		_draw_sf_minimap(k, _my_team())
 	for p in potions:   # healing potions: green +
 		if p.wait <= 0:
 			var pp: Vector2 = p.pos * k
@@ -2937,6 +2957,8 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 
 func _process(delta: float) -> void:
+	if plant:
+		_sf_process(delta)
 	if fx_layer == null:
 		fx_layer = Node2D.new()
 		fx_layer.z_index = 6
@@ -3062,6 +3084,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and vote_t > 0 and my_vote == 0 and not game_over \
 			and (event.physical_keycode == KEY_Y or event.physical_keycode == KEY_N):
 		_cast_vote(event.physical_keycode == KEY_Y)
+		get_viewport().set_input_as_handled()
+		return
+	if plant and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_B and not game_over:
+		_sf_toggle_buy()   # STORM FLAG: B = buy menu
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Y and not game_over and view3d != null:
@@ -3288,7 +3314,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun, u.cur_skin, u.ammo_left(), u.reload_t, Guns.mag(u.cur_gun), u.cur_buddy, u.fire_cd, u.rise_t])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun, u.cur_skin, u.ammo_left(), u.reload_t, Guns.mag(u.cur_gun), u.cur_buddy, u.fire_cd, u.rise_t, u.plant_t, u.sf_credits, u.sf_big, u.sf_small])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -3301,7 +3327,7 @@ func _send_state() -> void:
 	var wv := []
 	for w in waves:
 		wv.append([w[0], w[1], w[2], w[3], w[6]])
-	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view(), [g_round, g_round_t, g_out, g_duels, g_opp], tracers, souls])
+	net_state.rpc([us, fs, bs, score, game_over, ps, match_time, winner, blasts, zones, wv, critters, [vote_t, vote_draw, vote_cont, vote_round], chain_view(), [g_round, g_round_t, g_out, g_duels, g_opp], tracers, souls, _sf_net() if plant else []])
 
 
 ## Friend: draw what the host sent.
@@ -3396,6 +3422,11 @@ func net_state(st: Array) -> void:
 					u.fire_cd = d[59]   # so everyone sees their shots (recoil + flash on their model)
 				if d.size() > 60:
 					u.rise_t = d[60]
+				if d.size() > 64:   # STORM FLAG
+					u.plant_t = d[61]
+					u.sf_credits = d[62]
+					u.sf_big = d[63]
+					u.sf_small = d[64]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -3414,6 +3445,8 @@ func net_state(st: Array) -> void:
 		tracers = st[15]   # sniper lines the host made
 	if st.size() > 16:
 		souls = st[16]
+	if plant and st.size() > 17 and not st[17].is_empty():
+		_sf_from_net(st[17])
 	if st.size() > 11:
 		critters = st[11]
 	if st.size() > 12:
@@ -7080,3 +7113,592 @@ func _update_souls(delta: float) -> void:
 			o.hp = mini(o.max_hp(), o.hp + SOUL_HEAL)
 			s[2] = -99.0
 	souls = souls.filter(func(s): return s[2] >= 0.0)
+
+
+# ---------- STORM FLAG: round mode. Buy time, one life, plant the flag on A / B (hold R),
+# the flag rises for 60 s, then lightning strikes and an electric ring spreads 15 m.
+# Defenders win by pulling it out (hold R for 10 s), by killing all attackers first, or when time runs out.
+const SF_WIN := 7            # first team to 7 rounds
+const SF_HALF := 6           # sides swap after round 6
+const SF_BUY_TIME := 20.0
+const SF_ROUND_TIME := 100.0
+const SF_PLANT_TIME := 4.0
+const SF_STORM_TIME := 60.0
+const SF_PULL_TIME := 10.0
+const SF_PULL_SAVE := 5.0    # pulled halfway: that part stays
+const SF_RING_R := 15.0 * 32.0
+const SF_RING_TIME := 2.0
+const SF_END_TIME := 4.5
+const SF_BARRIER := 150.0    # buy time: you can't leave this circle around your spawn
+const SF_PULL_DIST := 45.0
+const SF_START_CREDITS := 800
+const SF_MAX_CREDITS := 9000
+const SF_PRICES := {"spark": 0, "snub": 300, "flick": 500, "thunder": 800,
+	"blitz": 1100, "boomer": 1100, "hornet": 1200, "razor": 1400, "crusher": 1700,
+	"nova": 2400, "hawk": 2500, "standard": 2900, "rumble": 3000, "talon": 3100, "titan": 3300, "longshot": 4500}
+
+var sf_phase := "buy"    # buy, live, planted, strike, end
+var sf_t := 0.0
+var sf_round := 0
+var sf_atk := 0          # the team that attacks (plants) this round
+var sf_state := "none"   # the storm flag: carried, dropped, planted
+var sf_pos := Vector2.ZERO
+var sf_carrier := -1
+var sf_ring := -1.0      # seconds since the lightning struck (-1 = not yet)
+var sf_pull := 0.0       # how far the defenders pulled the flag out
+var sf_site := 0         # the site the attacking bots go for
+var sf_warned := false
+var sf_home := [Vector2.ZERO, Vector2.ZERO]   # [left spawn, right spawn]
+var sf_last_win := -1
+var sf_want := ""        # me: the gun I clicked in the buy menu (sent to the host)
+var sf_want_t := 0.0
+var sf_panel: Control = null
+var sf_btns := {}
+var sf_title: Label
+var sf_seen_phase := ""
+var sf_thunder_t := 0.0
+var sf_flash := 0.0      # white flash on the screen (lightning)
+var sf_dark: ColorRect = null
+
+
+static func plant_maps() -> Array:
+	var a: Array = ROUND_MAPS.keys()
+	a.append("Sandstone Outpost")
+	return a
+
+
+func _sf_setup() -> void:
+	sf_home = [base_pos[0], base_pos[1]]
+	for f in flags:
+		f.visible = false
+	win_score = SF_WIN
+	for u in units:
+		u.sf_credits = SF_START_CREDITS
+	sf_dark = ColorRect.new()   # the storm: the screen gets darker and blue in the last seconds
+	sf_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sf_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sf_dark.color = Color(0, 0, 0, 0)
+	top_bar.get_parent().add_child(sf_dark)
+	top_bar.get_parent().move_child(sf_dark, 0)
+	if is_host or not together:
+		_sf_start_round()
+
+
+func _sf_alive(team: int) -> int:
+	var n := 0
+	for u in units:
+		if u.team == team and u.alive and not u.gone:
+			n += 1
+	return n
+
+
+func sf_carrier_unit():
+	if sf_state == "carried" and sf_carrier >= 0 and sf_carrier < units.size():
+		return units[sf_carrier]
+	return null
+
+
+func _sf_start_round() -> void:
+	sf_round += 1
+	if sf_round == SF_HALF + 1:   # half time: sides swap, money and guns start again
+		sf_atk = 1 - sf_atk
+		for u in units:
+			u.sf_credits = SF_START_CREDITS
+			u.sf_big = ""
+			u.sf_small = "spark"
+	base_pos[sf_atk] = sf_home[0]       # attackers always start on the left,
+	base_pos[1 - sf_atk] = sf_home[1]   # defenders on the right (the sites are near them)
+	for u in units:
+		if u.gone:
+			continue
+		if not u.alive:
+			u._respawn()
+		u.global_position = spawn_point(u.team)
+		u.hp = u.max_hp()
+		u.velocity = Vector2.ZERO
+		u.plant_t = 0.0
+		u.carrying = null
+		u.patrol = Vector2.ZERO
+		u.ammo = {}
+	sf_phase = "buy"
+	sf_t = SF_BUY_TIME
+	sf_ring = -1.0
+	sf_pull = 0.0
+	sf_warned = false
+	sf_site = randi() % 2
+	var atk := units.filter(func(u): return u.team == sf_atk and u.alive and not u.gone)
+	var humans := atk.filter(func(u): return u.is_player)
+	var c = null
+	if not atk.is_empty():
+		c = (humans if not humans.is_empty() else atk).pick_random()
+	sf_carrier = units.find(c) if c else -1
+	sf_state = "carried" if c else "none"
+	sf_pos = c.global_position if c else Vector2.ZERO
+	match_time = sf_t
+	_update_score()
+	var txt := "ROUND %d" % sf_round
+	if sf_round == SF_HALF + 1:
+		txt = "HALF TIME: SIDES SWAP!\n" + txt
+	show_msg("%s - BUY TIME: press B to buy guns.\n%s team attacks, %s team defends." % [txt, TEAM_NAMES[sf_atk], TEAM_NAMES[1 - sf_atk]], 4.0)
+
+
+func _sf_end_round(w: int, why: String) -> void:
+	if sf_phase == "end" or game_over:
+		return
+	sf_phase = "end"
+	sf_t = SF_END_TIME
+	score[w] += 1
+	sf_last_win = w
+	for u in units:
+		u.plant_t = 0.0
+		u.sf_credits = mini(u.sf_credits + (3000 if u.team == w else 1900), SF_MAX_CREDITS)
+	_update_score()
+	var side := "ATTACKERS" if w == sf_atk else "DEFENDERS"
+	show_msg("%s WIN THE ROUND!  (%s team)\n%s" % [side, TEAM_NAMES[w], why], 4.0)
+
+
+func _sf_on_death(u, killer) -> void:
+	if killer and is_instance_valid(killer) and killer.team != u.team:
+		killer.sf_credits = mini(killer.sf_credits + 200, SF_MAX_CREDITS)
+	u.sf_big = ""        # you lose your guns when you go down
+	u.sf_small = "spark"
+	u.plant_t = 0.0
+	if sf_state == "carried" and sf_carrier == units.find(u):
+		sf_state = "dropped"
+		sf_carrier = -1
+		sf_pos = u.global_position
+		show_msg("The storm flag was dropped!", 2.0)
+
+
+## Host: one tick of the round.
+func _sf_update(delta: float) -> void:
+	sf_t = maxf(sf_t - delta, 0.0)
+	match_time = sf_t
+	for u in units:
+		u.hint = ""
+	match sf_phase:
+		"buy":
+			for u in units:   # spawn barrier
+				if u.alive and not u.gone:
+					var off: Vector2 = u.global_position - base_pos[u.team]
+					if off.length() > SF_BARRIER:
+						u.global_position = base_pos[u.team] + off.normalized() * SF_BARRIER
+			_sf_buys()
+			var c = sf_carrier_unit()
+			if c:
+				sf_pos = c.global_position
+			if sf_t <= 0:
+				sf_phase = "live"
+				sf_t = SF_ROUND_TIME
+				show_msg("GO!  Attackers: plant the flag on A or B.  Defenders: stop them!", 2.5)
+		"live":
+			_sf_flag_tick(delta)
+			if sf_phase != "live":
+				return
+			if _sf_alive(sf_atk) == 0:
+				_sf_end_round(1 - sf_atk, "All attackers are down.")
+			elif _sf_alive(1 - sf_atk) == 0:
+				_sf_end_round(sf_atk, "All defenders are down.")
+			elif sf_t <= 0:
+				_sf_end_round(1 - sf_atk, "Time is up: the flag was not planted.")
+		"planted":
+			_sf_pull_tick(delta)
+			if sf_phase != "planted":
+				return
+			if _sf_alive(1 - sf_atk) == 0:
+				_sf_end_round(sf_atk, "All defenders are down.")
+			elif sf_t <= 0:
+				sf_phase = "strike"
+				sf_ring = 0.0
+				show_msg("LIGHTNING STRIKES!", 2.0)
+			elif sf_t <= 10.0 and not sf_warned:
+				sf_warned = true
+				show_msg("10 SECONDS! The storm is coming!", 2.0)
+		"strike":
+			sf_ring += delta
+			var r := SF_RING_R * clampf(sf_ring / SF_RING_TIME, 0.0, 1.0)
+			for u in units:
+				if u.alive and not u.gone and u.team != sf_atk and u.global_position.distance_to(sf_pos) <= r:
+					u._die(null)
+			if sf_ring >= SF_RING_TIME + 0.6:
+				_sf_end_round(sf_atk, "The lightning claimed the site.")
+		"end":
+			if sf_t <= 0:
+				if score[sf_last_win] >= SF_WIN:
+					_end_match(sf_last_win)
+				else:
+					_sf_start_round()
+
+
+func _sf_buys() -> void:
+	for u in units:
+		if not u.is_player or not u.alive or u.gone:
+			continue
+		var want: String = u._input_now().get("buy", "")
+		if want == "" or not SF_PRICES.has(want) or want == u.sf_big or want == u.sf_small:
+			continue
+		var p: int = SF_PRICES[want]
+		if u.sf_credits < p:
+			continue
+		u.sf_credits -= p
+		if Guns.LIST[want].slot == "big":
+			u.sf_big = want
+		else:
+			u.sf_small = want
+		u.ammo.erase(want)
+
+
+func _sf_flag_tick(delta: float) -> void:
+	var c = sf_carrier_unit()
+	if sf_state == "carried" and (c == null or not c.alive or c.gone):
+		sf_state = "dropped"
+		sf_carrier = -1
+		c = null
+	if sf_state == "dropped":
+		for u in units:
+			if u.team == sf_atk and u.alive and not u.gone and u.global_position.distance_to(sf_pos) < 30.0:
+				sf_state = "carried"
+				sf_carrier = units.find(u)
+				c = u
+				if u.is_player:
+					show_msg("%s has the storm flag!" % u.board_name, 2.0)
+				break
+	if sf_state != "carried" or c == null:
+		return
+	sf_pos = c.global_position
+	var site := site_at(c.global_position)
+	if site == -1:
+		c.plant_t = 0.0
+		if c.is_player:
+			c.hint = "You have the storm flag: take it to site A or B"
+		return
+	if c.is_player:
+		c.hint = "Hold R to plant the flag on site %s" % "AB"[site]
+	if c.is_player and not c.reload_key_down():
+		c.plant_t = 0.0
+		return
+	c.plant_t += delta
+	if c.plant_t >= SF_PLANT_TIME:
+		c.plant_t = 0.0
+		sf_state = "planted"
+		sf_pos = c.global_position
+		sf_carrier = -1
+		sf_phase = "planted"
+		sf_t = SF_STORM_TIME
+		sf_pull = 0.0
+		c.sf_credits = mini(c.sf_credits + 300, SF_MAX_CREDITS)
+		show_msg("THE STORM FLAG IS PLANTED ON %s!\nDefenders: hold R on it for 10 s to pull it out." % "AB"[site], 3.0)
+
+
+func _sf_pull_tick(delta: float) -> void:
+	var holder = null
+	for u in units:
+		if u.team == sf_atk or not u.alive or u.gone or u.global_position.distance_to(sf_pos) > SF_PULL_DIST:
+			continue
+		if u.is_player:
+			u.hint = "Hold R to pull out the flag"
+		if holder == null and (not u.is_player or u.reload_key_down()):
+			holder = u
+	for u in units:
+		if u != holder:
+			u.plant_t = 0.0
+	if holder == null:
+		sf_pull = SF_PULL_SAVE if sf_pull >= SF_PULL_SAVE else 0.0   # halfway stays
+		return
+	sf_pull += delta
+	holder.plant_t = maxf(sf_pull, 0.01)
+	if sf_pull >= SF_PULL_TIME:
+		sf_state = "none"
+		holder.plant_t = 0.0
+		_sf_end_round(1 - sf_atk, "%s pulled out the flag!" % holder.board_name)
+
+
+## R is used for the flag here (so it doesn't reload the gun).
+func sf_r_spot(u) -> bool:
+	if not plant:
+		return false
+	if sf_state == "carried" and sf_carrier == units.find(u) and site_at(u.global_position) != -1:
+		return true
+	return sf_state == "planted" and u.team != sf_atk and u.global_position.distance_to(sf_pos) <= SF_PULL_DIST
+
+
+## 0..1: how strong the storm is (the last 10 s before the lightning).
+func sf_storm() -> float:
+	if not plant:
+		return 0.0
+	if sf_phase == "planted":
+		return clampf((12.0 - sf_t) / 12.0, 0.0, 1.0)
+	if sf_phase == "strike":
+		return 1.0
+	return 0.0
+
+
+## 0..1: how high the flag has risen on its pole (planted).
+func sf_rise() -> float:
+	if sf_phase == "planted":
+		return clampf(1.0 - sf_t / SF_STORM_TIME, 0.0, 1.0)
+	return 1.0 if sf_phase == "strike" else 0.0
+
+
+func sf_ring_radius() -> float:
+	if sf_ring < 0:
+		return -1.0
+	return SF_RING_R * clampf(sf_ring / SF_RING_TIME, 0.0, 1.0)
+
+
+## Bots: where to go in STORM FLAG.
+func sf_bot_goal(u) -> Vector2:
+	if sf_phase == "buy" or sf_phase == "end":
+		return u.global_position
+	var me := units.find(u)
+	if u.team == sf_atk:
+		if sf_state == "carried" and sf_carrier == me:
+			return site_pos(sf_site)
+		if sf_state == "dropped":
+			return sf_pos
+		var c = sf_carrier_unit()
+		if c:
+			return _sf_near(u, c.global_position, 90.0)
+		if sf_state == "planted" or sf_phase == "strike":
+			return _sf_near(u, sf_pos, 170.0)
+		return site_pos(sf_site)
+	if sf_state == "planted":
+		return sf_pos
+	if sf_phase == "strike":
+		return u.global_position + (u.global_position - sf_pos).normalized() * 200.0
+	return _sf_near(u, site_pos(me % 2), 110.0)
+
+
+func _sf_near(u, center: Vector2, r: float) -> Vector2:
+	if u.patrol == Vector2.ZERO or u.patrol.distance_to(center) > r + 30.0 or u.global_position.distance_to(u.patrol) < 20.0:
+		u.patrol = u._random_spot_near(center, r)
+	return u.patrol
+
+
+func _sf_net() -> Array:
+	return [sf_phase, sf_t, sf_round, sf_atk, sf_state, sf_pos, sf_carrier, sf_ring, sf_pull]
+
+
+func _sf_from_net(a: Array) -> void:
+	sf_phase = a[0]
+	sf_t = a[1]
+	sf_round = a[2]
+	sf_atk = a[3]
+	sf_state = a[4]
+	sf_pos = a[5]
+	sf_carrier = a[6]
+	sf_ring = a[7]
+	sf_pull = a[8]
+
+
+## Every computer: sounds, the dark storm, the buy menu, my guns.
+func _sf_process(delta: float) -> void:
+	var me = _local_unit()
+	Unit.buy_want = sf_want
+	if me:
+		Guns.round_big = me.sf_big
+		Guns.round_small = me.sf_small
+		if sf_want != "":
+			sf_want_t -= delta
+			if sf_want_t <= 0 or me.sf_big == sf_want or me.sf_small == sf_want:
+				sf_want = ""
+	if sf_phase != sf_seen_phase:
+		if sf_phase == "planted":
+			sfx.play("plant")
+		elif sf_phase == "strike":
+			sfx.play("zap")
+			sf_flash = 1.0
+		elif sf_phase == "end" and sf_seen_phase != "":
+			sfx.play("score")
+		sf_seen_phase = sf_phase
+	var storm := sf_storm()
+	if sf_phase == "planted" and sf_t <= 12.0:
+		sf_thunder_t -= delta
+		if sf_thunder_t <= 0:
+			sf_thunder_t = randf_range(1.4, 2.6) * (0.5 + sf_t / 24.0)
+			sfx.play("thunder")
+			sf_flash = maxf(sf_flash, randf_range(0.25, 0.5))
+	sf_flash = maxf(sf_flash - delta * 2.2, 0.0)
+	if sf_dark:
+		var dark := Color(0.02, 0.04, 0.16, storm * (0.3 if sf_phase == "strike" else 0.6))
+		sf_dark.color = dark.lerp(Color(0.85, 0.92, 1.0, 0.9), clampf(sf_flash, 0.0, 1.0)) if sf_flash > 0.01 else dark
+	if sf_panel and sf_panel.visible:
+		if sf_phase != "buy" or me == null or not me.alive:
+			sf_panel.visible = false
+		else:
+			_sf_panel_refresh(me)
+
+
+func sf_buy_open() -> bool:
+	return sf_panel != null and sf_panel.visible
+
+
+func _sf_toggle_buy() -> void:
+	var me = _local_unit()
+	if sf_panel == null:
+		_sf_build_panel()
+	if sf_panel.visible:
+		sf_panel.visible = false
+		return
+	if sf_phase != "buy" or me == null or not me.alive:
+		show_msg("You can only buy during BUY TIME.", 1.5)
+		return
+	sf_panel.visible = true
+	_sf_panel_refresh(me)
+
+
+func _sf_build_panel() -> void:
+	sf_panel = Control.new()
+	sf_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sf_panel.visible = false
+	top_bar.get_parent().add_child(sf_panel)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.55)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sf_panel.add_child(bg)
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.06, 0.1, 0.95)
+	sb.border_color = Color(1, 0.85, 0.3)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(18)
+	box.add_theme_stylebox_override("panel", sb)
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.position = Vector2(-430, -270)
+	box.custom_minimum_size = Vector2(860, 540)
+	sf_panel.add_child(box)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	box.add_child(col)
+	sf_title = Label.new()
+	sf_title.add_theme_font_size_override("font_size", 26)
+	sf_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(sf_title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	col.add_child(row)
+	for big in [false, true]:
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override("separation", 6)
+		row.add_child(c)
+		var h := Label.new()
+		h.text = "BIG GUNS (key 1)" if big else "SMALL GUNS (key 2)"
+		h.add_theme_font_size_override("font_size", 18)
+		h.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+		c.add_child(h)
+		var ids := SF_PRICES.keys()
+		ids.sort_custom(func(a, b): return SF_PRICES[a] < SF_PRICES[b])
+		for id in ids:
+			if (Guns.LIST[id].slot == "big") != big:
+				continue
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(0, 30 if big else 40)
+			b.add_theme_font_size_override("font_size", 15)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.focus_mode = Control.FOCUS_NONE
+			b.pressed.connect(func():
+				sf_want = id
+				sf_want_t = 1.5
+				sfx.play("take"))
+			c.add_child(b)
+			sf_btns[id] = b
+	var tip := Label.new()
+	tip.text = "Click a gun to buy it.  B = close.  You keep your guns if you live; you lose them when you go down."
+	tip.add_theme_font_size_override("font_size", 14)
+	tip.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(tip)
+
+
+func _sf_panel_refresh(me) -> void:
+	sf_title.text = "BUY  -  %d CREDITS   (%d s)" % [me.sf_credits, ceili(sf_t)]
+	for id in sf_btns:
+		var b: Button = sf_btns[id]
+		var owned: bool = me.sf_big == id or me.sf_small == id
+		var p: int = SF_PRICES[id]
+		b.text = "%s    %s    %s" % [Guns.LIST[id].name, "OWNED" if owned else ("FREE" if p == 0 else "%d" % p), Guns.LIST[id].get("info", "")]
+		b.disabled = owned or me.sf_credits < p or sf_want != ""
+
+
+## HUD: round, phase timer, players alive, the flag, credits and the plant / pull bar.
+func _draw_sf_hud(cv: Control) -> void:
+	var f := ThemeDB.fallback_font
+	var vs := get_viewport().get_visible_rect().size
+	var inv := cv.get_global_transform_with_canvas().affine_inverse()
+	var me = _local_unit()
+	var mine := _my_team()
+	var top: Vector2 = inv * Vector2(vs.x / 2, 88)
+	var side := "ATTACK" if mine == sf_atk else "DEFEND"
+	var line := "ROUND %d   -   YOU %s" % [maxi(sf_round, 1), side]
+	var col := Color(1, 0.55, 0.35) if mine == sf_atk else Color(0.45, 0.8, 1.0)
+	cv.draw_string_outline(f, top + Vector2(-200, 0), line, HORIZONTAL_ALIGNMENT_CENTER, 400, 17, 4, Color.BLACK)
+	cv.draw_string(f, top + Vector2(-200, 0), line, HORIZONTAL_ALIGNMENT_CENTER, 400, 17, col)
+	var alive_txt := "%d  ALIVE  %d" % [_sf_alive(0), _sf_alive(1)]
+	cv.draw_string_outline(f, top + Vector2(-200, 22), alive_txt, HORIZONTAL_ALIGNMENT_CENTER, 400, 15, 4, Color.BLACK)
+	cv.draw_string(f, top + Vector2(-200, 22), alive_txt, HORIZONTAL_ALIGNMENT_CENTER, 400, 15, Color(1, 1, 1, 0.85))
+	var big := ""
+	var bc := Color.WHITE
+	if sf_phase == "buy":
+		big = "BUY TIME  %d   (B = buy)" % ceili(sf_t)
+		bc = Color(1, 0.85, 0.3)
+	elif sf_phase == "planted":
+		big = "FLAG PLANTED  -  LIGHTNING IN %d" % ceili(sf_t)
+		bc = Color(1, 0.3, 0.25) if sf_t <= 10.0 and int(sf_t * 4) % 2 == 0 else Color(0.6, 0.85, 1.0)
+	elif sf_phase == "strike":
+		big = "LIGHTNING!"
+		bc = Color(0.8, 0.95, 1.0)
+	if big != "":
+		cv.draw_string_outline(f, top + Vector2(-300, 52), big, HORIZONTAL_ALIGNMENT_CENTER, 600, 24, 6, Color.BLACK)
+		cv.draw_string(f, top + Vector2(-300, 52), big, HORIZONTAL_ALIGNMENT_CENTER, 600, 24, bc)
+	if me == null:
+		return
+	# credits, bottom right
+	var cr: Vector2 = inv * Vector2(vs.x - 250, vs.y - 196)
+	var ct := "%d CREDITS" % me.sf_credits
+	cv.draw_string_outline(f, cr, ct, HORIZONTAL_ALIGNMENT_RIGHT, 220, 20, 5, Color.BLACK)
+	cv.draw_string(f, cr, ct, HORIZONTAL_ALIGNMENT_RIGHT, 220, 20, Color(0.55, 1.0, 0.6))
+	if sf_state == "carried" and sf_carrier == units.find(me):
+		var ft := "YOU HAVE THE STORM FLAG"
+		cv.draw_string_outline(f, cr + Vector2(0, -28), ft, HORIZONTAL_ALIGNMENT_RIGHT, 220, 14, 4, Color.BLACK)
+		cv.draw_string(f, cr + Vector2(0, -28), ft, HORIZONTAL_ALIGNMENT_RIGHT, 220, 14, Color(1, 0.85, 0.3))
+	# the plant / pull bar in the middle
+	if me.plant_t <= 0 or not me.alive:
+		return
+	var planting: bool = me.team == sf_atk
+	var full := SF_PLANT_TIME if planting else SF_PULL_TIME
+	var k := clampf(me.plant_t / full, 0.0, 1.0)
+	var w := 380.0
+	var pos: Vector2 = inv * Vector2(vs.x / 2 - w / 2, vs.y / 2 + 70)
+	var bcol := Color(1.0, 0.8, 0.25) if planting else Color(0.45, 0.85, 1.0)
+	var title := "PLANTING THE STORM FLAG" if planting else "PULLING OUT THE FLAG"
+	cv.draw_string_outline(f, pos + Vector2(0, -10), title, HORIZONTAL_ALIGNMENT_CENTER, w, 20, 5, Color.BLACK)
+	cv.draw_string(f, pos + Vector2(0, -10), title, HORIZONTAL_ALIGNMENT_CENTER, w, 20, bcol)
+	cv.draw_rect(Rect2(pos, Vector2(w, 18)), Color(0, 0, 0, 0.7))
+	cv.draw_rect(Rect2(pos + Vector2(2, 2), Vector2((w - 4) * k, 14)), bcol)
+	if not planting:   # the halfway mark: what you pulled past it stays
+		var hx: float = pos.x + w * SF_PULL_SAVE / SF_PULL_TIME
+		cv.draw_line(Vector2(hx, pos.y - 3), Vector2(hx, pos.y + 21), Color.WHITE, 3)
+	cv.draw_rect(Rect2(pos, Vector2(w, 18)), Color(1, 1, 1, 0.8), false, 2)
+	var left := "%.1f s" % maxf(full - me.plant_t, 0.0)
+	cv.draw_string_outline(f, pos + Vector2(0, 40), left, HORIZONTAL_ALIGNMENT_CENTER, w, 16, 4, Color.BLACK)
+	cv.draw_string(f, pos + Vector2(0, 40), left, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Color.WHITE)
+
+
+func _draw_sf_minimap(k: float, mine: int) -> void:
+	if sf_state == "none":
+		return
+	if sf_state == "dropped" and mine != sf_atk:
+		return
+	var p: Vector2 = sf_pos * k
+	var c := Color(1, 0.85, 0.3)
+	if sf_state == "planted":
+		c = Color(0.6, 0.9, 1.0) if int(Time.get_ticks_msec() / 250) % 2 == 0 else Color(1, 0.85, 0.3)
+	elif sf_state == "carried" and mine != sf_atk:
+		return
+	minimap.draw_line(p, p + Vector2(0, -12), Color.BLACK, 3)
+	minimap.draw_line(p, p + Vector2(0, -12), Color.WHITE, 1.5)
+	minimap.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -12), p + Vector2(8, -9), p + Vector2(0, -6)]), c)
+	if sf_ring >= 0:
+		minimap.draw_arc(sf_pos * k, sf_ring_radius() * k, 0, TAU, 32, Color(0.6, 0.9, 1.0), 2.0)

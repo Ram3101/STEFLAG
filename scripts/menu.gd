@@ -319,6 +319,8 @@ const MODES := [
 		"desc": "1 vs 1 in a small Roman arena. No flags:\nthe first to 20 kills wins.\nBots ON: fight a bot.  Bots OFF: find a player."},
 	{"name": "SWORDSMAN", "color": Color(0.6, 0.9, 1.0), "ready": true, "id": "swd",
 		"desc": "Swords only, no guns, no skills. 8 teams of 2 in a tournament:\n4 fights in 4 arenas, then semifinals, then the final in the middle.\nSteal the other team's flag: first to 2 wins.  Bots ON / OFF."},
+	{"name": "STORM FLAG", "color": Color(0.55, 0.8, 1.0), "ready": true, "id": "plant",
+		"desc": "5 vs 5 rounds, one life each. Buy guns at the start (B).\nAttackers plant the flag on A or B (hold R): after 60 s lightning strikes.\nDefenders pull it out (hold R, 10 s). First to 7 rounds.  Bots ON / OFF."},
 ]
 var modes_board: Control = null
 func _show_modes(_btn: Button) -> void:
@@ -404,7 +406,7 @@ func _show_modes(_btn: Button) -> void:
 			play.alignment = HORIZONTAL_ALIGNMENT_CENTER
 			play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			play.disabled = OS.has_feature("web")   # online modes need the PC version
-			play.pressed.connect(_play_normal.bind(m.get("id", "") == "oam", m.get("id", "") == "obo", m.get("id", "") == "swd"))
+			play.pressed.connect(_play_normal.bind(m.get("id", "") == "oam", m.get("id", "") == "obo", m.get("id", "") == "swd", m.get("id", "") == "plant"))
 			row.add_child(play)
 	var close := _make_button("Back", Color(0.6, 0.6, 0.6))
 	close.custom_minimum_size = Vector2(200, 56)
@@ -414,7 +416,8 @@ func _show_modes(_btn: Button) -> void:
 
 
 ## NORMAL: the Ranked party screen, without rank points.
-func _play_normal(oam := false, obo := false, swd := false) -> void:
+func _play_normal(oam := false, obo := false, swd := false, plant := false) -> void:
+	Engine.set_meta("plant", plant)   # STORM FLAG: rounds, plant / pull out the flag
 	Engine.set_meta("swd", swd)   # SWORDSMAN: teams of 2, same party screen with a BOTS button
 	Engine.set_meta("mode", "together")
 	Engine.set_meta("ranked", false)
@@ -431,5 +434,6 @@ func _start(mode: String) -> void:
 	Engine.set_meta("oam", false)
 	Engine.set_meta("obo", false)
 	Engine.set_meta("swd", false)
+	Engine.set_meta("plant", false)
 	# Together goes to the team board first.
 	get_tree().change_scene_to_file("res://lobby.tscn" if mode == "together" else "res://main.tscn")

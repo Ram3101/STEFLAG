@@ -91,17 +91,24 @@ const SAVE_PATH := "user://accounts.cfg"
 
 
 ## One-time SF gifts from the admin (added once, the first time that account is used after the update).
-const GIFTS := {"chippi": 5000}
+## Each gift has its own id so a new gift is given even if an older one was. Add new gifts at the end.
+const GIFTS := {"chippi": [["g1", 5000], ["g2", 10000]]}
 
 
 static func _cfg() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)
 	var k := _key()
-	if GIFTS.has(k) and cfg.has_section(k) and not cfg.get_value(k, "gift_given", false):
-		cfg.set_value(k, "coins", int(cfg.get_value(k, "coins", START_COINS)) + int(GIFTS[k]))
-		cfg.set_value(k, "gift_given", true)
-		cfg.save(SAVE_PATH)
+	if GIFTS.has(k) and cfg.has_section(k):
+		var changed := false
+		for gf in GIFTS[k]:
+			var given: bool = cfg.get_value(k, "gift_" + gf[0], false) or (gf[0] == "g1" and cfg.get_value(k, "gift_given", false))
+			if not given:
+				cfg.set_value(k, "coins", int(cfg.get_value(k, "coins", START_COINS)) + int(gf[1]))
+				cfg.set_value(k, "gift_" + gf[0], true)
+				changed = true
+		if changed:
+			cfg.save(SAVE_PATH)
 	return cfg
 
 

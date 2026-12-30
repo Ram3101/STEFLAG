@@ -244,6 +244,7 @@ var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GU
 var cur_skin := "default"   # skin on that gun (GUN board, right click)
 var cur_buddy := ""         # gun buddy charm (from a bundle)
 static var chatting := false   # typing in the chat box (P): no moving / shooting
+static var flag_hand := false  # STORM FLAG (person): C = hold the flag in my hands (no shooting); only then V drops it
 static var buy_want := ""
 static var sf_act := ""      # STORM FLAG one-shot action "n|cmd" (drop / pick / request / gift)    # STORM FLAG: the gun I clicked in the buy menu
 static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2), 2 = knife (key 3)
@@ -515,7 +516,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 	var inp := {
 		"dir": dir.normalized(),
 		"aim": to_mouse.normalized() if to_mouse.length() > 2 else Vector2.ZERO,
-		"fire": not chatting and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),
+		"fire": not chatting and not flag_hand and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),
 		"scope": not chatting and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
 		"jump": k.call(KEY_SPACE),
 		"crouch": k.call(KEY_CTRL),

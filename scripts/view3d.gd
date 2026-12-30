@@ -579,7 +579,7 @@ func refresh() -> void:
 				var sw: float = clampf(me2.claw_t / 0.25, 0.0, 1.0) if me2 else 0.0
 				vm_model.position = Vector3(0.22 - sw * 0.25, -0.2 + sw * 0.06, -0.4)
 				vm_model.rotation = Vector3(0.35 - sw * 0.9, 0.1 + sw * 0.6, -0.25 + sw * 1.1)
-			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and (me2.wolf_t <= 0 or me2.ability == "reaper") and not game.scoped and game.spectate_target() == null and game.cam_view() == null and me2.plant_t <= 0
+			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and (me2.wolf_t <= 0 or me2.ability == "reaper") and not game.scoped and game.spectate_target() == null and game.cam_view() == null and me2.plant_t <= 0 and not Unit.flag_hand
 			# FENIR's wolf form: two furry clawed arms instead of the gun; they swipe on click
 			var wolf_on: bool = me2 != null and me2.alive and me2.wolf_t > 0 and me2.ability != "reaper" and game.spectate_target() == null
 			if wolf_on and vm_claws == null:
@@ -5256,7 +5256,8 @@ func _sf_refresh(dt: float) -> void:
 
 
 func _sf_rig_tick(me, dt: float) -> void:
-	var on: bool = me != null and me.alive and me.plant_t > 0 and game.spectate_target() == null
+	var hold: bool = me != null and me.alive and me.plant_t <= 0 and Unit.flag_hand and game.spectate_target() == null
+	var on: bool = me != null and me.alive and (me.plant_t > 0 or hold) and game.spectate_target() == null
 	if not on:
 		if sf_rig:
 			sf_rig.visible = false
@@ -5265,6 +5266,12 @@ func _sf_rig_tick(me, dt: float) -> void:
 	if sf_rig == null:
 		_sf_build_rig()
 	sf_rig.visible = true
+	if hold:   # C: holding the flag up in front of me, swaying as I walk
+		var bob: float = sin(t * 6.0) * 0.015 * clampf(me.velocity.length() / 200.0, 0.0, 1.0)
+		sf_rig.position = Vector3(0.12, -0.42 + bob, -0.55)
+		sf_rig.rotation = Vector3(0.05, 0.0, -0.12 + sin(t * 2.0) * 0.02)
+		sf_rig_pole.rotation = Vector3(0, sin(t * 1.5) * 0.08, 0)
+		return
 	var planting: bool = me.team == game.sf_atk
 	if planting:   # push the pole down into the ground: lift, then a strong push, a thud and dirt
 		var k: float = clampf(me.plant_t / game.SF_PLANT_TIME, 0.0, 1.0)

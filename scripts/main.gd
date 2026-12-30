@@ -3430,6 +3430,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cast_vote(event.physical_keycode == KEY_Y)
 		get_viewport().set_input_as_handled()
 		return
+	if plant and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_C and not game_over:
+		sf_c_key()   # STORM FLAG: C = take the flag in my hands / put it away
+		get_viewport().set_input_as_handled()
+		return
 	if plant and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V and not game_over:
 		sf_v_key()   # STORM FLAG: V = drop / pick up a gun
 		get_viewport().set_input_as_handled()
@@ -5919,7 +5923,7 @@ func _update_help(ab: String) -> void:
 	if swd:   # SWORDSMAN: no guns, no skills
 		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   P chat   Esc menu"
 	elif plant and my_ab.get("keys", false):   # STORM FLAG
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   V drop / pick gun   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   C hold flag   V drop flag / gun   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	elif my_ab.get("keys", false):
 		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Y inspect   Hold E flag   F %s   Q %s / score   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
@@ -7774,7 +7778,7 @@ func _sf_flag_tick(delta: float) -> void:
 	if site == -1:
 		c.plant_t = 0.0
 		if c.is_player:
-			c.hint = "You have the storm flag: take it to site A or B  (V: throw it down for a teammate)"
+			c.hint = "You have the storm flag: take it to site A or B  (C: hold it, then V: drop it for a teammate)"
 		return
 	if c.is_player:
 		c.hint = "Hold R to plant the flag on site %s" % "AB"[site]
@@ -7903,6 +7907,8 @@ func _sf_from_net(a: Array) -> void:
 ## Every computer: sounds, the dark storm, the buy menu, my guns.
 func _sf_process(delta: float) -> void:
 	var me = _local_unit()
+	if Unit.flag_hand and (me == null or not me.alive or not (sf_state == "carried" and sf_carrier == units.find(me))):
+		Unit.flag_hand = false
 	Unit.buy_want = sf_want
 	_sf_req_tick()
 	if me:
@@ -8321,12 +8327,25 @@ func sf_send_act(cmd: String) -> void:
 
 
 ## Me: V = pick up the gun at my feet (swapping), or drop the gun in my hands.
+## C: the flag carrier takes the flag in their hands (no shooting) or puts it back.
+func sf_c_key() -> void:
+	var me = _local_unit()
+	if me == null or not me.alive:
+		return
+	if not (sf_state == "carried" and sf_carrier == units.find(me)):
+		Unit.flag_hand = false
+		return
+	Unit.flag_hand = not Unit.flag_hand
+	show_msg("Flag in your hands: V = drop it for a teammate, C = put it away" if Unit.flag_hand else "Flag put away", 2.0)
+
+
 func sf_v_key() -> void:
 	var me = _local_unit()
 	if me == null or not me.alive or sf_phase == "end":
 		return
-	if sf_state == "carried" and sf_carrier == units.find(me):   # person: V throws the storm flag down for a teammate
+	if sf_state == "carried" and sf_carrier == units.find(me) and Unit.flag_hand:   # person: C (flag in hands), then V drops it
 		sf_send_act("flagdrop")
+		Unit.flag_hand = false
 	elif sf_ground_near(me.global_position) >= 0:
 		sf_send_act("pick")
 	elif Unit.gun_slot < 2:

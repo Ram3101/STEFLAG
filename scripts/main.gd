@@ -3094,6 +3094,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cast_vote(event.physical_keycode == KEY_Y)
 		get_viewport().set_input_as_handled()
 		return
+	if plant and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V and not game_over:
+		sf_v_key()   # STORM FLAG: V = drop / pick up a gun
+		get_viewport().set_input_as_handled()
+		return
 	if plant and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_B and not game_over:
 		_sf_toggle_buy()   # STORM FLAG: B = buy menu
 		get_viewport().set_input_as_handled()
@@ -5579,7 +5583,7 @@ func _update_help(ab: String) -> void:
 	if swd:   # SWORDSMAN: no guns, no skills
 		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   P chat   Esc menu"
 	elif plant and my_ab.get("keys", false):   # STORM FLAG
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   V drop / pick gun   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	elif my_ab.get("keys", false):
 		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Y inspect   Hold E flag   F %s   Q %s / score   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
@@ -7162,6 +7166,10 @@ var sf_home := [Vector2.ZERO, Vector2.ZERO]   # [left spawn, right spawn]
 var sf_last_win := -1
 var sf_want := ""        # me: the gun I clicked in the buy menu (sent to the host)
 var sf_want_t := 0.0
+var sf_ground := []      # guns lying on the ground: [pos, gun id]
+var sf_reqs := []        # gun requests this buy time: [unit index, gun id, age]
+var sf_act_n := 0        # me: counter for one-shot actions
+var sf_seen_reqs := 0
 var sf_panel: Control = null
 var sf_btns := {}
 var sf_title: Label
@@ -7232,6 +7240,8 @@ func _sf_start_round() -> void:
 		u.ammo = {}
 	sf_phase = "buy"
 	sf_t = SF_BUY_TIME
+	sf_ground.clear()
+	sf_reqs.clear()
 	sf_ring = -1.0
 	sf_pull = 0.0
 	sf_warned = false
@@ -7270,6 +7280,10 @@ func _sf_end_round(w: int, why: String) -> void:
 func _sf_on_death(u, killer) -> void:
 	if killer and is_instance_valid(killer) and killer.team != u.team:
 		killer.sf_credits = mini(killer.sf_credits + 200, SF_MAX_CREDITS)
+	if u.sf_big != "":   # your big gun falls on the ground (anyone can pick it up with V)
+		sf_ground.append([u.global_position, u.sf_big])
+	elif u.sf_small != "" and u.sf_small != "spark":
+		sf_ground.append([u.global_position, u.sf_small])
 	u.sf_big = ""        # you lose your guns when you go down
 	u.sf_small = "spark"
 	u.plant_t = 0.0
@@ -7316,6 +7330,7 @@ func _sf_update(delta: float) -> void:
 					if off.length() > SF_BARRIER:
 						u.global_position = base_pos[u.team] + off.normalized() * SF_BARRIER
 			_sf_buys()
+			_sf_actions()
 			var c = sf_carrier_unit()
 			if c:
 				sf_pos = c.global_position
@@ -7324,6 +7339,7 @@ func _sf_update(delta: float) -> void:
 				sf_t = SF_ROUND_TIME
 				show_msg("GO!  Attackers: plant the flag on A or B.  Defenders: stop them!", 2.5)
 		"live":
+			_sf_actions()
 			_sf_flag_tick(delta)
 			if sf_phase != "live":
 				return
@@ -7334,6 +7350,7 @@ func _sf_update(delta: float) -> void:
 			elif sf_t <= 0:
 				_sf_end_round(1 - sf_atk, "Time is up: the flag was not planted.")
 		"planted":
+			_sf_actions()
 			_sf_pull_tick(delta)
 			if sf_phase != "planted":
 				return
@@ -7363,6 +7380,9 @@ func _sf_update(delta: float) -> void:
 
 
 func _sf_buys() -> void:
+	for r in sf_reqs:
+		r[2] += get_physics_process_delta_time()
+	_sf_bot_gifts()
 	for u in units:
 		if not u.is_player or not u.alive or u.gone:
 			continue
@@ -7510,7 +7530,7 @@ func _sf_near(u, center: Vector2, r: float) -> Vector2:
 
 
 func _sf_net() -> Array:
-	return [sf_phase, sf_t, sf_round, sf_atk, sf_state, sf_pos, sf_carrier, sf_ring, sf_pull]
+	return [sf_phase, sf_t, sf_round, sf_atk, sf_state, sf_pos, sf_carrier, sf_ring, sf_pull, sf_ground, sf_reqs]
 
 
 func _sf_from_net(a: Array) -> void:
@@ -7523,12 +7543,16 @@ func _sf_from_net(a: Array) -> void:
 	sf_carrier = a[6]
 	sf_ring = a[7]
 	sf_pull = a[8]
+	if a.size() > 10:
+		sf_ground = a[9]
+		sf_reqs = a[10]
 
 
 ## Every computer: sounds, the dark storm, the buy menu, my guns.
 func _sf_process(delta: float) -> void:
 	var me = _local_unit()
 	Unit.buy_want = sf_want
+	_sf_req_tick()
 	if me:
 		Guns.round_big = me.sf_big
 		Guns.round_small = me.sf_small
@@ -7579,6 +7603,7 @@ func _sf_toggle_buy() -> void:
 		return
 	sf_panel.visible = true
 	_sf_panel_refresh(me)
+	_sf_reqs_refresh()
 
 
 func _sf_build_panel() -> void:
@@ -7599,8 +7624,8 @@ func _sf_build_panel() -> void:
 	sb.set_content_margin_all(18)
 	box.add_theme_stylebox_override("panel", sb)
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-430, -300)
-	box.custom_minimum_size = Vector2(860, 600)
+	box.position = Vector2(-430, -340)
+	box.custom_minimum_size = Vector2(860, 672)
 	sf_panel.add_child(box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
@@ -7626,8 +7651,17 @@ func _sf_build_panel() -> void:
 			if (Guns.LIST[id].slot == "big") != big:
 				continue
 			grid.add_child(_sf_gun_card(id))
+	var rh := Label.new()
+	rh.text = "TEAM REQUESTS"
+	rh.add_theme_font_size_override("font_size", 15)
+	rh.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	col.add_child(rh)
+	sf_req_box = HBoxContainer.new()
+	sf_req_box.add_theme_constant_override("separation", 8)
+	sf_req_box.custom_minimum_size = Vector2(0, 30)
+	col.add_child(sf_req_box)
 	var tip := Label.new()
-	tip.text = "Click a gun to buy it.  B = close.  You keep your guns if you live; you lose them when you go down."
+	tip.text = "Click = buy.  Right click = ask a teammate to buy it.  V = drop / pick up a gun.  B = close.  Guns fall on the ground when you go down."
 	tip.add_theme_font_size_override("font_size", 14)
 	tip.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -7639,7 +7673,12 @@ func _sf_gun_card(id: String) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(200, 92)
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = "%s: %s" % [Guns.LIST[id].name, Guns.LIST[id].get("info", "")]
+	b.tooltip_text = "%s: %s\nRight click: ask a teammate to buy it for you" % [Guns.LIST[id].name, Guns.LIST[id].get("info", "")]
+	b.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+			sf_send_act("req:" + id)
+			sfx.play("take")
+			show_msg("You asked your team for %s" % Guns.LIST[id].name, 1.5))
 	b.pressed.connect(func():
 		sf_want = id
 		sf_want_t = 1.5
@@ -7718,6 +7757,14 @@ func _draw_sf_hud(cv: Control) -> void:
 	var f := ThemeDB.fallback_font
 	var vs := get_viewport().get_visible_rect().size
 	var inv := cv.get_global_transform_with_canvas().affine_inverse()
+	var meg = _local_unit()
+	if meg and meg.alive:   # a gun at my feet: V picks it up
+		var gi := sf_ground_near(meg.global_position)
+		if gi >= 0:
+			var gp: Vector2 = inv * Vector2(vs.x / 2, vs.y / 2 + 70)
+			var gt := "V: pick up %s" % Guns.LIST[sf_ground[gi][1]].name
+			cv.draw_string_outline(f, gp + Vector2(-200, 0), gt, HORIZONTAL_ALIGNMENT_CENTER, 400, 18, 4, Color.BLACK)
+			cv.draw_string(f, gp + Vector2(-200, 0), gt, HORIZONTAL_ALIGNMENT_CENTER, 400, 18, Color(1, 0.9, 0.5))
 	var me = _local_unit()
 	var mine := _my_team()
 	var top: Vector2 = inv * Vector2(vs.x / 2, 88)
@@ -7909,3 +7956,189 @@ func _chat_tick(delta: float) -> void:
 		c[1] += delta
 		var a: float = 1.0 if Unit.chatting else clampf(CHAT_SHOW - c[1], 0.0, 1.0)
 		c[0].modulate.a = a
+
+
+# ---------------- STORM FLAG: drop / pick up guns (V) and gun requests (right click in the buy menu) ----------------
+const SF_PICK_R := 56.0
+
+
+## Me: send a one-shot action to the host.
+func sf_send_act(cmd: String) -> void:
+	sf_act_n += 1
+	Unit.sf_act = "%d|%s" % [sf_act_n, cmd]
+
+
+## Me: V = pick up the gun at my feet (swapping), or drop the gun in my hands.
+func sf_v_key() -> void:
+	var me = _local_unit()
+	if me == null or not me.alive or sf_phase == "end":
+		return
+	if sf_ground_near(me.global_position) >= 0:
+		sf_send_act("pick")
+	elif Unit.gun_slot < 2:
+		sf_send_act("drop:%d" % Unit.gun_slot)
+
+
+func sf_ground_near(p: Vector2) -> int:
+	var best := -1
+	var bd := SF_PICK_R
+	for i in sf_ground.size():
+		var d: float = p.distance_to(sf_ground[i][0])
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+
+## Host: run each player's new action once.
+func _sf_actions() -> void:
+	for u in units:
+		if not u.is_player or u.gone:
+			continue
+		var act: String = u._input_now().get("act", "")
+		if act == "" or act == str(u.get_meta("sf_act", "")):
+			continue
+		u.set_meta("sf_act", act)
+		if not u.alive:
+			continue
+		var cmd: String = act.split("|", true, 1)[1] if "|" in act else act
+		var parts := cmd.split(":")
+		match parts[0]:
+			"drop":
+				var slot := int(parts[1]) if parts.size() > 1 else 0
+				var g: String = u.sf_big if slot == 0 else u.sf_small
+				if g == "":
+					g = u.sf_small if slot == 0 else u.sf_big
+					slot = 1 - slot
+				if g == "":
+					continue
+				sf_ground.append([u.global_position + u.aim_dir * 26.0, g])
+				if slot == 0:
+					u.sf_big = ""
+				else:
+					u.sf_small = ""
+			"pick":
+				var i := sf_ground_near(u.global_position)
+				if i < 0:
+					continue
+				var g: String = sf_ground[i][1]
+				var big: bool = Guns.LIST[g].slot == "big"
+				var old: String = u.sf_big if big else u.sf_small
+				if old != "":
+					sf_ground[i] = [sf_ground[i][0], old]   # swap: your old gun lies there now
+				else:
+					sf_ground.remove_at(i)
+				if big:
+					u.sf_big = g
+				else:
+					u.sf_small = g
+				u.ammo.erase(g)
+			"req":
+				if sf_phase != "buy" or parts.size() < 2 or not SF_PRICES.has(parts[1]):
+					continue
+				var me_i := units.find(u)
+				sf_reqs = sf_reqs.filter(func(r): return r[0] != me_i)
+				sf_reqs.append([me_i, parts[1], 0.0])
+			"gift":
+				if parts.size() < 3:
+					continue
+				_sf_gift(u, int(parts[1]), parts[2])
+
+
+## buyer pays for gun g and target gets it (a teammate's request).
+func _sf_gift(buyer, ti: int, g: String) -> bool:
+	if sf_phase != "buy" or ti < 0 or ti >= units.size() or not SF_PRICES.has(g):
+		return false
+	var t = units[ti]
+	if t.team != buyer.team or not t.alive or t.sf_big == g or t.sf_small == g or buyer.sf_credits < SF_PRICES[g]:
+		return false
+	buyer.sf_credits -= SF_PRICES[g]
+	if Guns.LIST[g].slot == "big":
+		t.sf_big = g
+	else:
+		t.sf_small = g
+	t.ammo.erase(g)
+	sf_reqs = sf_reqs.filter(func(r): return r[0] != ti)
+	var note := "%s bought %s for %s" % [buyer.board_name, Guns.LIST[g].name, t.board_name]
+	if together and multiplayer.has_multiplayer_peer():
+		net_sf_note.rpc(note)
+	else:
+		net_sf_note(note)
+	return true
+
+
+## Host: a bot teammate with enough credits answers a request after a moment.
+func _sf_bot_gifts() -> void:
+	for r in sf_reqs.duplicate():
+		if r[2] < 1.5:
+			continue
+		var t = units[r[0]]
+		for b in units:
+			if not b.is_player and b.team == t.team and b.alive and not b.gone and b.sf_credits >= SF_PRICES[r[1]] + 400:
+				if _sf_gift(b, r[0], r[1]):
+					break
+
+
+@rpc("authority", "reliable", "call_local")
+func net_sf_note(text: String) -> void:
+	show_msg(text, 2.5)
+
+
+## Every computer: tell my team about a new request; the hint for V.
+func _sf_req_tick() -> void:
+	var mine := _my_team()
+	var n := 0
+	for r in sf_reqs:
+		if r[0] < units.size() and units[r[0]].team == mine:
+			n += 1
+	if n > sf_seen_reqs:
+		var r: Array = sf_reqs[sf_reqs.size() - 1]
+		var u = units[r[0]] if r[0] < units.size() else null
+		if u and u.team == mine and u != _local_unit():
+			show_msg("%s requests %s  (B: buy it for them)" % [u.board_name, Guns.LIST[r[1]].name], 2.5)
+		if sf_panel and sf_panel.visible:
+			_sf_reqs_refresh()
+	elif n < sf_seen_reqs and sf_panel and sf_panel.visible:
+		_sf_reqs_refresh()
+	sf_seen_reqs = n
+
+
+var sf_req_box: HBoxContainer
+
+
+## The buy menu's TEAM REQUESTS row: one button per teammate's request.
+func _sf_reqs_refresh() -> void:
+	if sf_req_box == null:
+		return
+	for c in sf_req_box.get_children():
+		c.queue_free()
+	var me = _local_unit()
+	if me == null:
+		return
+	var any := false
+	for r in sf_reqs:
+		var t = units[r[0]] if r[0] < units.size() else null
+		if t == null or t.team != me.team:
+			continue
+		any = true
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 14)
+		var g: String = r[1]
+		if t == me:
+			b.text = "You asked for %s" % Guns.LIST[g].name
+			b.disabled = true
+		else:
+			b.text = "Buy %s for %s  (%d)" % [Guns.LIST[g].name, t.board_name, SF_PRICES[g]]
+			b.disabled = me.sf_credits < SF_PRICES[g]
+			var ti: int = r[0]
+			b.pressed.connect(func():
+				sf_send_act("gift:%d:%s" % [ti, g])
+				sfx.play("take"))
+		sf_req_box.add_child(b)
+	if not any:
+		var l := Label.new()
+		l.text = "No requests.  Right click a gun to ask a teammate to buy it for you."
+		l.add_theme_font_size_override("font_size", 13)
+		l.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+		sf_req_box.add_child(l)

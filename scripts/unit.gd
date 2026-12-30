@@ -244,7 +244,8 @@ var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GU
 var cur_skin := "default"   # skin on that gun (GUN board, right click)
 var cur_buddy := ""         # gun buddy charm (from a bundle)
 static var chatting := false   # typing in the chat box (P): no moving / shooting
-static var buy_want := ""    # STORM FLAG: the gun I clicked in the buy menu
+static var buy_want := ""
+static var sf_act := ""      # STORM FLAG one-shot action "n|cmd" (drop / pick / request / gift)    # STORM FLAG: the gun I clicked in the buy menu
 static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2), 2 = knife (key 3)
 var sub_t := 0.0         # KIFF's F: under the ground (seconds left)
 var trail_t := 0.0
@@ -527,6 +528,7 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 		"gun": Guns.slot_gun(gun_slot),
 		"reload": k.call(KEY_R),
 		"buy": buy_want,
+		"act": sf_act,
 		"skin": Guns.skin_of(Guns.slot_gun(gun_slot)),
 		"buddy": Guns.buddy(Guns.slot_gun(gun_slot)),
 	}

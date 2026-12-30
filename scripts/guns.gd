@@ -82,8 +82,10 @@ static var round_small := "spark"
 static func slot_gun(slot: int) -> String:
 	if slot == 2:
 		return "knife"
-	if round_on:
-		return round_big if slot == 0 and round_big != "" else round_small
+	if round_on:   # STORM FLAG: an empty slot falls back to the other gun, then the knife
+		var first: String = round_big if slot == 0 else round_small
+		var other: String = round_small if slot == 0 else round_big
+		return first if first != "" else (other if other != "" else "knife")
 	return my_big() if slot == 0 else my_small()
 
 

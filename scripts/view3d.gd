@@ -5134,10 +5134,42 @@ func _sf_walls_tick() -> void:
 		m.albedo_color.a = pulse
 
 
+## Guns lying on the ground (dropped with V or when someone goes down).
+var sf_gnodes := {}   # "id@x,y" -> Node3D
+
+
+func _sf_ground_tick() -> void:
+	var want := {}
+	for gg in game.sf_ground:
+		var key := "%s@%d,%d" % [gg[1], int(gg[0].x), int(gg[0].y)]
+		want[key] = gg
+		if not sf_gnodes.has(key):
+			var n := Node3D.new()
+			var m = GunModel.make(gg[1], "default")
+			m.rotation = Vector3(0, float(hash(key) % 628) / 100.0, PI / 2)   # lying on its side
+			m.position.y = 0.06
+			m.scale = Vector3.ONE * 1.3
+			n.add_child(m)
+			var glow := OmniLight3D.new()
+			glow.light_color = Color(1.0, 0.85, 0.4)
+			glow.omni_range = 1.6
+			glow.light_energy = 0.6
+			glow.position.y = 0.4
+			n.add_child(glow)
+			n.position = _to3(gg[0])
+			world.add_child(n)
+			sf_gnodes[key] = n
+	for key in sf_gnodes.keys():
+		if not want.has(key):
+			sf_gnodes[key].queue_free()
+			sf_gnodes.erase(key)
+
+
 func _sf_refresh(dt: float) -> void:
 	if not game.plant:
 		return
 	_sf_walls_tick()
+	_sf_ground_tick()
 	if sf_root == null:
 		_sf_build()
 	var me = game._local_unit()

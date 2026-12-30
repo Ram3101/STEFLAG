@@ -80,6 +80,7 @@ func setup(g) -> void:
 		"Cable Car Islands": [Color(0.55, 0.78, 0.98), Color(0.95, 0.95, 0.9), 0.62, Color(0.7, 0.85, 0.95), 0.006, 1.2, Color(1.0, 0.95, 0.85)],
 		"Gauntlet": [Color(0.55, 0.75, 0.98), Color(1.0, 0.95, 0.88), 0.62, Color(0.8, 0.82, 0.85), 0.006, 1.15, Color(1.0, 0.93, 0.8)],
 		"Grand Bridge": [Color(0.5, 0.7, 0.95), Color(0.95, 0.92, 0.88), 0.62, Color(0.72, 0.8, 0.9), 0.007, 1.2, Color(1.0, 0.92, 0.8)],
+		"Sandstone Outpost": [Color(0.78, 0.86, 0.95), Color(1.0, 0.92, 0.8), 0.6, Color(0.92, 0.84, 0.7), 0.009, 1.25, Color(1.0, 0.9, 0.72)],
 		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
 	}
 	var lk: Array = looks.get(game.map_name, looks["Lunar New Year"])
@@ -202,6 +203,61 @@ func _mat(c: Color) -> StandardMaterial3D:
 	return m
 
 
+## FLAG PLANT: each plant spot = a glowing gold ring on the ground and a big A / B.
+func _build_sites3d() -> void:
+	if not game.plant or not (game.PLANT_SITES.has(game.map_name) or game.ROUND_SITES.has(game.map_name)):
+		return
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(1.0, 0.8, 0.3)
+	gold.emission_enabled = true
+	gold.emission = Color(1.0, 0.75, 0.25)
+	gold.emission_energy_multiplier = 1.6
+	var fill := StandardMaterial3D.new()
+	fill.albedo_color = Color(1.0, 0.8, 0.3, 0.12)
+	fill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.75, 0.77, 0.8)
+	steel.metallic = 0.8
+	steel.roughness = 0.3
+	var r: float = game.SITE_R
+	for k in 2:
+		var c := _to3(game.site_pos(k))
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r - 0.12
+		tm.outer_radius = r
+		tm.rings = 48
+		tm.ring_segments = 4
+		ring.mesh = tm
+		ring.material_override = gold
+		ring.scale = Vector3(1, 0.3, 1)
+		ring.position = c + Vector3(0, 0.03, 0)
+		world.add_child(ring)
+		var disc := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = r - 0.1
+		cy.bottom_radius = r - 0.1
+		cy.height = 0.01
+		cy.radial_segments = 40
+		disc.mesh = cy
+		disc.material_override = fill
+		disc.position = c + Vector3(0, 0.02, 0)
+		world.add_child(disc)
+		# (no flagpole: the person removed it; the pole + flag appear only when someone plants)
+		var l := Label3D.new()
+		l.text = "AB"[k]
+		l.font_size = 160
+		l.outline_size = 24
+		l.modulate = Color(1.0, 0.85, 0.35)
+		l.outline_modulate = Color(0.25, 0.15, 0.0)
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = false
+		l.pixel_size = 0.01
+		l.position = c + Vector3(0, 5.4, 0)
+		world.add_child(l)
+
+
 func _to3(p: Vector2, y := 0.0) -> Vector3:
 	return Vector3(p.x / TILE, y, p.y / TILE)
 
@@ -239,6 +295,8 @@ func _build_map() -> void:
 	elif game.map_name == "Paradise":
 		img.convert(Image.FORMAT_RGBA8)
 		_paradise_floor(img, cols, rows)
+	elif game.map_name == "Sandstone Outpost":
+		_outpost_floor(img, cols, rows)
 	else:
 		img.fill(Color(0.36, 0.14, 0.1))
 		for y in rows * 8:
@@ -289,9 +347,12 @@ func _build_map() -> void:
 		_build_sky()
 	elif game.map_name == "Paradise":
 		_build_paradise()
+	elif game.map_name == "Sandstone Outpost":
+		_build_outpost()
 	else:
 		_build_festival(walls)
 	_lighten(world, 45.0)
+	_build_sites3d()
 	_build_arena3d()
 	_build_rift3d()
 	_build_forest3d()
@@ -2858,6 +2919,100 @@ func _station_floor(img: Image, cols: int, rows: int) -> void:
 				if x % 8 == 0 or y % 8 == 0:
 					col = col.darkened(0.15)
 			img.set_pixel(x, y, col)
+
+
+## SANDSTONE OUTPOST floor: warm sand, paved stone in the spawns and on the two sites.
+func _outpost_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col: Color
+			var paved := t.x <= 9 or t.x >= cols - 10 or (t.x >= 52 and t.x <= 66 and (t.y <= 15 or t.y >= 28))
+			if paved:
+				col = Color(0.78, 0.66, 0.5) if (t.x + t.y) % 2 == 0 else Color(0.74, 0.62, 0.46)
+				if x % 8 == 0 or y % 8 == 0:
+					col = col.darkened(0.2)
+			else:
+				col = Color(0.86, 0.74, 0.52).darkened(rng.randf() * 0.08)
+				if rng.randf() < 0.01:
+					col = Color(0.7, 0.58, 0.4)
+			img.set_pixel(x, y, col)
+
+
+## SANDSTONE OUTPOST: a desert outpost. W tall outer wall, H sandstone buildings (flat roofs, dark windows,
+## awnings), X wooden crates, S sandbags (low), P palm trees.
+func _build_outpost() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var solid := []
+	var dark := []
+	var cloth := []
+	var leaves := []
+	var sand := Color(0.86, 0.72, 0.5)
+	for g in _deco_groups("WHXSP"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		match ch:
+			"W":
+				solid.append(_rect_item(r, 5.5, Color(0.72, 0.58, 0.4)))
+				solid.append(_rect_item(r, 0.3, Color(0.62, 0.48, 0.32), 5.5, -0.1))
+			"H":
+				var h := 4.0 + float(rng.randi_range(0, 3)) * 0.9
+				var c := sand.darkened(rng.randf() * 0.12).lerp(Color(0.92, 0.82, 0.62), rng.randf() * 0.3)
+				solid.append(_rect_item(r, h, c))
+				solid.append(_rect_item(r, 0.35, c.darkened(0.15), h, -0.12))   # roof edge
+				solid.append(_rect_item(r, 0.5, c.darkened(0.25), 0.0, -0.04))  # base
+				# dark windows on the long sides (only big enough blocks)
+				if r.size.x >= 3:
+					for wx in range(r.position.x + 1, r.end.x - 1, 3):
+						for floor in int(h / 2.2):
+							var wy := 1.4 + floor * 2.2
+							dark.append([Transform3D(Basis().scaled(Vector3(0.9, 1.0, r.size.y + 0.06)), Vector3(wx + 0.5, wy, r.position.y + r.size.y / 2.0)), Color(0.18, 0.13, 0.1)])
+				if rng.randf() < 0.35 and r.size.x >= 3:   # cloth awning
+					var cc: Color = [Color(0.75, 0.25, 0.2), Color(0.2, 0.5, 0.65), Color(0.85, 0.7, 0.3)][rng.randi() % 3]
+					cloth.append([Transform3D(Basis().scaled(Vector3(min(r.size.x, 4) - 0.2, 0.08, r.size.y + 1.2)), Vector3(r.position.x + min(r.size.x, 4) / 2.0, 2.6, r.position.y + r.size.y / 2.0)), cc])
+			"X":
+				for yy in range(r.position.y, r.end.y):
+					for xx in range(r.position.x, r.end.x):
+						var cw := Color(0.55, 0.38, 0.2).darkened(rng.randf() * 0.15)
+						solid.append([Transform3D(Basis().scaled(Vector3(0.94, 1.1, 0.94)), Vector3(xx + 0.5, 0.55, yy + 0.5)), cw])
+						solid.append([Transform3D(Basis().scaled(Vector3(0.98, 0.08, 0.98)), Vector3(xx + 0.5, 1.1, yy + 0.5)), cw.darkened(0.3)])
+						if rng.randf() < 0.4:   # a second crate on top
+							solid.append([Transform3D(Basis(Vector3.UP, rng.randf() * 0.5).scaled(Vector3(0.7, 0.7, 0.7)), Vector3(xx + 0.5, 1.45, yy + 0.5)), cw.lightened(0.1)])
+			"S":
+				for yy in range(r.position.y, r.end.y):
+					for xx in range(r.position.x, r.end.x):
+						for layer in 3:
+							solid.append([Transform3D(Basis().scaled(Vector3(0.95, 0.28, 0.9)), Vector3(xx + 0.5, 0.15 + layer * 0.29, yy + 0.5)), Color(0.66, 0.6, 0.45).darkened(rng.randf() * 0.1)])
+			"P":
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				for k in 6:   # bent trunk
+					solid.append([Transform3D(Basis().scaled(Vector3(0.32 - k * 0.025, 0.85, 0.32 - k * 0.025)), p + Vector3(k * 0.06, 0.42 + k * 0.8, 0)), Color(0.5, 0.38, 0.24).darkened(k * 0.03)])
+				var top := p + Vector3(0.36, 5.0, 0)
+				for k in 7:
+					var a := k * TAU / 7.0
+					var d := Vector3(cos(a), 0, sin(a))
+					var b := Basis.looking_at(d * 1.0 + Vector3(0, -0.45, 0), Vector3.UP) * Basis.from_scale(Vector3(0.5, 0.06, 2.0))
+					leaves.append([Transform3D(b, top + d * 0.9 + Vector3(0, -0.2, 0)), Color(0.25, 0.55, 0.2).darkened(rng.randf() * 0.15)])
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.85))
+	_multi(_box(Vector3.ONE), dark, _vc_mat(0.9))
+	_multi(_box(Vector3.ONE), cloth, _vc_mat(0.8))
+	_multi(_box(Vector3.ONE), leaves, _vc_mat(0.7))
+	# far dunes all around the outpost
+	var dunes := []
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	for i in 40:
+		var ang := i * TAU / 40.0 + rng.randf() * 0.1
+		var dist := 70.0 + rng.randf() * 30.0
+		var pos := Vector3(cols / 2.0 + cos(ang) * dist, -2.0, rows / 2.0 + sin(ang) * dist * 0.75)
+		dunes.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(28 + rng.randf() * 20, 8 + rng.randf() * 8, 14 + rng.randf() * 10)), pos), Color(0.88, 0.74, 0.5).darkened(rng.randf() * 0.1)])
+	var sp := SphereMesh.new()
+	sp.radial_segments = 12
+	sp.rings = 6
+	_multi(sp, dunes, _vc_mat(1.0))
 
 
 func _build_station() -> void:

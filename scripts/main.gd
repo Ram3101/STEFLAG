@@ -29,7 +29,43 @@ const OBO_MAP := "Roman Arena"
 
 ## A random map for normal matches (the 1 vs 1 arena is only for ONE BY ONE).
 ## New maps that are built but not out yet (the person says "update" to let them out).
-const HIDDEN_MAPS := ["Paradise"]
+const HIDDEN_MAPS := ["Sandstone Outpost"]   # Outpost is a STORM FLAG-only round map
+## Maps written FULL width (not a left half that gets mirrored): round-shooter style layouts.
+const FULL_MAPS := ["Sandstone Outpost"]
+
+## FLAG PLANT mode (new mode, being built, hidden): only 2 plant spots per map, in the MIDDLE of the map
+## (person), A = top, B = bottom, same distance from both spawns. Value = the tile ROW of A and B;
+## both sit on the centre line. Cable Car Islands has only sea in the middle, so it isn't used in this mode.
+const PLANT_SITES := {
+	"Village": [11, 32],
+	"Japan Town": [14, 29],
+	"Floating Island City": [10, 33],
+	"Paradise": [11, 32],
+	"Crystal Cave": [10, 33],
+	"Underground Station": [12, 31],
+	"Industrial Port": [6, 37],
+	"Grand Bridge": [10, 33],
+	"Jungle": [12, 23],
+	"Sandstone Outpost": [Vector2i(59, 10), Vector2i(59, 33)],   # near the defenders (right)
+}
+const SITE_R := 3.0   # plant spot radius in tiles (metres)
+var plant := false    # FLAG PLANT mode on (hidden for now: Engine meta "plant")
+
+
+## Centre (px) of plant spot k (0 = A, 1 = B): on the map's centre line.
+func site_pos(k: int) -> Vector2:
+	var rows: Array = ROUND_SITES[map_name] if ROUND_SITES.has(map_name) else PLANT_SITES.get(map_name, [int(mrows * 0.25), int(mrows * 0.75)])
+	if rows[k] is Vector2i:   # a full tile spot (round-shooter maps: sites near the defenders)
+		return (Vector2(rows[k]) + Vector2(0.5, 0.5)) * TILE
+	return Vector2(mcols / 2.0 * TILE, (int(rows[k]) + 0.5) * TILE)
+
+
+## Which plant spot (0 = A / 1 = B) pos is in, or -1.
+func site_at(pos: Vector2) -> int:
+	for k in 2:
+		if pos.distance_to(site_pos(k)) <= SITE_R * TILE:
+			return k
+	return -1
 
 
 static func random_map() -> String:
@@ -547,7 +583,485 @@ const MAPS := {
 		"#...............................",
 		"################################",
 	],
+	"Sandstone Outpost": [
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH............SS....................WW.................HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH............SS....................WW..........XX.....HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.........................................XX..........HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.......................XX................XX..........HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.......................XX.........WW.......XX........HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...............HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....HHHHHHHHHHHHHHHHHHHHH...........................HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....HHHHHHHHHHHHHHHHHHHHH...........................HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....HHHHHHHHHHHHHHHHHHHHH.......................XX..HHHHHHHHHHHHW",
+		"WHHHHHHHHH.........HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH..SS.......XX..HHHHHHHHHHHHW",
+		"WHHHHHHHHH.........HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...............HHHHHHHHHHHHW",
+		"WHHHHHHHHH...P.....HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...............HHHHHHHHHHHHW",
+		"W..................HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...............HHH.........W",
+		"W..................HHHHHHHHHHHH...............HHHHHHHHHHHHHHHH.....HHH.........W",
+		"W..................HHHHHHHHHHHH..P.........P..HHHHHHHHHHHHHHHH.....HHH.........W",
+		"W..................HHHHHHHHHHHH...............HHHHHHHHHHHHH....................W",
+		"W.............................................HHHHHHHHHHHHH....................W",
+		"W....................................XXX.......................................W",
+		"W..............SS....................XXX.......................XXX.............W",
+		"W..............SS....................XXX.......................XXX.............W",
+		"W....................................XXX.......................................W",
+		"W.............................................HHHHHHHHHHHHH....................W",
+		"W..................HHHHHHHHHHHH...............HHHHHHHHHHHHH....................W",
+		"W..................HHHHHHHHHHHH..P.........P..HHHHHHHHHHHHHHHH.....HHH.........W",
+		"W..................HHHHHHHHHHHH...............HHHHHHHHHHHHHHHH.....HHH.........W",
+		"W..................HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...............HHH.........W",
+		"WHHHHHHHHH...P.....HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...............HHHHHHHHHHHHW",
+		"WHHHHHHHHH.........HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...XX..........HHHHHHHHHHHHW",
+		"WHHHHHHHHH.........HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...XX......XX..HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....HHHHHHHHHHHHHHHHHHHHH.......................XX..HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....HHHHHHHHHHHHHHHHHHHHH...........................HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....HHHHHHHHHHHHHHHHHHHHH...........................HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....HHHHHHHHHHHHHHHHHHHHH.....HHHHHHH...............HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.......................XX.........WW.......XX........HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.......................XX.........WW....SS...........HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH.....................................................HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH............SS................................XX.....HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHH............SS....................WW.................HHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHW",
+		"WHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+	],
 }
+
+## FLAG PLANT mode: each map gets its own ROUND layout (full width, attackers left, defenders right,
+## A long / mid / B long, choke doors, sites near the defenders), made from the map's own pieces by
+## /mnt/project-files/game/mapgen/roundmaps.py. Steal Flag keeps the normal MAPS layouts.
+const ROUND_MAPS := {
+	"Village": [
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWW",
+		"WHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWW",
+		"WWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....................................FF.................HHHWWWWHHHW",
+		"WWWWHHHHWWWWH.............CR......................FF...RC.CR..Y......HHHWWWWHHHW",
+		"WHHHWWWWHHHHW..........CR.RC...........................CR.....Y........WHHHHWWWW",
+		"WHHHWWWWHHHHW..........RC......RC......................................WHHHHWWWW",
+		"WHHHWWWWHHHHW..................CR.................FF............YYY....WHHHHWWWW",
+		"WWWWHHHHWWWWH.....................................FF.................HHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWWWW.........................HHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWWWW.........................HHHWWWWHHHW",
+		"WHHHWWWWHH.........HWWWWHHHHWWWWHHHHWWWWHHHH..............Y..........WWWHHHHWWWW",
+		"WHHHWWWWHH.........HWWWWHHHHWWWWHHHHWWWWHHHH.....HHHWW...............WWWHHHHWWWW",
+		"WHHHWWWWHH.....Y...HWWWWHHHHWWWWHHHHWWWWHHHH.....HHHWW...............WWWHHHHWWWW",
+		"W..................WHHHHWWWWHHHHWWWWHHHHWWWW.....WWWHHHHWWWWHHH.....HH.........W",
+		"W..................WHHHHWWWWHHHHWWWWHHHHWWWW.....WWWHHHHWWWWHHH.....HH.........W",
+		"W..................WHHHHWWWWHHHHW................WWWHHHHWWWWHHH.....HH.........W",
+		"W..................HWWWWHHHHWWWWH.T............WHHHHWWWWHH......RC.............W",
+		"W..................HWWWWHHHHWWWWH.........T.K..WHHHHWWWWHH.....................W",
+		"W..............................................................................W",
+		"W...................................HHHHWWWW...................................W",
+		"W.................................K.HHHHWWWW.K.................................W",
+		"W...................................HHHHWWWW...................................W",
+		"W..............................................WHHHHWWWWHH.........CR..........W",
+		"W..........K.......HWWWWHHHHWWWWH.....CR.......WHHHHWWWWHH.....................W",
+		"W..................HWWWWHHHHWWWWH.....RC.......WHHHHWWWWHHHHWWW.....WW.........W",
+		"W..................WHHHHWWWWHHHHW................WWWHHHHWWWWHHH.....HH.........W",
+		"W..................WHHHHWWWWHHHHWWWWHHHHWWWW.....WWWHHHHWWWWHHH.....HH.........W",
+		"WWWWHHHHWW.........WHHHHWWWWHHHHWWWWHHHHWWWW.....WWWHH...............HHHWWWWHHHW",
+		"WHHHWWWWHH.......T.HWWWWHHHHWWWWHHHHWWWWHHHH.....HHHWW...............WWWHHHHWWWW",
+		"WHHHWWWWHH.........HWWWWHHHHWWWWHHHHWWWWHHHH.....HHHWW...............WWWHHHHWWWW",
+		"WHHHWWWWHHHHW.....HHWWWWHHHHWWWWHHHHWWWWHHHH.....HHHWW.CR.......RCR..WWWHHHHWWWW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWWWW...........RC............HHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWWWW.......................C.HHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWWWW...........R...........R...HWWWWHHHW",
+		"WHHHWWWWHHHHW......................................FF..C...............WHHHHWWWW",
+		"WHHHWWWWHHHHW............R.............................................WHHHHWWWW",
+		"WHHHWWWWHHHHW............C.........CR................................WWWHHHHWWWW",
+		"WWWWHHHHWWWWH..............YY......................FF..RC....YY......HHHWWWWHHHW",
+		"WWWWHHHHWWWWH......................................FF................HHHWWWWHHHW",
+		"WWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHW",
+		"WHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+	],
+	"Japan Town": [
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWW",
+		"WHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWW",
+		"WWWWHHHHWWWWH....................................FF................WHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH....................................FF................WHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH......LL...............V............FF..........VV....WHHHHWWWWHHHW",
+		"WHHHWWWWHHHHW......LL...............V..............................HWWWWHHHHWWWW",
+		"WHHHWWWWHHHHW......................................................HWWWWHHHHWWWW",
+		"WHHHWWWWHHHHW..............................VV......................HWWWWHHHHWWWW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWW.........................WHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWW.........................WHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWW.....HWWWW...............WHHHHWWWWHHHW",
+		"WHHHWWWWHH....K....HWWWWHHHHWWWWHHHHWWWWHH.....WHHHH...VVV.V.......HWWWWHHHHWWWW",
+		"WHHHWWWWHH.........HWWWWHHHHWWWWHHHHWWWWHH.....WHHHH...........VVV.HWWWWHHHHWWWW",
+		"WHHHWWWWHH.........HWWWWHHHHWWWWHHHHWWWWHH.....WHHHH.LL.VV.........HWWWWHHHHWWWW",
+		"W..................WHHHHWWWWHHHHWWWWHHHHWW.....HWWWW.LL.VV.........WHH.........W",
+		"W.........L.....K..WHHHHWWWWHHH................HWWWW...............WHH.........W",
+		"W..................WHHHHWWWWHHH..............HHHWWWWHHHHWWWWHH.....WHH.........W",
+		"W..................HWWWWHHHHWWW...........K..WWWHHHHWWWWHHH....................W",
+		"W..................HWWWWHHHHWWW..............WWWHHHHWWWWHHH....................W",
+		"W.....................................K...VV...................................W",
+		"W..................................VV.....VV...................................W",
+		"W..................................VV..............................VV..........W",
+		"W......................................K.K.....................................W",
+		"W............................................WWWHHHHWWWWHHH...VV...............W",
+		"W..................HWWWWHHHHWWW..............WWWHHHHWWWWHHH....................W",
+		"W..................HWWWWHHHHWWW................WHHHHWWWWHHHHWW.....HWW.........W",
+		"W..................WHHHHWWWWHHHHWWWWHHHHWW.....HWWWWHHHHWWWWHH.....WHH.........W",
+		"W..................WHHHHWWWWHHHHWWWWHHHHWW.....HWWWWHHHHWWWWHH.....WHH.........W",
+		"WWWWHHHHWW.........WHHHHWWWWHHHHWWWWHHHHWW.....HWWWW...............WHHHHWWWWHHHW",
+		"WHHHWWWWHH.........HWWWWHHHHWWWWHHHHWWWWHH.....WHHHH.......LLL.....HWWWWHHHHWWWW",
+		"WHHHWWWWHH.........HWWWWHHHHWWWWHHHHWWWWHH.....WHHHH...............HWWWWHHHHWWWW",
+		"WHHHWWWWHHHHW.....HHWWWWHHHHWWWWHHHHWWWWHH.....WHHHH...............HWWWWHHHHWWWW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWW.........................WHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWW............VV.......VVV.WHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH.....WWHHHHWWWWHHHHWWWWHHHHWW.........................WHHHHWWWWHHHW",
+		"WHHHWWWWHHHHW....................................FF............VV..HWWWWHHHHWWWW",
+		"WHHHWWWWHHHHW......................VV............FF................HWWWWHHHHWWWW",
+		"WHHHWWWWHHHHW......................VV..L....V.................V....HWWWWHHHHWWWW",
+		"WWWWHHHHWWWWH..........................L....V......................WHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH...................WWW..............FF................WHHHHWWWWHHHW",
+		"WWWWHHHHWWWWH...................WWW..............FF................WHHHHWWWWHHHW",
+		"WHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWWHHHHWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+	],
+	"Floating Island City": [
+		"OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+		"OBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOO",
+		"OBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOO",
+		"OOOOBBBBOOOOBBBB...............................GG...............OOOOBBBBOOOOBBBO",
+		"OOOOBBBBOOOOBBBB............................................FF..OOOOBBBBOOOOBBBO",
+		"OOOOBBBBOOOOBBBB............FF....FF...F....................FF..OOOOBBBBOOOOBBBO",
+		"OBBBOOOOBBBBOOOO..................FF...F.......GG......................OBBBBOOOO",
+		"OBBBOOOOBBBBOOOO...............................GG..FFF.....FFF.........OBBBBOOOO",
+		"OBBBOOOOBBBBOOOO.....OOOBBBBOOOOBBBBOOOOBBBBOOOOBB.....................OBBBBOOOO",
+		"OOOOBBBBOOOOBBBB.....BBBOOOOBBBBOOOOBB..........................OOOOBBBBOOOOBBBO",
+		"OOOOBBBBOOOOBBBB.....BBBOOOOBBBBOOOOBB..........................OOOOBBBBOOOOBBBO",
+		"OOOOBBBBOOOOBBBB.....BBBOOOOBBBBOOOOBB..........................OOOOBBBBOOOOBBBO",
+		"OBBBOOOOBB...........OOOBBBBOOOOBBBBOO.....BOOOOBB...FF.........BBBBOOOOBBBBOOOO",
+		"OBBBOOOOBB.........BOOOOBBBBOOOOBBBBOO.....BOOOOBB.........FFF..BBBBOOOOBBBBOOOO",
+		"OBBBOOOOBB.........BOOOOBBBBOOOOBBBBOO.....BOOOOBB..............BBBBOOOOBBBBOOOO",
+		"O..................OBBBBOOOOBBBBOOOOBB.....OBBBBOOOOBBBBOOO.....OOOOBB.........O",
+		"O..................OBBBBOOOOBBBBOOOOBB.....OBBBBOOOOBBBBOOO.....OOOOBB.........O",
+		"O...............F..OBBBBOOOOBBB..............BBBOOOOBBBBOOO.....OOOOBB.........O",
+		"O..................BOOOOBBBBOOO..............OOOBBBBOO.........................O",
+		"O..................BOOOOBBBBOOO....K.........OOOBBBBOO.........................O",
+		"O.......................................................FF.....................O",
+		"O......................................K..K....................................O",
+		"O...............................K............................FF................O",
+		"O......................................K.......................................O",
+		"O.............F..F...........................OOOBBBBOO.........................O",
+		"O..................BOOOOBBBBOOO.K............OOOBBBBOO.........................O",
+		"O..................BOOOOBBBBOOO..............OOOBBBBOOOOBBB.....BBBBOO.........O",
+		"O..................OBBBBOOOOBBB...............BBOOOOBBBBOOO.....OOOOBB.........O",
+		"O..................OBBBBOOOOBBBBOOOOBBBBO.....BBOOOOBBBBOOO.....OOOOBB.........O",
+		"OOOOBBBBOO.........OBBBBOOOOBBBBOOOOBBBBO.....BBOO..............OOOOBBBBOOOOBBBO",
+		"OBBBOOOOBB.........BOOOOBBBBOOOOBBBBOOOOB.....OOBB.F.....FF.....BBBBOOOOBBBBOOOO",
+		"OBBBOOOOBB...........OOOBBBBOOOOBBBBOOOOB.....OOBB.F.....FF.F...BBBBOOOOBBBBOOOO",
+		"OBBBOOOOBBBBOOOO.....OOOBBBBOOOOBBBBOOOOB.......................BBBBOOOOBBBBOOOO",
+		"OOOOBBBBOOOOBBBB.....BBBOOOOBBBBOOOOBBBBO.......................OOOOBBBBOOOOBBBO",
+		"OOOOBBBBOOOOBBBB.....BBBOOOOBBBBOOOOBBBBO....................FF.OOOOBBBBOOOOBBBO",
+		"OOOOBBBBOOOOBBBB..............................GG.............FF........BOOOOBBBO",
+		"OBBBOOOOBBBBOOOO.............FF.FF.......FF............................OBBBBOOOO",
+		"OBBBOOOOBBBBOOOO.......................................................OBBBBOOOO",
+		"OBBBOOOOBBBBOOOO..............................GG..........FF....BBBBOOOOBBBBOOOO",
+		"OOOOBBBBOOOOBBBB..............................GG................OOOOBBBBOOOOBBBO",
+		"OOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBO",
+		"OOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBO",
+		"OBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOOBBBBOOOO",
+		"OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+	],
+	"Paradise": [
+		"OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+		"OMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOO",
+		"OMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOO",
+		"OOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMO",
+		"OOOOMMMMOOOOMM....................................GG................MMMMOOOOMMMO",
+		"OOOOMMMMOOOOMM.........................CC.........GG................MMMMOOOOMMMO",
+		"OMMMOOOOMMMMOO......................C..CC..C............C..............OMMMMOOOO",
+		"OMMMOOOOMMMMOO......................C......C............C..............OMMMMOOOO",
+		"OMMMOOOOMMMMOO.................................................CCC.....OMMMMOOOO",
+		"OOOOMMMMOOOOMM.....OMMMMOOOOMMMMOOOOMMMMOOO.........................MMMMOOOOMMMO",
+		"OOOOMMMMOOOOMM.....OMMMMOOOOMMMMOOOOMMMMOOO.............CC......CC..MMMMOOOOMMMO",
+		"OOOOMMMMOOOOMM.....OMMMMOOOOMMMMOOOOMMMMOOO.....OOOOMM..CC......CC..MMMMOOOOMMMO",
+		"OMMMOOOOMM.........MOOOOMMMMOOOOMMMMOOOOMMM.....MMMMOO..............OOOOMMMMOOOO",
+		"OMMMOOOOMM........MMOOOOMMMMOOOOMMMMOOOOMMM.....MMMMOO..HHH.........OOOOMMMMOOOO",
+		"OMMMOOOOMM........MMOOOOMMMMOOOOMMMMOOOOMMM.....MMMMOO........C.....OOOOMMMMOOOO",
+		"O.................OOMMMMOOOOMMMMOOOOMMMMOOO.....OOOOMM...............M.........O",
+		"O.........H...A...OOMMMMOOOOM...................OOOOMMMMOOOOMMMM.....M.........O",
+		"O.................OOMMMMOOOOM.......K..P......MMOOOOMMMMOOOOMMMM.....M.........O",
+		"O.................MMOOOOMMMMO....A.........CC.OOMMMMOOOOMMMMO..................O",
+		"O.................MMOOOOMMMMO..............CC.OOMMMMOOOOMMMMO..................O",
+		"O..............................................................................O",
+		"O...............................OOOOMMMMOOO....................................O",
+		"O...............................OOOOMMMMOOO..................CC.CC.............O",
+		"O...............................OOOOMMMMOOO....................................O",
+		"O.............................................OOMMMMOOOOMMMMO..................O",
+		"O.................MMOOOOMMMMO.A.........P.....OOMMMMOOOOMMMMO..................O",
+		"O............H....MMOOOOMMMMO.................OOMMMMOOOOMMMMOOOO.....O.........O",
+		"O.................OOMMMMOOOOM...................OOOOMMMMOOOOMMMM.....M.........O",
+		"O.................OOMMMMOOOOMMMMOOOOMMMMOOO.....OOOOMM...............M.........O",
+		"OOOOMMMMOO........OOMMMMOOOOMMMMOOOOMMMMOOO.....OOOOMM..CCC.........MMMMOOOOMMMO",
+		"OMMMOOOOMM........MMOOOOMMMMOOOOMMMMOOOOMMM.....MMMMOO..........CCC.OOOOMMMMOOOO",
+		"OMMMOOOOMM.........MOOOOMMMMOOOOMMMMOOOOMMM.....MMMMOO..............OOOOMMMMOOOO",
+		"OMMMOOOOMMMMOO.....MOOOOMMMMOOOOMMMMOOOOMMM.....MMMMOO...CC.........OOOOMMMMOOOO",
+		"OOOOMMMMOOOOMM.....OMMMMOOOOMMMMOOOOMMMMOOO..............CC.........MMMMOOOOMMMO",
+		"OOOOMMMMOOOOMM.....OMMMMOOOOMMMMOOOOMMMMOOO.........................MMMMOOOOMMMO",
+		"OOOOMMMMOOOOMM.........................................................MOOOOMMMO",
+		"OMMMOOOOMMMMOO.....................................GG...........C......OMMMMOOOO",
+		"OMMMOOOOMMMMOO...........................................CCC....C......OMMMMOOOO",
+		"OMMMOOOOMMMMOO..............HH.....C.CC.............................OOOOMMMMOOOO",
+		"OOOOMMMMOOOOMM.....................C...............GG...............MMMMOOOOMMMO",
+		"OOOOMMMMOOOOMM.....................................GG...............MMMMOOOOMMMO",
+		"OOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMO",
+		"OMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOOMMMMOOOO",
+		"OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+	],
+	"Crystal Cave": [
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.................................FF..................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.................................FF............RR....WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW......S.............RR...SS.............RRR..........WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW......S.............RR...............................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.................................FF...RRR.................WWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.....................WWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW..........RRR........WWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW.........................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW...........SS........R...WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW...........SS...R....R...WWWWWWWWWWWWWW",
+		"WWWWWWWWWW........WWWWWWWWWWWWWWWWWWWWWWW.....WWWW.......R........WWWWWWWWWWWWWW",
+		"WWWWWWWWWW.S......WWWWWWWWWWWWWWWWWWWWWWW.....WWWW................WWWWWWWWWWWWWW",
+		"WWWWWWWWWW........WWWWWWWWWWWWWWWWWWWWWWW.....WWWW.................WWWWWWWWWWWWW",
+		"W.................WWWWWWWWWWWWWWWWWWWWWWW.....WWWWWWWWWWWWWWWW.....WWW.........W",
+		"W.................WWWWWWWWWWWWW...............WWWWWWWWWWWWWWWW.....WWW.........W",
+		"W.................WWWWWWWWWWWWW...............WWWWWWWWWWWWWWWW.....WWW.........W",
+		"W.................WWWWWWWWWWWWW.....RR........WWWWWWWWWWW......................W",
+		"W.................WWWWWWWWWWWWW.....RR...M....WWWWWWWWWWW.RR...................W",
+		"W...............S..............................................................W",
+		"W..........................................RR..................................W",
+		"W...................................C......RR......................RR..........W",
+		"W..............................................................................W",
+		"W.................................C.....M.....WWWWWWWWWWW......................W",
+		"W.................WWWWWWWWWWWWW...............WWWWWWWWWWW......................W",
+		"W.................WWWWWWWWWWWWW...............WWWWWWWWWWWWWWWW.....WWW.........W",
+		"W.................WWWWWWWWWWWWWWWWWWWWWWW.....WWWWWWWWWWWWWWWW.....WWW.........W",
+		"W.................WWWWWWWWWWWWWWWWWWWWWWW.....WWWWWWWWWWWWWWWW.....WWW.........W",
+		"WWWWWWWWWW........WWWWWWWWWWWWWWWWWWWWWWW.....WWWW.................WWWWWWWWWWWWW",
+		"WWWWWWWWWW.....M..WWWWWWWWWWWWWWWWWWWWWWW.....WWWW........SSS.....WWWWWWWWWWWWWW",
+		"WWWWWWWWWW........WWWWWWWWWWWWWWWWWWWWWWW.....WWWW......R.........WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW.....WWWW................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW.........................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW.........................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW............R.................WWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...R.................WWWWWWWWW",
+		"WWWWWWWWWWWWW.................................FF................R......WWWWWWWWW",
+		"WWWWWWWWWWWWW......SS.........................FF................R.WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW......SS.....S.........................RRR...........WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.............S.........WWW..RR.......................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.......................WWW.......FF..................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+	],
+	"Underground Station": [
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW....................................GG...............WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW..................KK.................................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW..............................................K......WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.........B........KK................GG..BBB...K.BBB.......WWWWWWWWW",
+		"WWWWWWWWWWWWW.........B..........................GG....................WWWWWWWWW",
+		"WWWWWWWWWWWWW....................................GG..K.................WWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW..............WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW.........................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWWW............KKK..........WWWWWWWWWWWWWW",
+		"WWWWWWWWWW.........WWWWWWWWWWWWWWWWWWWWWW.........................WWWWWWWWWWWWWW",
+		"WWWWWWWWWW.......B.WWWWWWWWWWWWWWWWWWWWWW.....WWWWWW..............WWWWWWWWWWWWWW",
+		"WWWWWWWWWW.........WWWWWWWWWWWWWWWWWWWWWW.....WWWWWW..............WWWWWWWWWWWWWW",
+		"W...........B......WWWWWWWWWWWWWWWWWWWWWW.....WWWWWWWWWWW.....WWWWWWWW.........W",
+		"W..................WWWWWWWWWWWWWWWWWWWWWW.....WWWWWWWWWWW.....WWWWWWWW.........W",
+		"W..................WWWWWWWWWWWW................WWWWWWWWWW.....WWWWWWWW.........W",
+		"W..................WWWWWWWWWWWW........KK..P...WWWWWWWWW.......................W",
+		"W..................WWWWWWWWWWWW........KK......WWWWWWWWW......KK...............W",
+		"W..............................................................................W",
+		"W..............................................................................W",
+		"W.........................................P...................KK...............W",
+		"W..............................................................................W",
+		"W........................................P.....WWWWWWWWW.......................W",
+		"W..................WWWWWWWWWWWW...P...KK.......WWWWWWWWW.......................W",
+		"W.........P........WWWWWWWWWWWW.......KK.......WWWWWWWWWW.....WWWWWWWW.........W",
+		"W..................WWWWWWWWWWWW................WWWWW..............WWWW.........W",
+		"W..................WWWWWWWWWWWWWWWWWWWWW.....WWWWWWW..............WWWW.........W",
+		"WWWWWWWWWW.........WWWWWWWWWWWWWWWWWWWWW.....WWWWWWW.BBB.....KK...WWWWWWWWWWWWWW",
+		"WWWWWWWWWW.........WWWWWWWWWWWWWWWWWWWWW.....WWWWWWW.........KK...WWWWWWWWWWWWWW",
+		"WWWWWWWWWW.........WWWWWWWWWWWWWWWWWWWWW.....WWWWWWW.KK...........WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWW.............KK...........WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWW......................KKK.WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.....WWWWWWWWWWWWWWWWWWWWWW..........................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW...................................GG.....................WWWWWWWWW",
+		"WWWWWWWWWWWWW...................BB..............GG...K.................WWWWWWWWW",
+		"WWWWWWWWWWWWW........BB.B............................K.................WWWWWWWWW",
+		"WWWWWWWWWWWWW...........B.........................................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.......................WWW.........GG................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWW.......................WWW.........GG................WWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+	],
+	"Industrial Port": [
+		"WAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAW",
+		"WHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCW",
+		"WHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCW",
+		"WCCCHHHHCCCCH...................CCC...............WW.................HHHCCCCHHHW",
+		"WCCCHHHHCCCCH...................CCC...............WW.................HHHCCCCHHHW",
+		"WCCCHHHHCCCCH........X..............CC............WW........XX.......HHHCCCCHHHW",
+		"WHHHCCCCHHHHC........X.........CC......................................CHHHHCCCW",
+		"WHHHCCCCHHHHC..................CC.........................X............CHHHHCCCW",
+		"WHHHCCCCHHHHC....................................................C.....CHHHHCCCW",
+		"WCCCHHHHCCCCH.....CCHHHHCCCCHHHHCCCCHHH..........................C...HHHCCCCHHHW",
+		"WCCCHHHHCCCCH.....CCHHHHCCCCHHHHCCCCHHH..............................HHHCCCCHHHW",
+		"WCCCHHHHCCCCH.....CCHHHHCCCCHHHHCCCCHHH.....HHHHCCCCHH.C.............HHHCCCCHHHW",
+		"WHHHCCCCHH...........CCCHHHHCCCCHHHHCCC.....CCCCHHHHCC.C....CC.X.....CCCHHHHCCCW",
+		"WHHHCCCCHH...........CCCHHHHCCCCHHHHCCC.....CCCCHHHHCC...............CCCHHHHCCCW",
+		"WHHHCCCCHH...........CCCHHHHCCCCHHHHCCC.....CCCCHHHHCC...............CCCHHHHCCCW",
+		"W....................HHHCCCCHHHHCCCCHHH.....HHHHCCCCHHHHCCCCHHHH.....H.........W",
+		"W....................HHHCCCCHHHHC.........R...HHCCCCHHHHCCCCHHHH.....H.........W",
+		"W.............R......HHHCCCCHHHHC.............HHCCCCHHHHCCCCHHHH.....H.........W",
+		"W....................CCCHHHHCCCCH....CC..HH...CCHHHHCCCCHHHHC..................W",
+		"W....................CCCHHHHCCCCH..R.CC..HH...CCHHHHCCCCHHHHC..................W",
+		"W..............................................................................W",
+		"W...................................R...R.........................CC...........W",
+		"W..............................................................................W",
+		"W..................................R................................CC.........W",
+		"W....................................CC..HH...CCHHHHCCCCHHHHC..................W",
+		"W....................CCCHHHHCCCCH....CC..HH.R.CCHHHHCCCCHHHHC..................W",
+		"W................R...CCCHHHHCCCCH.............CCHHHHCCCCHHHHCCCC.....C.........W",
+		"W....................HHHCCCCHHHHCCCCHHHH.....HHHCCCCHHHHCCCCHHHH.....H.........W",
+		"W....................HHHCCCCHHHHCCCCHHHH.....HHHCCCCHHHHCCCCHHHH.....H.........W",
+		"WCCCHHHHCC........X..HHHCCCCHHHHCCCCHHHH.....HHHCCCCHH...............HHHCCCCHHHW",
+		"WHHHCCCCHH...........CCCHHHHCCCCHHHHCCCC.....CCCHHHHCC....XX.........CCCHHHHCCCW",
+		"WHHHCCCCHH...........CCCHHHHCCCCHHHHCCCC.....CCCHHHHCC....XX.........CCCHHHHCCCW",
+		"WHHHCCCCHHHHC.....HHCCCCHHHHCCCCHHHHCCCC.....CCCHHHHCC...............CCCHHHHCCCW",
+		"WCCCHHHHCCCCH.....CCHHHHCCCCHHHHCCCCHHHH.................CCC.........HHHCCCCHHHW",
+		"WCCCHHHHCCCCH.....CCHHHHCCCCHHHHCCCCHHHH.............................HHHCCCCHHHW",
+		"WCCCHHHHCCCCH......................................................C...HCCCCHHHW",
+		"WHHHCCCCHHHHC..............................C......WW...............C...CHHHHCCCW",
+		"WHHHCCCCHHHHC..............................C...............XXX.........CHHHHCCCW",
+		"WHHHCCCCHHHHC.......X..................CC............................CCCHHHHCCCW",
+		"WCCCHHHHCCCCH.......X..................CC.........WW...XXX...........HHHCCCCHHHW",
+		"WCCCHHHHCCCCH.....................................WW.................HHHCCCCHHHW",
+		"WCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHW",
+		"WHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCCHHHHCCCW",
+		"WAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAW",
+	],
+	"Grand Bridge": [
+		"ERRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRE",
+		"EKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUE",
+		"EKKKUUUUKKKKU...................KKK.............FF..................UUUUKKKKUUUE",
+		"EUUUKKKKUUUUK.............CC....UUU.............FF..................KKKKUUUUKKKE",
+		"EUUUKKKKUUUUK...................................FF..................KKKKUUUUKKKE",
+		"EUUUKKKKUUUUK...................J...JJ..............................KKKKUUUUKKKE",
+		"EKKKUUUUKKKKU...................J...JJ.................................UKKKKUUUE",
+		"EKKKUUUUKKKKU...................................FF..............J......UKKKKUUUE",
+		"EKKKUUUUKKKKU.....KKUUUUKKKKUUUUKKKKUUUUK.........................J....UKKKKUUUE",
+		"EUUUKKKKUUUUK.....UUKKKKUUUUKKKKUUUUKKKKU...........................KKKKUUUUKKKE",
+		"EUUUKKKKUUUUK.....UUKKKKUUUUKKKKUUUUKKKKU.............CCC...........KKKKUUUUKKKE",
+		"EUUUKKKKUUUUK.....UUKKKKUUUUKKKKUUUUKKKKU.....KKUUUU................KKKKUUUUKKKE",
+		"EKKKUUUUKK........KKUUUUKKKKUUUUKKKKUUUUK.....UUKKKK........J.......UUUUKKKKUUUE",
+		"EKKKUUUUKK........KKUUUUKKKKUUUUKKKKUUUUK.....UUKKKK........J..CCC..UUUUKKKKUUUE",
+		"EKKKUUUUKK.J......KKUUUUKKKKUUUUKKKKUUUUK.....UUKKKK....CCC.........UUUUKKKKUUUE",
+		"E.................UUKKKKUUUUKKKKUUUUKKKKU.....KKUUUU.................K.........E",
+		"E.................UUKKKKUUUUKKKKUUUUKKKKU.....KKUUUUKKKKUUUUKKKK.....K.........E",
+		"E.................UUKKKKUUUUKKKKU..............KUUUUKKKKUUUUKKKK.....K.........E",
+		"E.................KKUUUUKKKKUUUUK.J.J...CC.....UKKKKUUUUKKK....................E",
+		"E.................KKUUUUKKKKUUUUK.......CC.....UKKKKUUUUKKK....................E",
+		"E..............................................................................E",
+		"E..........................................J...................................E",
+		"E............................................J...................CC............E",
+		"E..............................................................................E",
+		"E...........................................J..UKKKKUUUUKKK........CC..........E",
+		"E.................KKUUUUKKKKUUUUK..............UKKKKUUUUKKK....................E",
+		"E...............J.KKUUUUKKKKUUUUK..............UKKKKUUUUKKKKUUUU.....U.........E",
+		"E.................UUKKKKUUUUKKKKUUUUKKKKUU.....KUUUUKKKKUUUUKKKK.....K.........E",
+		"E.................UUKKKKUUUUKKKKUUUUKKKKUU.....KUUUUKKKKUUUUKKKK.....K.........E",
+		"EUUUKKKKUU..J.....UUKKKKUUUUKKKKUUUUKKKKUU.....KUUUU.................KKKUUUUKKKE",
+		"EKKKUUUUKK........KKUUUUKKKKUUUUKKKKUUUUKK.....UKKKK..............J.UUUUKKKKUUUE",
+		"EKKKUUUUKK........KKUUUUKKKKUUUUKKKKUUUUKK...................CCC....UUUUKKKKUUUE",
+		"EKKKUUUUKKKKU.....KKUUUUKKKKUUUUKKKKUUUUKK.......................JJ.UUUUKKKKUUUE",
+		"EUUUKKKKUUUUK.....UUKKKKUUUUKKKKUUUUKKKKUU............JJJ...........KKKKUUUUKKKE",
+		"EUUUKKKKUUUUK.....UUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUU................KKKKUUUUKKKE",
+		"EUUUKKKKUUUUK.....UUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUU...................KUUUUKKKE",
+		"EKKKUUUUKKKKU....................................FF....CCC.............UKKKKUUUE",
+		"EKKKUUUUKKKKU....................................FF....................UKKKKUUUE",
+		"EKKKUUUUKKKKU.........C.C.................J..........JJJ......JJJ...UUUUKKKKUUUE",
+		"EUUUKKKKUUUUK.........C.C.................J.........................KKKKUUUUKKKE",
+		"EUUUKKKKUUUUK....................................FF.................KKKKUUUUKKKE",
+		"EUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKE",
+		"EKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUUKKKKUUUE",
+		"ERRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRE",
+	],
+	"Jungle": [
+		"################################################################",
+		"###########............................##............###########",
+		"###########.......##.......##....#..........#.##..#..###########",
+		"###########.......##.......##....#..........#.##.....###########",
+		"###########............................##............###########",
+		"###########....###########################...........###########",
+		"###########....#################............##.......###########",
+		"###########....#################............##.......###########",
+		"###########....#################..................##.###########",
+		"##########.......###############....######...##...##.###########",
+		"##########.......###############....######...........###########",
+		"#................###############....############....##.........#",
+		"#.........#...#..########............###########....##.........#",
+		"#................########............##########................#",
+		"#................########.....##.#...##########....##..........#",
+		"#.............#...............##...............................#",
+		"#.........................#.........................##.........#",
+		"#..............................#.#.............................#",
+		"#................########..........#.##########................#",
+		"#................########.............##########....##.........#",
+		"#................#################....####...........#.........#",
+		"##########.......#################....####......#.#..###########",
+		"##########.......#################..........##....#..###########",
+		"###########....###################...................###########",
+		"###########....###################.........##........###########",
+		"###########............................##............###########",
+		"###########...............##..#.##...................###########",
+		"###########...........###.....#.................###..###########",
+		"###########...........###..............##............###########",
+		"################################################################",
+		"################################################################",
+		"################################################################",
+	],
+}
+const ROUND_SITES := {
+	"Village": [Vector2i(61, 9), Vector2i(61, 34)],
+	"Japan Town": [Vector2i(59, 9), Vector2i(59, 35)],
+	"Floating Island City": [Vector2i(56, 8), Vector2i(56, 34)],
+	"Paradise": [Vector2i(60, 9), Vector2i(60, 34)],
+	"Crystal Cave": [Vector2i(57, 8), Vector2i(57, 35)],
+	"Underground Station": [Vector2i(58, 8), Vector2i(58, 33)],
+	"Industrial Port": [Vector2i(61, 8), Vector2i(61, 34)],
+	"Grand Bridge": [Vector2i(59, 8), Vector2i(59, 34)],
+	"Jungle": [Vector2i(47, 5), Vector2i(47, 24)],
+}
+
+
+## The rows of the map being played (round layout in FLAG PLANT mode).
+func _map_rows() -> Array:
+	if swd:
+		return _gauntlet_rows(g_seed)
+	if plant and ROUND_MAPS.has(map_name):
+		return ROUND_MAPS[map_name]
+	return MAPS[map_name]
+
+
+func _full_rows() -> bool:
+	return swd or map_name in FULL_MAPS or (plant and ROUND_MAPS.has(map_name))
 
 var grid: Array[String] = []
 var deco: Array[String] = []   # same as grid but walls keep their letter (3D look)
@@ -627,6 +1141,7 @@ func _ready() -> void:
 	swd = Engine.get_meta("swd", false)
 	if swd:
 		win_score = SWD_WIN_SCORE
+	plant = Engine.get_meta("plant", false) and not swd and not obo
 	if together:
 		is_host = multiplayer.is_server()
 		multiplayer.peer_disconnected.connect(_on_friend_left)
@@ -772,9 +1287,10 @@ func _ready() -> void:
 func _build_map() -> void:
 	# Letters (W, T, C, ...) are walls with a 3D look (train, container...): "#" for the game.
 	var re := RegEx.create_from_string("[^.]")
-	var src: Array = _gauntlet_rows(g_seed) if swd else MAPS[map_name]
+	var src: Array = _map_rows()
+	var whole := _full_rows()
 	for row in src:
-		var full: String = row if swd else row + row.reverse()
+		var full: String = row if whole else row + row.reverse()
 		deco.append(full)
 		grid.append(re.sub(full, "#", true))
 
@@ -813,8 +1329,24 @@ func _place_potions() -> void:
 		potions = [{"pos": Vector2(16.5 * TILE, 8.5 * TILE), "wait": 0.0},
 				{"pos": Vector2((mcols - 16.5) * TILE, (mrows - 8.5) * TILE), "wait": 0.0}]
 		return
+	if map_name in FULL_MAPS or (plant and ROUND_MAPS.has(map_name)):   # round maps: one in each long lane
+		potions = [{"pos": _free_near(Vector2(x + 0.5 * TILE, 5.5 * TILE)), "wait": 0.0},
+				{"pos": _free_near(Vector2(x + 0.5 * TILE, (mrows - 5.5) * TILE)), "wait": 0.0}]
+		return
 	potions = [{"pos": Vector2(x, 2.5 * TILE), "wait": 0.0},
 			{"pos": Vector2(x, (mrows - 2.5) * TILE), "wait": 0.0}]
+
+
+## The centre of the free tile closest to p (p itself if it's free).
+func _free_near(p: Vector2) -> Vector2:
+	var c := cell_of(p)
+	for r in 12:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var n := c + Vector2i(dx, dy)
+				if astar.is_in_boundsv(n) and not astar.is_point_solid(n):
+					return (Vector2(n) + Vector2(0.5, 0.5)) * TILE
+	return p
 
 
 func _update_potions(delta: float) -> void:
@@ -2161,6 +2693,12 @@ func _draw_minimap() -> void:
 		var fp: Vector2 = flags[i].global_position * k
 		minimap.draw_rect(Rect2(fp - Vector2(4, 4), Vector2(8, 8)), Color.BLACK)
 		minimap.draw_rect(Rect2(fp - Vector2(3, 3), Vector2(6, 6)), TEAM_COLORS[i].lightened(0.2))
+	if plant and (PLANT_SITES.has(map_name) or ROUND_SITES.has(map_name)):   # FLAG PLANT: the A / B spots
+		var sfn := ThemeDB.fallback_font
+		for sk in 2:
+			var sp: Vector2 = site_pos(sk) * k
+			minimap.draw_arc(sp, SITE_R * TILE * k, 0, TAU, 24, Color(1, 0.85, 0.3, 0.9), 1.5)
+			minimap.draw_string(sfn, sp + Vector2(-4, 5), "AB"[sk], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.4))
 	for p in potions:   # healing potions: green +
 		if p.wait <= 0:
 			var pp: Vector2 = p.pos * k

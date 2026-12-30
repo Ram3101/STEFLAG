@@ -80,6 +80,11 @@ func setup(g) -> void:
 		"Cable Car Islands": [Color(0.55, 0.78, 0.98), Color(0.95, 0.95, 0.9), 0.62, Color(0.7, 0.85, 0.95), 0.006, 1.2, Color(1.0, 0.95, 0.85)],
 		"Gauntlet": [Color(0.55, 0.75, 0.98), Color(1.0, 0.95, 0.88), 0.62, Color(0.8, 0.82, 0.85), 0.006, 1.15, Color(1.0, 0.93, 0.8)],
 		"Grand Bridge": [Color(0.5, 0.7, 0.95), Color(0.95, 0.92, 0.88), 0.62, Color(0.72, 0.8, 0.9), 0.007, 1.2, Color(1.0, 0.92, 0.8)],
+		"Neon Harbor": [Color(0.06, 0.05, 0.14), Color(0.6, 0.6, 0.9), 0.5, Color(0.1, 0.08, 0.2), 0.012, 0.35, Color(0.6, 0.65, 1.0)],
+		"Sky Temple": [Color(0.55, 0.75, 1.0), Color(1.0, 0.95, 0.88), 0.65, Color(0.9, 0.92, 1.0), 0.008, 1.2, Color(1.0, 0.95, 0.85)],
+		"Cyber Lab": [Color(0.75, 0.85, 0.92), Color(0.9, 0.95, 1.0), 0.75, Color(0.85, 0.92, 0.98), 0.006, 0.9, Color(0.95, 0.98, 1.0)],
+		"Autumn Shrine": [Color(0.95, 0.7, 0.5), Color(1.0, 0.88, 0.78), 0.6, Color(0.95, 0.75, 0.6), 0.01, 1.1, Color(1.0, 0.85, 0.65)],
+		"Red Canyon": [Color(0.75, 0.82, 0.95), Color(1.0, 0.9, 0.8), 0.6, Color(0.95, 0.75, 0.6), 0.008, 1.3, Color(1.0, 0.9, 0.75)],
 		"Molten Forge": [Color(0.22, 0.1, 0.09), Color(0.85, 0.78, 0.75), 0.55, Color(0.25, 0.12, 0.1), 0.01, 1.0, Color(1.0, 0.75, 0.55)],
 		"Summit Peak": [Color(0.6, 0.74, 0.92), Color(0.92, 0.96, 1.0), 0.66, Color(0.86, 0.91, 0.98), 0.011, 1.2, Color(1.0, 0.97, 0.92)],
 		"Sandstone Outpost": [Color(0.78, 0.86, 0.95), Color(1.0, 0.92, 0.8), 0.6, Color(0.92, 0.84, 0.7), 0.009, 1.25, Color(1.0, 0.9, 0.72)],
@@ -303,6 +308,8 @@ func _build_map() -> void:
 		_summit_floor(img, cols, rows)
 	elif game.map_name == "Molten Forge":
 		_forge_floor(img, cols, rows)
+	elif THEMES.has(game.map_name):
+		_theme_floor(img, cols, rows, THEMES[game.map_name])
 	else:
 		img.fill(Color(0.36, 0.14, 0.1))
 		for y in rows * 8:
@@ -359,6 +366,8 @@ func _build_map() -> void:
 		_build_summit()
 	elif game.map_name == "Molten Forge":
 		_build_forge()
+	elif THEMES.has(game.map_name):
+		_build_theme(THEMES[game.map_name])
 	else:
 		_build_festival(walls)
 	_lighten(world, 45.0)
@@ -5662,3 +5671,297 @@ func _build_forge() -> void:
 	pk.radial_segments = 8
 	_multi(pk, cones, _vc_mat(1.0))
 	_multi(_box(Vector3.ONE), tops, gm)
+
+
+# ---------- 5 more maps (person, 2026-12-30): one shared builder with a look per map ----------
+## rock / rock_h / cap: the big blocks (cap = colour on top or null). bld / bld_h / trim / win: buildings (win = glowing
+## window colour or null). neon: glowing strips on top. crate, cover: X and S. prop: tree / maple / lamp / cactus / pillar.
+## haz: the ~ tiles (water / void / pond). ground / paved: floor. fx: rain / leaves / dust / none. far: city / clouds / mesas / none.
+const THEMES := {
+	"Neon Harbor": {"rock": Color(0.16, 0.16, 0.2), "rock_h": [6.0, 11.0], "cap": null, "bld": Color(0.22, 0.2, 0.28), "bld_h": 3.2,
+		"trim": Color(0.1, 0.1, 0.14), "win": Color(0.3, 0.9, 1.0), "neon": [Color(1.0, 0.2, 0.7), Color(0.2, 0.9, 1.0), Color(0.7, 0.3, 1.0)],
+		"crate": Color(0.7, 0.3, 0.2), "cover": Color(0.3, 0.32, 0.38), "prop": "lamp", "haz": Color(0.05, 0.12, 0.22), "haz_glow": 0.3,
+		"ground": Color(0.16, 0.16, 0.2), "paved": Color(0.22, 0.22, 0.27), "fx": "rain", "far": "city"},
+	"Sky Temple": {"rock": Color(0.88, 0.85, 0.78), "rock_h": [4.5, 6.5], "cap": Color(0.7, 0.25, 0.2), "bld": Color(0.75, 0.3, 0.25), "bld_h": 4.0,
+		"trim": Color(0.95, 0.78, 0.35), "win": null, "neon": [], "crate": Color(0.55, 0.4, 0.25), "cover": Color(0.85, 0.82, 0.75),
+		"prop": "tree", "leaf": Color(0.35, 0.6, 0.3), "haz": null, "haz_glow": 0.0,
+		"ground": Color(0.82, 0.8, 0.74), "paved": Color(0.9, 0.86, 0.76), "fx": "none", "far": "clouds"},
+	"Cyber Lab": {"rock": Color(0.88, 0.9, 0.93), "rock_h": [4.2, 4.2], "cap": Color(0.3, 0.32, 0.36), "bld": Color(0.75, 0.8, 0.86), "bld_h": 2.4,
+		"trim": Color(0.2, 0.85, 0.9), "win": Color(0.2, 0.85, 0.9), "neon": [Color(0.2, 0.9, 1.0)], "crate": Color(0.5, 0.55, 0.62),
+		"cover": Color(0.6, 0.65, 0.72), "prop": "pillar", "haz": null, "haz_glow": 0.0,
+		"ground": Color(0.62, 0.66, 0.7), "paved": Color(0.72, 0.76, 0.8), "fx": "none", "far": "none", "roof": 4.2},
+	"Autumn Shrine": {"rock": Color(0.45, 0.32, 0.22), "rock_h": [3.5, 5.0], "cap": Color(0.25, 0.22, 0.24), "bld": Color(0.72, 0.18, 0.12), "bld_h": 4.0,
+		"trim": Color(0.2, 0.17, 0.17), "win": null, "neon": [], "crate": Color(0.5, 0.35, 0.2), "cover": Color(0.6, 0.58, 0.55),
+		"prop": "maple", "leaf": Color(0.92, 0.38, 0.12), "haz": Color(0.2, 0.45, 0.5), "haz_glow": 0.0,
+		"ground": Color(0.5, 0.45, 0.32), "paved": Color(0.66, 0.64, 0.6), "fx": "leaves", "far": "mountains"},
+	"Red Canyon": {"rock": Color(0.7, 0.36, 0.22), "rock_h": [6.0, 10.0], "cap": Color(0.78, 0.48, 0.3), "bld": Color(0.55, 0.4, 0.28), "bld_h": 3.6,
+		"trim": Color(0.3, 0.22, 0.16), "win": null, "neon": [], "crate": Color(0.5, 0.36, 0.22), "cover": Color(0.6, 0.45, 0.3),
+		"prop": "cactus", "haz": null, "haz_glow": 0.0,
+		"ground": Color(0.78, 0.55, 0.38), "paved": Color(0.62, 0.5, 0.4), "fx": "dust", "far": "mesas"},
+}
+
+
+func _theme_paved(t: Vector2i) -> bool:
+	for k in 2:
+		var sp: Vector2 = game.site_pos(k) / TILE
+		if absf(t.x - sp.x) <= 7 and absf(t.y - sp.y) <= 6:
+			return true
+	return false
+
+
+func _theme_floor(img: Image, cols: int, rows: int, th: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(game.map_name)
+	var void_map: bool = th["haz"] == null
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col: Color
+			if _deco(t.x, t.y) == "~":
+				if void_map:
+					col = Color(0.75, 0.85, 1.0).lerp(Color(1, 1, 1), rng.randf() * 0.2)   # clouds far below
+				else:
+					var v := 0.5 + 0.5 * sin(x * 0.4 + y * 0.25)
+					col = (th["haz"] as Color).lightened(v * 0.15)
+			elif game.map_name == "Red Canyon" and t.y >= 20 and t.y <= 23 and t.x >= 17:   # railway
+				col = Color(0.4, 0.32, 0.26)
+				if x % 8 < 2:
+					col = Color(0.35, 0.22, 0.14)   # sleepers
+				if y % 16 == 3 or y % 16 == 12:
+					col = Color(0.55, 0.55, 0.58)   # rails
+			elif _theme_paved(t):
+				col = th["paved"] if (t.x + t.y) % 2 == 0 else (th["paved"] as Color).darkened(0.06)
+				if x % 8 == 0 or y % 8 == 0:
+					col = (th["paved"] as Color).darkened(0.2)
+			else:
+				col = (th["ground"] as Color).darkened(rng.randf() * 0.08)
+				if game.map_name == "Autumn Shrine" and rng.randf() < 0.05:
+					col = [Color(0.9, 0.35, 0.1), Color(0.95, 0.6, 0.15), Color(0.75, 0.2, 0.1)][rng.randi() % 3]   # fallen leaves
+				elif game.map_name == "Cyber Lab" and (x % 32 == 0 or y % 32 == 0):
+					col = Color(0.45, 0.5, 0.55)
+			img.set_pixel(x, y, col)
+
+
+func _build_theme(th: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(game.map_name) & 0xffff
+	var solid := []
+	var glow := []
+	var leaves := []
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var neon: Array = th["neon"]
+	for g in _deco_groups("WRHXSP"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		var cx := r.position.x + r.size.x / 2.0
+		var cy := r.position.y + r.size.y / 2.0
+		match ch:
+			"W":
+				var hw: float = th["rock_h"][1] + 1.0
+				solid.append(_rect_item(r, hw, (th["rock"] as Color).darkened(0.2)))
+			"R":
+				var h: float = lerpf(th["rock_h"][0], th["rock_h"][1], rng.randf())
+				var c: Color = (th["rock"] as Color).darkened(rng.randf() * 0.12)
+				solid.append(_rect_item(r, h, c))
+				if th["cap"] != null:
+					solid.append(_rect_item(r, 0.35, th["cap"], h, -0.25))
+				if th["win"] != null and r.size.x >= 3:
+					for wx in range(r.position.x + 1, r.end.x - 1, 3):
+						for fl in int(h / 2.4):
+							if rng.randf() < 0.6:
+								glow.append([Transform3D(Basis().scaled(Vector3(0.9, 0.8, r.size.y + 0.05)), Vector3(wx + 0.5, 1.4 + fl * 2.4, cy)), th["win"]])
+				if neon.size() > 0 and rng.randf() < 0.5:
+					glow.append(_rect_item(r, 0.15, neon[rng.randi() % neon.size()], h - 0.6, -0.05))
+				if game.map_name == "Neon Harbor" and r.size.x >= 3 and rng.randf() < 0.4:   # a neon sign
+					glow.append([Transform3D(Basis().scaled(Vector3(minf(r.size.x - 1, 3.0), 0.9, r.size.y + 0.25)), Vector3(cx, h * 0.6, cy)), neon[rng.randi() % neon.size()]])
+			"H":
+				var hh: float = th["bld_h"]
+				solid.append(_rect_item(r, hh, th["bld"], 0.0, 0.1))
+				solid.append(_rect_item(r, 0.4, th["trim"], hh, -0.3))
+				if game.map_name == "Sky Temple" or game.map_name == "Autumn Shrine":   # a sloped temple roof
+					solid.append([Transform3D(Basis().scaled(Vector3(r.size.x + 0.8, 0.5, r.size.y + 0.8)), Vector3(cx, hh + 0.65, cy)), th["trim"]])
+					solid.append([Transform3D(Basis().scaled(Vector3(r.size.x * 0.6, 0.5, r.size.y * 0.6)), Vector3(cx, hh + 1.1, cy)), th["trim"]])
+				elif th["win"] != null:
+					glow.append(_rect_item(r, 0.2, th["win"], hh * 0.5, -0.05))
+			"X":
+				for yy in range(r.position.y, r.end.y):
+					for xx in range(r.position.x, r.end.x):
+						var cc: Color = (th["crate"] as Color).darkened(rng.randf() * 0.15)
+						solid.append([Transform3D(Basis().scaled(Vector3(0.94, 1.1, 0.94)), Vector3(xx + 0.5, 0.55, yy + 0.5)), cc])
+						solid.append([Transform3D(Basis().scaled(Vector3(0.98, 0.1, 0.98)), Vector3(xx + 0.5, 1.1, yy + 0.5)), cc.darkened(0.3)])
+						if rng.randf() < 0.35:
+							solid.append([Transform3D(Basis(Vector3.UP, rng.randf() * 0.5).scaled(Vector3(0.7, 0.7, 0.7)), Vector3(xx + 0.5, 1.5, yy + 0.5)), cc.lightened(0.08)])
+			"S":
+				solid.append(_rect_item(r, 1.1, th["cover"], 0.0, 0.08))
+				solid.append(_rect_item(r, 0.12, (th["cover"] as Color).darkened(0.25), 1.1, 0.02))
+			"P":
+				for yy in range(r.position.y, r.end.y):
+					for xx in range(r.position.x, r.end.x):
+						_theme_prop(th, Vector3(xx + 0.5, 0, yy + 0.5), rng, solid, glow, leaves)
+	if th.get("roof", 0.0) > 0.0:   # CYBER LAB: indoor, a ceiling with light panels over the halls
+		var rf: float = th["roof"]
+		for g in _deco_groups("."):
+			var r: Rect2i = g[1]
+			solid.append(_rect_item(r, 0.2, Color(0.82, 0.85, 0.9), rf, 0.0))
+			if r.size.x >= 2 and r.size.y >= 2:
+				glow.append(_rect_item(r, 0.05, Color(0.9, 0.97, 1.0), rf - 0.05, 0.8))
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.85))
+	_multi(_box(Vector3.ONE), glow, _glow_vc_mat())
+	var sp := SphereMesh.new()
+	sp.radial_segments = 8
+	sp.rings = 4
+	_multi(sp, leaves, _vc_mat(0.8))
+	# the ~ tiles: water / ponds get a surface, void maps get clouds far below
+	var haz := []
+	for g in _deco_groups("~"):
+		var r: Rect2i = g[1]
+		if th["haz"] == null:
+			for i in maxi(1, r.get_area() / 6):
+				var p := Vector3(r.position.x + rng.randf() * r.size.x, -6.0 - rng.randf() * 4.0, r.position.y + rng.randf() * r.size.y)
+				haz.append([Transform3D(Basis().scaled(Vector3(3.0, 1.2, 3.0) * (0.8 + rng.randf())), p), Color(1, 1, 1)])
+		else:
+			haz.append(_rect_item(r, 0.04, th["haz"], 0.0, 0.0))
+	if th["haz"] == null:
+		_multi(sp, haz, _vc_mat(1.0))
+	else:
+		var wm := _vc_mat(0.08)
+		wm.metallic = 0.3
+		_multi(_box(Vector3.ONE), haz, wm)
+	_theme_far(th, rng, cols, rows)
+	_theme_fx(th, cols, rows)
+
+
+func _glow_vc_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # always bright (lit windows, neon)
+	return m
+
+
+func _theme_prop(th: Dictionary, p: Vector3, rng: RandomNumberGenerator, solid: Array, glow: Array, leaves: Array) -> void:
+	match th["prop"]:
+		"tree", "maple":
+			solid.append([Transform3D(Basis().scaled(Vector3(0.3, 2.4, 0.3)), p + Vector3(0, 1.2, 0)), Color(0.35, 0.24, 0.16)])
+			var lc: Color = th.get("leaf", Color(0.3, 0.6, 0.3))
+			for k in 5:
+				var o := Vector3(rng.randf_range(-0.7, 0.7), 2.6 + rng.randf() * 1.0, rng.randf_range(-0.7, 0.7))
+				leaves.append([Transform3D(Basis().scaled(Vector3.ONE * (1.3 + rng.randf() * 0.6)), p + o), lc.darkened(rng.randf() * 0.15).lightened(rng.randf() * 0.1)])
+		"lamp":
+			solid.append([Transform3D(Basis().scaled(Vector3(0.15, 3.2, 0.15)), p + Vector3(0, 1.6, 0)), Color(0.15, 0.15, 0.18)])
+			glow.append([Transform3D(Basis().scaled(Vector3(0.5, 0.25, 0.5)), p + Vector3(0, 3.3, 0)), (th["neon"] as Array)[rng.randi() % (th["neon"] as Array).size()]])
+		"pillar":
+			solid.append([Transform3D(Basis().scaled(Vector3(0.8, 4.2, 0.8)), p + Vector3(0, 2.1, 0)), Color(0.85, 0.88, 0.92)])
+			glow.append([Transform3D(Basis().scaled(Vector3(0.84, 0.12, 0.84)), p + Vector3(0, 1.2, 0)), Color(0.2, 0.9, 1.0)])
+		"cactus":
+			solid.append([Transform3D(Basis().scaled(Vector3(0.35, 2.2, 0.35)), p + Vector3(0, 1.1, 0)), Color(0.3, 0.5, 0.25)])
+			solid.append([Transform3D(Basis().scaled(Vector3(0.6, 0.22, 0.22)), p + Vector3(0.3, 1.2, 0)), Color(0.3, 0.5, 0.25)])
+			solid.append([Transform3D(Basis().scaled(Vector3(0.2, 0.7, 0.2)), p + Vector3(0.55, 1.55, 0)), Color(0.3, 0.5, 0.25)])
+
+
+func _theme_far(th: Dictionary, rng: RandomNumberGenerator, cols: int, rows: int) -> void:
+	var items := []
+	var glow := []
+	match th["far"]:
+		"city":
+			for i in 70:
+				var ang := i * TAU / 70.0
+				var dist := 60.0 + rng.randf() * 40.0
+				var h := 20.0 + rng.randf() * 45.0
+				var w := 6.0 + rng.randf() * 8.0
+				var pos := Vector3(cols / 2.0 + cos(ang) * dist, h / 2.0, rows / 2.0 + sin(ang) * dist * 0.8)
+				items.append([Transform3D(Basis().scaled(Vector3(w, h, w)), pos), Color(0.1, 0.1, 0.16)])
+				for k in 4:
+					var nc: Color = (th["neon"] as Array)[rng.randi() % (th["neon"] as Array).size()]
+					glow.append([Transform3D(Basis().scaled(Vector3(w + 0.1, 0.4, w + 0.1)), pos + Vector3(0, -h / 2.0 + rng.randf() * h, 0)), nc.darkened(0.3)])
+		"clouds":
+			for i in 90:
+				var p := Vector3(cols / 2.0 + rng.randf_range(-110, 110), -10.0 - rng.randf() * 14.0, rows / 2.0 + rng.randf_range(-90, 90))
+				items.append([Transform3D(Basis().scaled(Vector3(14, 4, 10) * (0.6 + rng.randf())), p), Color(1, 1, 1)])
+			for i in 8:   # floating islands with temples
+				var ang := i * TAU / 8.0 + rng.randf() * 0.3
+				var p := Vector3(cols / 2.0 + cos(ang) * 85.0, 2.0 + rng.randf() * 10.0, rows / 2.0 + sin(ang) * 70.0)
+				items.append([Transform3D(Basis().scaled(Vector3(10, 4, 10)), p), Color(0.88, 0.85, 0.78)])
+				items.append([Transform3D(Basis().scaled(Vector3(4, 4, 4)), p + Vector3(0, 4, 0)), Color(0.75, 0.3, 0.25)])
+		"mountains":
+			for i in 30:
+				var ang := i * TAU / 30.0
+				var dist := 80.0 + rng.randf() * 30.0
+				var h := 25.0 + rng.randf() * 25.0
+				items.append([Transform3D(Basis().scaled(Vector3(40, h, 40)), Vector3(cols / 2.0 + cos(ang) * dist, h / 2.0 - 4.0, rows / 2.0 + sin(ang) * dist * 0.8)), Color(0.75, 0.4, 0.25).lerp(Color(0.4, 0.45, 0.35), rng.randf())])
+		"mesas":
+			for i in 30:
+				var ang := i * TAU / 30.0
+				var dist := 75.0 + rng.randf() * 40.0
+				var h := 12.0 + rng.randf() * 18.0
+				var w := 18.0 + rng.randf() * 20.0
+				items.append([Transform3D(Basis().scaled(Vector3(w, h, w * 0.7)), Vector3(cols / 2.0 + cos(ang) * dist, h / 2.0 - 2.0, rows / 2.0 + sin(ang) * dist * 0.8)), Color(0.72, 0.38, 0.24).darkened(rng.randf() * 0.15)])
+	if items.is_empty():
+		return
+	var mesh: Mesh = _box(Vector3.ONE)
+	if th["far"] == "clouds":
+		var sp := SphereMesh.new()
+		sp.radial_segments = 10
+		sp.rings = 5
+		mesh = sp
+	elif th["far"] == "mountains":
+		var cn := CylinderMesh.new()
+		cn.top_radius = 0.0
+		cn.bottom_radius = 0.5
+		cn.height = 1.0
+		cn.radial_segments = 7
+		mesh = cn
+	_multi(mesh, items, _vc_mat(1.0))
+	if not glow.is_empty():
+		_multi(_box(Vector3.ONE), glow, _glow_vc_mat())
+
+
+func _theme_fx(th: Dictionary, cols: int, rows: int) -> void:
+	if th["fx"] == "none":
+		return
+	var pt := CPUParticles3D.new()
+	pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	pt.emission_box_extents = Vector3(cols / 2.0, 0.5, rows / 2.0)
+	pt.position = Vector3(cols / 2.0, 10.0, rows / 2.0)
+	pt.gravity = Vector3.ZERO
+	var q := QuadMesh.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	match th["fx"]:
+		"rain":
+			pt.amount = 1500
+			pt.lifetime = 1.2
+			pt.direction = Vector3(0.05, -1, 0)
+			pt.spread = 2.0
+			pt.initial_velocity_min = 12.0
+			pt.initial_velocity_max = 14.0
+			q.size = Vector2(0.02, 0.5)
+			m.albedo_color = Color(0.6, 0.7, 0.9, 0.6)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		"leaves":
+			pt.amount = 300
+			pt.lifetime = 8.0
+			pt.direction = Vector3(0.3, -1, 0.2)
+			pt.spread = 30.0
+			pt.initial_velocity_min = 0.8
+			pt.initial_velocity_max = 1.5
+			q.size = Vector2(0.14, 0.1)
+			m.albedo_color = Color(0.95, 0.45, 0.12)
+		"dust":
+			pt.amount = 250
+			pt.lifetime = 6.0
+			pt.position.y = 1.5
+			pt.emission_box_extents.y = 1.5
+			pt.direction = Vector3(1, 0, 0.1)
+			pt.spread = 10.0
+			pt.initial_velocity_min = 2.0
+			pt.initial_velocity_max = 3.5
+			q.size = Vector2(0.06, 0.06)
+			m.albedo_color = Color(0.9, 0.7, 0.5, 0.7)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pt.preprocess = pt.lifetime
+	q.material = m
+	pt.mesh = q
+	world.add_child(pt)

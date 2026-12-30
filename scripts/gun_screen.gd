@@ -19,7 +19,7 @@ func _ready() -> void:
 	title.position = Vector2(90, 20)
 	title.add_theme_color_override("font_color", Color(1, 0.95, 0.5))
 	add_child(title)
-	var sub := _label("You carry 1 SMALL gun, 1 BIG gun and the knife. Click a gun to take it. Right click a gun for its skins.  In the match: 1 = big, 2 = small, 3 = knife.", 17)
+	var sub := _label("Buy guns in the match (B).  Click a gun here to pick its skin and buddy.  In the match: 1 = big, 2 = small, 3 = knife.", 17)
 	sub.position = Vector2(92, 84)
 	add_child(sub)
 
@@ -98,10 +98,8 @@ func _card(id: String) -> Control:
 	eq.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 	c.add_child(eq)
 	c.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and id != "knife":
-			Guns.equip(id)
-			_refresh()
-		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		# BUILD 160 (person): no equipping anymore (guns are bought in the match); any click opens the skins
+		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			_open_skins(id))
 	return c
 
@@ -154,7 +152,7 @@ func _preview(id: String, skin := "default", sz := Vector2(168, 60), bud := "") 
 
 func _refresh() -> void:
 	for id in cards:
-		var on: bool = id == Guns.my_small() or id == Guns.my_big() or id == "knife"
+		var on := false   # BUILD 160: nothing is "equipped" anymore
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.08, 0.14, 0.22, 0.9) if on else Color(0.05, 0.08, 0.12, 0.7)
 		sb.border_color = Color(1, 0.85, 0.3) if on else Color(0.55, 0.65, 0.75, 0.6)

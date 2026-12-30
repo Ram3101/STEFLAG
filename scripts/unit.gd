@@ -243,6 +243,7 @@ var sf_small := "spark"
 var cur_gun := "standard"   # the gun in my hands (players pick theirs on the GUN board)
 var cur_skin := "default"   # skin on that gun (GUN board, right click)
 var cur_buddy := ""         # gun buddy charm (from a bundle)
+static var chatting := false   # typing in the chat box (P): no moving / shooting
 static var buy_want := ""    # STORM FLAG: the gun I clicked in the buy menu
 static var gun_slot := 0     # me: 0 = big gun (key 1), 1 = small gun (key 2), 2 = knife (key 3)
 var sub_t := 0.0         # KIFF's F: under the ground (seconds left)
@@ -493,7 +494,7 @@ func _physics_process(delta: float) -> void:
 ## Reads this computer's keyboard and mouse. Used for your own soldier,
 ## and sent to the host when you play Together.
 static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
-	var k := func(key: Key) -> bool: return Input.is_physical_key_pressed(key)
+	var k := func(key: Key) -> bool: return not chatting and Input.is_physical_key_pressed(key)
 	var dir := Vector2.ZERO
 	if k.call(KEY_W) or k.call(KEY_UP):
 		dir.y -= 1
@@ -513,8 +514,8 @@ static func read_local_input(from: Vector2, mouse: Vector2) -> Dictionary:
 	var inp := {
 		"dir": dir.normalized(),
 		"aim": to_mouse.normalized() if to_mouse.length() > 2 else Vector2.ZERO,
-		"fire": Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),
-		"scope": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
+		"fire": not chatting and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),
+		"scope": not chatting and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
 		"jump": k.call(KEY_SPACE),
 		"crouch": k.call(KEY_CTRL),
 		"take": k.call(KEY_E),

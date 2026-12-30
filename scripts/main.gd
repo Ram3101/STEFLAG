@@ -2356,7 +2356,7 @@ func _update_view() -> void:
 	if mouse_check_t <= 0:   # the Mouse slider in the Esc MENU
 		mouse_check_t = 0.5
 		mouse_mult = maxf(Settings.get_value("mouse", 50), 5) / 50.0
-	var lock := not picking and not settings.visible and not game_over and DisplayServer.window_is_focused() and not recall_ui_open() and not sf_buy_open()
+	var lock := not picking and not settings.visible and not game_over and DisplayServer.window_is_focused() and not recall_ui_open() and not sf_buy_open() and not Unit.chatting
 	var want := Input.MOUSE_MODE_CAPTURED if lock else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
@@ -2400,7 +2400,7 @@ func _update_spectate() -> void:
 
 func _input(event: InputEvent) -> void:
 	# guns: 1 = big gun, 2 = small gun, mouse wheel = switch
-	if not recall_ui_open() and not picking and not settings.visible:
+	if not recall_ui_open() and not picking and not settings.visible and not Unit.chatting:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.physical_keycode == KEY_1:
 				Unit.gun_slot = 0
@@ -2423,6 +2423,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _exit_tree() -> void:
+	Unit.chatting = false
 	Unit.fps = false
 	Guns.round_on = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -2958,6 +2959,7 @@ func show_msg(text: String, secs := 2.5) -> void:
 
 
 func _process(delta: float) -> void:
+	_chat_tick(delta)
 	if plant:
 		_sf_process(delta)
 	if fx_layer == null:
@@ -3079,6 +3081,11 @@ func _sounds() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_P \
+			and not Unit.chatting and not settings.visible and not picking:
+		_chat_open()   # P: chat box (everyone sees it, enemies too)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and _recall_key(event.physical_keycode):
 		get_viewport().set_input_as_handled()
 		return
@@ -5570,13 +5577,13 @@ func _update_recall_ui(delta: float) -> void:
 func _update_help(ab: String) -> void:
 	var my_ab: Dictionary = Abilities.LIST.get(ab, {})
 	if swd:   # SWORDSMAN: no guns, no skills
-		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   Esc menu"
+		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   P chat   Esc menu"
 	elif plant and my_ab.get("keys", false):   # STORM FLAG
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	elif my_ab.get("keys", false):
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Y inspect   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Y inspect   Hold E flag   F %s   Q %s / score   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   Esc menu"
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   P chat   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
 		help_label.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run   SKILL: ability"
 
@@ -7790,3 +7797,116 @@ func _draw_sf_minimap(k: float, mine: int) -> void:
 	minimap.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -12), p + Vector2(8, -9), p + Vector2(0, -6)]), c)
 	if sf_ring >= 0:
 		minimap.draw_arc(sf_pos * k, sf_ring_radius() * k, 0, TAU, 32, Color(0.6, 0.9, 1.0), 2.0)
+
+
+# ---------------- CHAT (person's ask): P opens a box, Enter sends to EVERYONE in the match ----------------
+const CHAT_KEEP := 8          # lines kept on screen
+const CHAT_SHOW := 9.0        # seconds a line stays before it fades out
+const CHAT_MAX := 100         # letters per message
+var chat_log: VBoxContainer
+var chat_edit: LineEdit
+var chat_lines := []          # [Label, age]
+
+
+func _chat_build() -> void:
+	var layer: Node = top_bar.get_parent()
+	chat_log = VBoxContainer.new()
+	chat_log.position = Vector2(16, 380)
+	chat_log.size = Vector2(460, 200)
+	chat_log.alignment = BoxContainer.ALIGNMENT_END
+	chat_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chat_log.add_theme_constant_override("separation", 2)
+	layer.add_child(chat_log)
+	chat_edit = LineEdit.new()
+	chat_edit.position = Vector2(16, 586)
+	chat_edit.size = Vector2(460, 34)
+	chat_edit.max_length = CHAT_MAX
+	chat_edit.placeholder_text = "Say something to everyone...  (Enter = send, Esc = close)"
+	chat_edit.add_theme_font_size_override("font_size", 16)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0.7)
+	sb.border_color = Color(1, 0.85, 0.3)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(6)
+	chat_edit.add_theme_stylebox_override("normal", sb)
+	chat_edit.add_theme_stylebox_override("focus", sb)
+	chat_edit.visible = false
+	chat_edit.text_submitted.connect(_chat_send)
+	chat_edit.gui_input.connect(func(e):
+		if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE:
+			_chat_close()
+			chat_edit.accept_event())
+	layer.add_child(chat_edit)
+
+
+func _chat_open() -> void:
+	if chat_edit == null:
+		_chat_build()
+	Unit.chatting = true
+	chat_edit.text = ""
+	chat_edit.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	chat_edit.grab_focus()
+
+
+func _chat_close() -> void:
+	Unit.chatting = false
+	if chat_edit:
+		chat_edit.release_focus()
+		chat_edit.visible = false
+
+
+func _chat_send(text: String) -> void:
+	text = text.strip_edges().left(CHAT_MAX)
+	_chat_close()
+	if text == "":
+		return
+	var me = _local_unit()
+	var who: String = me.board_name if me else Engine.get_meta("account", "Player")
+	var team: int = me.team if me else 0
+	if together and multiplayer.has_multiplayer_peer():
+		net_chat.rpc(who, team, text)
+	else:
+		net_chat(who, team, text)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func net_chat(who: String, team: int, text: String) -> void:
+	if chat_log == null:
+		_chat_build()
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = false
+	l.fit_content = true
+	l.scroll_active = false
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(460, 0)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("normal_font_size", 16)
+	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	var mine: bool = team == _my_team()
+	l.push_color(Color(0.8, 0.8, 0.8))
+	l.add_text("[ALL] ")
+	l.pop()
+	l.push_color(TEAM_COLORS[clampi(team, 0, TEAM_COLORS.size() - 1)] if not mine else Color(0.55, 0.85, 1.0))
+	l.add_text(who.left(20) + ": ")
+	l.pop()
+	l.push_color(Color.WHITE)
+	l.add_text(text.left(CHAT_MAX))
+	l.pop()
+	chat_log.add_child(l)
+	chat_lines.append([l, 0.0])
+	while chat_lines.size() > CHAT_KEEP:
+		chat_lines.pop_front()[0].queue_free()
+	sfx.play("take")
+
+
+## Every frame: lines fade after a while (all show again while you type).
+func _chat_tick(delta: float) -> void:
+	if chat_log == null:
+		return
+	for c in chat_lines:
+		c[1] += delta
+		var a: float = 1.0 if Unit.chatting else clampf(CHAT_SHOW - c[1], 0.0, 1.0)
+		c[0].modulate.a = a

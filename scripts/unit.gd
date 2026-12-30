@@ -1409,7 +1409,8 @@ func _snipe(dir: Vector2, g: Dictionary) -> void:
 			if u.global_position.distance_to(p) < RADIUS + 2.0:
 				probe.h = h
 				if probe._hits_height(u):
-					u.take_hit(probe.gun_damage(u, float(g.dmg)), self)
+					# LONGSHOT (person's rule): any hit kills, wherever it lands
+					u.take_hit(probe.HEADSHOT_KILL if g.get("oneshot", false) else probe.gun_damage(u, float(g.dmg)), self)
 					end = p
 					done = true
 					break

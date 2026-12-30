@@ -32,7 +32,7 @@ const LIST := {
 			"info": "38 dmg, 8.5 shots/s"},
 	"nova":     {"name": "NOVA",     "slot": "big",   "type": "RIFLES",   "dmg": 45, "rate": 4.0,  "pellets": 1, "spread": 0.0, "ads": true,  "spd": 950.0,  "life": 1.5,  "move": 0.97, "len": 0.3,
 			"info": "45 dmg, 4 shots/s, far"},
-	"longshot": {"name": "LONGSHOT", "slot": "big",   "type": "SNIPERS",  "dmg": 90, "rate": 0.8,  "pellets": 1, "spread": 0.0, "scope": true,  "spd": 1500.0, "life": 1.6,  "move": 0.85, "len": 0.34,
+	"longshot": {"name": "LONGSHOT", "slot": "big",   "type": "SNIPERS",  "dmg": 90, "rate": 0.8,  "pellets": 1, "spread": 0.0, "scope": true, "oneshot": true,  "spd": 1500.0, "life": 1.6,  "move": 0.85, "len": 0.34,
 			"info": "90 dmg, slow, very far"},
 	"hawk":     {"name": "HAWK",     "slot": "big",   "type": "SNIPERS",  "dmg": 70, "rate": 1.6,  "pellets": 1, "spread": 0.0, "scope": true,  "spd": 1400.0, "life": 1.6,  "move": 0.9,  "len": 0.32,
 			"info": "70 dmg, quick sniper"},

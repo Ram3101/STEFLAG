@@ -205,6 +205,25 @@ func _ready() -> void:
 	mail.add_child(icon)
 	mail.pressed.connect(_show_mail)
 	add_child(mail)
+	# SETTINGS at the top: the gear picture (person's icon), same white style
+	var gear := Button.new()
+	gear.tooltip_text = "Settings"
+	gear.custom_minimum_size = Vector2(84, 56)
+	gear.position = Vector2(730, 34)
+	for st_name in ["normal", "focus"]:
+		gear.add_theme_stylebox_override(st_name, ms)
+	for st_name in ["hover", "pressed"]:
+		gear.add_theme_stylebox_override(st_name, mh)
+	var gi := TextureRect.new()
+	gi.texture = load("res://settings_icon.png")
+	gi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	gi.position = Vector2(12, 7)
+	gi.size = Vector2(60, 42)
+	gi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gear.add_child(gi)
+	gear.pressed.connect(_show_settings)
+	add_child(gear)
 	mail_dot = Panel.new()
 	var ds := StyleBoxFlat.new()
 	ds.bg_color = Color(1, 0.2, 0.2)
@@ -600,3 +619,81 @@ func _show_controls() -> void:
 			dl.add_theme_font_size_override("font_size", 18)
 			dl.add_theme_color_override("font_color", Color(0.9, 0.92, 0.95))
 			line.add_child(dl)
+
+
+# ---------- SETTINGS (person): gear button in the lobby ----------
+const Settings = preload("res://scripts/settings.gd")
+var settings_board: Control
+
+func _show_settings() -> void:
+	if settings_board:
+		settings_board.queue_free()
+	settings_board = Control.new()
+	settings_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(settings_board)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_board.add_child(dim)
+	var panel := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.07, 0.12, 0.97)
+	st.border_color = Color(1, 0.85, 0.25)
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(12)
+	st.set_content_margin_all(30)
+	panel.add_theme_stylebox_override("panel", st)
+	panel.custom_minimum_size = Vector2(520, 0)
+	panel.position = Vector2(380, 130)
+	settings_board.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 20)
+	panel.add_child(v)
+	var t := Label.new()
+	t.text = "SETTINGS"
+	t.add_theme_font_size_override("font_size", 38)
+	t.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	for row in [["Sound", "sound", 80], ["Music", "music", 60], ["Mouse", "mouse", 50]]:
+		v.add_child(_set_slider(row[0], row[1], row[2]))
+	if not OS.has_feature("web"):
+		var fs := CheckButton.new()
+		fs.text = "Fullscreen"
+		fs.add_theme_font_size_override("font_size", 24)
+		fs.button_pressed = Settings.get_value("fullscreen", false)
+		fs.toggled.connect(func(on): Settings.set_value("fullscreen", on))
+		v.add_child(fs)
+	var close := Button.new()
+	close.text = "CLOSE"
+	close.custom_minimum_size = Vector2(200, 60)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.add_theme_font_size_override("font_size", 26)
+	close.pressed.connect(func(): settings_board.queue_free(); settings_board = null)
+	v.add_child(close)
+
+
+func _set_slider(text: String, key: String, default: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(100, 0)
+	l.add_theme_font_size_override("font_size", 24)
+	row.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = 100
+	sl.step = 5
+	sl.value = Settings.get_value(key, default)
+	sl.custom_minimum_size = Vector2(260, 30)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(sl)
+	var pct := Label.new()
+	pct.text = "%d%%" % sl.value
+	pct.add_theme_font_size_override("font_size", 22)
+	row.add_child(pct)
+	sl.value_changed.connect(func(val):
+		pct.text = "%d%%" % val
+		Settings.set_value(key, int(val)))
+	return row

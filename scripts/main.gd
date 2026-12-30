@@ -1141,7 +1141,7 @@ func _ready() -> void:
 	swd = Engine.get_meta("swd", false)
 	if swd:
 		win_score = SWD_WIN_SCORE
-	plant = Engine.get_meta("plant", false) and not swd and not obo
+	plant = not swd and not obo and not oam   # STORM FLAG rounds are the main gameplay (Single, Together, Normal, Ranked) since BUILD 148
 	Guns.round_on = plant   # STORM FLAG: you only have the guns you buy
 	if together:
 		is_host = multiplayer.is_server()
@@ -1162,8 +1162,9 @@ func _ready() -> void:
 		match_time = 3600.0   # the rounds have their own clock
 	elif not MAPS.has(map_name):
 		map_name = random_map()
-	if plant and not map_name in plant_maps():   # STORM FLAG: only the maps with A / B sites
-		map_name = plant_maps().pick_random()
+	if plant and not map_name in plant_maps():   # STORM FLAG: only the maps with A / B sites (same pick on every computer)
+		var pm := plant_maps()
+		map_name = pm[absi(hash(map_name)) % pm.size()]
 	_build_map()
 	_build_hud()
 	_apply_view()
@@ -5570,6 +5571,8 @@ func _update_help(ab: String) -> void:
 	var my_ab: Dictionary = Abilities.LIST.get(ab, {})
 	if swd:   # SWORDSMAN: no guns, no skills
 		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   Esc menu"
+	elif plant and my_ab.get("keys", false):   # STORM FLAG
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	elif my_ab.get("keys", false):
 		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Y inspect   Hold E flag   F %s   Q %s / score   X %s   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:

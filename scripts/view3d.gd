@@ -80,6 +80,7 @@ func setup(g) -> void:
 		"Cable Car Islands": [Color(0.55, 0.78, 0.98), Color(0.95, 0.95, 0.9), 0.62, Color(0.7, 0.85, 0.95), 0.006, 1.2, Color(1.0, 0.95, 0.85)],
 		"Gauntlet": [Color(0.55, 0.75, 0.98), Color(1.0, 0.95, 0.88), 0.62, Color(0.8, 0.82, 0.85), 0.006, 1.15, Color(1.0, 0.93, 0.8)],
 		"Grand Bridge": [Color(0.5, 0.7, 0.95), Color(0.95, 0.92, 0.88), 0.62, Color(0.72, 0.8, 0.9), 0.007, 1.2, Color(1.0, 0.92, 0.8)],
+		"Summit Peak": [Color(0.6, 0.74, 0.92), Color(0.92, 0.96, 1.0), 0.66, Color(0.86, 0.91, 0.98), 0.011, 1.2, Color(1.0, 0.97, 0.92)],
 		"Sandstone Outpost": [Color(0.78, 0.86, 0.95), Color(1.0, 0.92, 0.8), 0.6, Color(0.92, 0.84, 0.7), 0.009, 1.25, Color(1.0, 0.9, 0.72)],
 		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
 	}
@@ -297,6 +298,8 @@ func _build_map() -> void:
 		_paradise_floor(img, cols, rows)
 	elif game.map_name == "Sandstone Outpost":
 		_outpost_floor(img, cols, rows)
+	elif game.map_name == "Summit Peak":
+		_summit_floor(img, cols, rows)
 	else:
 		img.fill(Color(0.36, 0.14, 0.1))
 		for y in rows * 8:
@@ -349,6 +352,8 @@ func _build_map() -> void:
 		_build_paradise()
 	elif game.map_name == "Sandstone Outpost":
 		_build_outpost()
+	elif game.map_name == "Summit Peak":
+		_build_summit()
 	else:
 		_build_festival(walls)
 	_lighten(world, 45.0)
@@ -5268,3 +5273,190 @@ func _sf_rig_tick(me, dt: float) -> void:
 		sf_rig.position = Vector3(0.06 + randf_range(-0.004, 0.004), y2, -0.5)
 		sf_rig.rotation = Vector3(-0.15 + sin(t * 7.0) * 0.06, 0.0, sin(t * 5.0) * 0.08)
 		sf_rig_pole.rotation = Vector3(0, 0, 0)
+
+
+# ---------- SUMMIT PEAK (person, 2026-12-30): our own snowy mountain map ----------
+## Floor: packed snow, stone paving on the sites / prayer hall, the chasm (~) is a dark drop.
+func _summit_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 51
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col: Color
+			if _deco(t.x, t.y) == "~":
+				var edge := 0.0   # lighter mist near the rim
+				for d in [Vector2i(0, 1), Vector2i(0, -1)]:
+					if _deco(t.x + d.x, t.y + d.y) != "~":
+						edge = 0.25
+				col = Color(0.1, 0.13, 0.22).lerp(Color(0.75, 0.8, 0.9), edge + rng.randf() * 0.08)
+			elif (t.x >= 53 and t.x <= 67 and (t.y <= 14 or t.y >= 29)) or (t.x >= 27 and t.x <= 42 and t.y >= 16 and t.y <= 27):
+				col = Color(0.62, 0.62, 0.66) if (t.x + t.y) % 2 == 0 else Color(0.56, 0.56, 0.6)
+				if x % 8 == 0 or y % 8 == 0:
+					col = col.darkened(0.25)
+				if rng.randf() < 0.04:
+					col = Color(0.93, 0.95, 1.0)   # snow dust on the stones
+			else:
+				col = Color(0.9, 0.93, 0.98).darkened(rng.randf() * 0.06)
+				if rng.randf() < 0.008:
+					col = Color(0.55, 0.58, 0.62)   # a pebble
+			img.set_pixel(x, y, col)
+
+
+## SUMMIT PEAK: R grey mountain rock with snow on top (whitewashed monastery walls with a red band
+## around the prayer hall), W the outer cliff, H red monastery pillars, X supply crates, S snow banks,
+## P snowy pines, ~ the chasm with a rope bridge. Prayer flags over the open areas, snow falling.
+func _build_summit() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var solid := []
+	var snow := []
+	var wood := []
+	var flags := []
+	var dark := []
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var white := Color(0.95, 0.97, 1.0)
+	for g in _deco_groups("WRHXSP"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		var cx := r.position.x + r.size.x / 2.0
+		var cy := r.position.y + r.size.y / 2.0
+		match ch:
+			"W":
+				solid.append(_rect_item(r, 9.0, Color(0.42, 0.44, 0.5)))
+				snow.append(_rect_item(r, 0.5, white, 9.0, -0.2))
+			"R":
+				var monastery := cx >= 24 and cx <= 57 and cy >= 11 and cy <= 33
+				if monastery:
+					var h := 5.0 + float(rng.randi_range(0, 2)) * 0.8
+					solid.append(_rect_item(r, h, Color(0.93, 0.91, 0.86)))
+					solid.append(_rect_item(r, 0.8, Color(0.55, 0.16, 0.12), h - 0.8, -0.1))   # red band
+					solid.append(_rect_item(r, 0.25, Color(0.3, 0.22, 0.18), h, -0.2))        # flat roof edge
+					solid.append(_rect_item(r, 0.6, Color(0.6, 0.58, 0.55), 0.0, -0.06))     # stone base
+					if r.size.x >= 3:
+						for wx in range(r.position.x + 1, r.end.x - 1, 3):
+							dark.append([Transform3D(Basis().scaled(Vector3(0.8, 1.1, r.size.y + 0.06)), Vector3(wx + 0.5, 2.6, cy)), Color(0.15, 0.1, 0.08)])
+				else:
+					var h := 5.5 + rng.randf() * 3.5
+					var c := Color(0.48, 0.5, 0.56).darkened(rng.randf() * 0.15)
+					solid.append(_rect_item(r, h, c))
+					snow.append(_rect_item(r, 0.45, white, h, -0.15))
+					if r.size.x >= 2 and r.size.y >= 2:   # a rough lump on top
+						var lump := Rect2i(r.position + Vector2i(r.size.x / 4, r.size.y / 4), Vector2i(maxi(1, r.size.x / 2), maxi(1, r.size.y / 2)))
+						solid.append(_rect_item(lump, 1.4, c.lightened(0.05), h, 0.0))
+						snow.append(_rect_item(lump, 0.35, white, h + 1.4, -0.1))
+			"H":
+				solid.append(_rect_item(r, 4.6, Color(0.6, 0.15, 0.12), 0.0, 0.3))
+				solid.append(_rect_item(r, 0.5, Color(0.85, 0.65, 0.25), 4.6, -0.2))   # gold cap
+				solid.append(_rect_item(r, 0.4, Color(0.55, 0.53, 0.5), 0.0, -0.15))
+			"X":
+				for yy in range(r.position.y, r.end.y):
+					for xx in range(r.position.x, r.end.x):
+						var cw := Color(0.5, 0.36, 0.22).darkened(rng.randf() * 0.15)
+						wood.append([Transform3D(Basis().scaled(Vector3(0.94, 1.1, 0.94)), Vector3(xx + 0.5, 0.55, yy + 0.5)), cw])
+						snow.append([Transform3D(Basis().scaled(Vector3(0.9, 0.1, 0.9)), Vector3(xx + 0.5, 1.15, yy + 0.5)), white])
+						if rng.randf() < 0.4:
+							wood.append([Transform3D(Basis(Vector3.UP, rng.randf() * 0.5).scaled(Vector3(0.7, 0.7, 0.7)), Vector3(xx + 0.5, 1.5, yy + 0.5)), cw.lightened(0.1)])
+			"S":
+				snow.append(_rect_item(r, 1.2, Color(0.9, 0.94, 1.0), 0.0, 0.05))
+				snow.append(_rect_item(r, 0.4, white, 1.2, 0.3))
+			"P":
+				var p := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				wood.append([Transform3D(Basis().scaled(Vector3(0.3, 1.6, 0.3)), p + Vector3(0, 0.8, 0)), Color(0.38, 0.26, 0.16)])
+				for k in 4:
+					var w := 1.9 - k * 0.4
+					flags.append([Transform3D(Basis().scaled(Vector3(w, 1.3, w)), p + Vector3(0, 1.6 + k * 1.0, 0)), Color(0.14, 0.36, 0.24).darkened(rng.randf() * 0.1)])
+					snow.append([Transform3D(Basis().scaled(Vector3(w * 0.7, 0.18, w * 0.7)), p + Vector3(0, 1.9 + k * 1.0, 0)), white])
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.9))
+	_multi(_box(Vector3.ONE), snow, _vc_mat(0.75))
+	_multi(_box(Vector3.ONE), wood, _vc_mat(0.85))
+	_multi(_box(Vector3.ONE), dark, _vc_mat(0.9))
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.5
+	cone.height = 1.0
+	cone.radial_segments = 8
+	_multi(cone, flags, _vc_mat(0.85))
+	# rope bridge: planks, posts and ropes over the chasm
+	var bridge := []
+	var bx0 := -1
+	var bx1 := -1
+	var by0 := 999
+	var by1 := -1
+	for y in rows:
+		for x in cols:
+			if _deco(x, y) == "." and _deco(x, y - 1) == "~" or _deco(x, y) == "." and _deco(x, y + 1) == "~" or (_deco(x, y) == "." and _deco(x, y - 2) == "~" and _deco(x, y + 2) == "~"):
+				if bx0 < 0 or x < bx0: bx0 = x
+				bx1 = maxi(bx1, x)
+				by0 = mini(by0, y)
+				by1 = maxi(by1, y)
+	if bx0 >= 0:
+		for x in range(bx0, bx1 + 1):
+			if _deco(x, by0 - 1) != "~":
+				continue
+			for k in 2:
+				bridge.append([Transform3D(Basis().scaled(Vector3(0.44, 0.12, by1 - by0 + 1.4)), Vector3(x + 0.25 + k * 0.5, 0.06, (by0 + by1 + 1) / 2.0)), Color(0.5, 0.36, 0.22).darkened(rng.randf() * 0.2)])
+			if (x - bx0) % 3 == 0:
+				for side in [by0 - 0.05, by1 + 1.05]:
+					bridge.append([Transform3D(Basis().scaled(Vector3(0.16, 1.3, 0.16)), Vector3(x + 0.5, 0.65, side)), Color(0.36, 0.25, 0.15)])
+		for side in [by0 - 0.05, by1 + 1.05]:
+			for hgt in [1.2, 0.7]:
+				bridge.append([Transform3D(Basis().scaled(Vector3(bx1 - bx0 + 1.0, 0.05, 0.05)), Vector3((bx0 + bx1 + 1) / 2.0, hgt, side)), Color(0.72, 0.62, 0.42)])
+	_multi(_box(Vector3.ONE), bridge, _vc_mat(0.9))
+	# prayer flags strung over the open areas (5 colours)
+	var fcol := [Color(0.2, 0.4, 0.9), Color(0.95, 0.95, 0.95), Color(0.85, 0.15, 0.15), Color(0.15, 0.65, 0.3), Color(0.95, 0.8, 0.15)]
+	var lines := [[Vector2(53, 3), Vector2(67, 14)], [Vector2(53, 40), Vector2(67, 29)], [Vector2(9, 13), Vector2(17, 30)],
+			[Vector2(57, 18), Vector2(68, 25)], [Vector2(27, 16), Vector2(42, 27)], [Vector2(27, 27), Vector2(42, 16)], [Vector2(45, 3), Vector2(50, 9)]]
+	var pf := []
+	for ln in lines:
+		var a: Vector2 = ln[0]
+		var b: Vector2 = ln[1]
+		var n := int(a.distance_to(b) / 0.8)
+		for i in n:
+			var t := (i + 0.5) / float(n)
+			var q := a.lerp(b, t)
+			var hh := 5.2 - sin(t * PI) * 1.2   # the string sags
+			var ang := atan2(b.y - a.y, b.x - a.x)
+			pf.append([Transform3D(Basis(Vector3.UP, -ang).scaled(Vector3(0.5, 0.42, 0.04)), Vector3(q.x, hh - 0.22, q.y)), fcol[i % 5]])
+	_multi(_box(Vector3.ONE), pf, _vc_mat(0.8))
+	# far snowy peaks all around
+	var peaks := []
+	var caps := []
+	for i in 34:
+		var ang := i * TAU / 34.0 + rng.randf() * 0.12
+		var dist := 75.0 + rng.randf() * 35.0
+		var pos := Vector3(cols / 2.0 + cos(ang) * dist, -6.0, rows / 2.0 + sin(ang) * dist * 0.8)
+		var hgt := 30.0 + rng.randf() * 30.0
+		var wid := 30.0 + rng.randf() * 22.0
+		peaks.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wid, hgt, wid)), pos + Vector3(0, hgt / 2.0, 0)), Color(0.45, 0.5, 0.6).darkened(rng.randf() * 0.15)])
+		caps.append([Transform3D(Basis().scaled(Vector3(wid * 0.36, hgt * 0.36, wid * 0.36)), pos + Vector3(0, hgt * 0.82 + 0.3, 0)), white])
+	var pk := CylinderMesh.new()
+	pk.top_radius = 0.0
+	pk.bottom_radius = 0.5
+	pk.height = 1.0
+	pk.radial_segments = 7
+	_multi(pk, peaks, _vc_mat(1.0))
+	_multi(pk, caps, _vc_mat(0.8))
+	# falling snow over the whole map
+	var sn := CPUParticles3D.new()
+	sn.amount = 900
+	sn.lifetime = 7.0
+	sn.preprocess = 7.0
+	sn.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	sn.emission_box_extents = Vector3(cols / 2.0, 0.5, rows / 2.0)
+	sn.position = Vector3(cols / 2.0, 12.0, rows / 2.0)
+	sn.direction = Vector3(0.2, -1, 0.1)
+	sn.spread = 10.0
+	sn.gravity = Vector3.ZERO
+	sn.initial_velocity_min = 1.4
+	sn.initial_velocity_max = 2.2
+	var flake := QuadMesh.new()
+	flake.size = Vector2(0.07, 0.07)
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fm.albedo_color = Color(1, 1, 1)
+	flake.material = fm
+	sn.mesh = flake
+	world.add_child(sn)

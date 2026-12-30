@@ -31,7 +31,7 @@ const OBO_MAP := "Roman Arena"
 ## New maps that are built but not out yet (the person says "update" to let them out).
 const HIDDEN_MAPS := ["Sandstone Outpost"]   # Outpost is a STORM FLAG-only round map
 ## Maps written FULL width (not a left half that gets mirrored): round-shooter style layouts.
-const FULL_MAPS := ["Sandstone Outpost"]
+const FULL_MAPS := ["Sandstone Outpost", "Summit Peak"]
 
 ## FLAG PLANT mode (new mode, being built, hidden): only 2 plant spots per map, in the MIDDLE of the map
 ## (person), A = top, B = bottom, same distance from both spawns. Value = the tile ROW of A and B;
@@ -47,6 +47,7 @@ const PLANT_SITES := {
 	"Grand Bridge": [10, 33],
 	"Jungle": [12, 23],
 	"Sandstone Outpost": [Vector2i(59, 10), Vector2i(59, 33)],   # near the defenders (right)
+	"Summit Peak": [Vector2i(60, 8), Vector2i(60, 35)],
 }
 const SITE_R := 3.0   # plant spot radius in tiles (metres)
 var plant := false    # FLAG PLANT mode on (hidden for now: Engine meta "plant")
@@ -74,6 +75,8 @@ static func random_map() -> String:
 
 ## The maps players can choose (no 1 vs 1 arena, no hidden maps).
 static func map_names() -> Array:
+	if SUMMIT_LIVE:   # the person deleted all the old maps: Summit Peak is the only one
+		return ["Summit Peak"]
 	var keys: Array = MAPS.keys()
 	keys.erase(OBO_MAP)
 	for h in HIDDEN_MAPS:
@@ -582,6 +585,54 @@ const MAPS := {
 		"#...............................",
 		"#...............................",
 		"################################",
+	],
+	# SUMMIT PEAK (person, 2026-12-30): original 2-site mountain map, layout from mapgen/summit.py
+	"Summit Peak": [
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR~~~~~~~~~~~~~~RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR~~~~~~~~~~~~~~..P...RR...............RRRRRRRRRRRW",
+		"WRRRRRRRRRRR............P......~~~~~~~~~~~~~~......RR..........XX...RRRRRRRRRRRW",
+		"WRRRRRRRRRRR............................................XX..........RRRRRRRRRRRW",
+		"WRRRRRRRRRRR............................................XX..........RRRRRRRRRRRW",
+		"WRRRRRRRRRRR.......................................RR...............RRRRRRRRRRRW",
+		"WRRRRRRRRRRR.........P.........~~~~~~~~~~~~~~......RR...............RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRRRRRRRR~~~~~~~~~~~~~~...SS.RR...............RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRRRRRRRR~~~~~~~~~~~~~~RRRRRRRR..S.........XX.RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRRRRRRRR~~~~~~~~~~~~~~RRRRRRRR..S...SS....XX.RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRRRRRRRRRRRRRRR..............................RRRRRRRRRRRW",
+		"WRRRRRRRR........PRRRRRRRRRRRRRRRRRRRR..............................RRRRRRRRRRRW",
+		"WRRRRRRRR....P....RRRRRRRRRRRRRRRRRRRR...RRRRRRRRRRRR...............RRRRRRRRRRRW",
+		"WRRRRRRRR.........RRRRRRRRRRRRRRRRRRRR...RRRRRRRRRRRRRRRRRRRR....RRRRRRRRRRRRRRW",
+		"WRRRRRRRR.........RRRRRRRRR................RRRRRRRRRRRRRRRRRR....RRRR..........W",
+		"W.................RRRRRRRRR................RRRRRRRRRRRRRRRRRR....RRRR..........W",
+		"W.................RRRRRRRRR...HH......HH...RRRRR..........P....................W",
+		"W.............................HH......HH...RRRRR...............................W",
+		"W..........................................RRRRR...............................W",
+		"W..............XX.................HH.......RRRRR..............XXX..............W",
+		"W..............XX.................HH..............RRRRRRR.....XXX..............W",
+		"W.................................................RRRRRRR......................W",
+		"W.............................HH......HH..........RRRRRRR......................W",
+		"W.................RRRRRRRRR...HH......HH.....SS...RRRRRRR.P....................W",
+		"W.................RRRRRRRRR................RRRRRRRRRRRRRRRRRR....RRRR..........W",
+		"WRRRRRRRR.........RRRRRRRRR................RRRRRRRRRRRRRRRRRR....RRRR..........W",
+		"WRRRRRRRR.........RRRRRRRRRRRRRRRRRRRR...RRRRRRRRRRRRRRRRRRRR....RRRRRRRRRRRRRRW",
+		"WRRRRRRRR....P....RRRRRRRRRRRRRRRRRRRR...RRRRRRRRRRRR...............RRRRRRRRRRRW",
+		"WRRRRRRRR........PRRRRRRRRRRRRRRRRRRRR.....................SS.......RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRRRRRRRRRRRRRRR..............................RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR...XX.......XX.RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRR.....................RRRRRRR...XX.......XX.RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRR.....................RRRRRRR...............RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRR..........SS.........RRRRRRR...............RRRRRRRRRRRW",
+		"WRRRRRRRRRRR......RRRRRRR......RRRRRRRRRRRR........RR...............RRRRRRRRRRRW",
+		"WRRRRRRRRRRR................RRRRRRRRRRRRRRR............S............RRRRRRRRRRRW",
+		"WRRRRRRRRRRR................RRRRRRRRRRRRRRR............S............RRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRR..........RRRRRRRRRRRRRRR........RR..........XX...RRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRR..SS......RRRRRRRRRRRRRRR....P...RR...............RRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+,
 	],
 	"Sandstone Outpost": [
 		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
@@ -1162,7 +1213,7 @@ func _ready() -> void:
 		match_time = 3600.0   # the rounds have their own clock
 	elif not MAPS.has(map_name):
 		map_name = random_map()
-	if plant and not map_name in plant_maps():   # STORM FLAG: only the maps with A / B sites (same pick on every computer)
+	if plant and not map_name in plant_maps() and Engine.get_meta("force_map", "") != map_name:   # STORM FLAG: only the maps with A / B sites (same pick on every computer)
 		var pm := plant_maps()
 		map_name = pm[absi(hash(map_name)) % pm.size()]
 	_build_map()
@@ -7179,7 +7230,13 @@ var sf_flash := 0.0      # white flash on the screen (lightning)
 var sf_dark: ColorRect = null
 
 
+## SUMMIT PEAK (person: "delete all, let create a new map"): when it goes out it becomes the ONLY map.
+const SUMMIT_LIVE := true
+
+
 static func plant_maps() -> Array:
+	if SUMMIT_LIVE:
+		return ["Summit Peak"]
 	var a: Array = ROUND_MAPS.keys()
 	a.append("Sandstone Outpost")
 	return a

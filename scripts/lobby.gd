@@ -15,7 +15,7 @@ const SLOTS := 5                       # players per team
 const RED := 1                         # team numbers used by the game
 const BLUE := 0
 const COLORS := {RED: Color(0.75, 0.25, 0.3), BLUE: Color(0.15, 0.6, 0.6)}
-const NAMES := {RED: "RED", BLUE: "BLUE"}
+const NAMES := {RED: "RED - ATTACK", BLUE: "BLUE - DEFENSE"}   # person: in Together red attacks first, blue defends
 
 # Everyone in the room: { peer id: {"name": "...", "team": 0 or 1} }
 var players := {}

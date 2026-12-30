@@ -7539,6 +7539,8 @@ static func plant_maps() -> Array:
 
 func _sf_setup() -> void:
 	sf_home = [base_pos[0], base_pos[1]]
+	if together:
+		sf_atk = 1   # person: in Together RED attacks and BLUE defends (they swap at half time)
 	for f in flags:
 		f.visible = false
 	win_score = SF_WIN

@@ -7321,7 +7321,7 @@ func _sf_update(delta: float) -> void:
 			sf_ring += delta
 			var r := SF_RING_R * clampf(sf_ring / SF_RING_TIME, 0.0, 1.0)
 			for u in units:
-				if u.alive and not u.gone and u.team != sf_atk and u.global_position.distance_to(sf_pos) <= r:
+				if u.alive and not u.gone and u.global_position.distance_to(sf_pos) <= r:   # the lightning kills EVERYONE in 15 m, attackers too (person's rule)
 					u._die(null)
 			if sf_ring >= SF_RING_TIME + 0.6:
 				_sf_end_round(sf_atk, "The lightning claimed the site.")
@@ -7462,13 +7462,15 @@ func sf_bot_goal(u) -> Vector2:
 		var c = sf_carrier_unit()
 		if c:
 			return _sf_near(u, c.global_position, 90.0)
-		if sf_state == "planted" or sf_phase == "strike":
+		if sf_phase == "strike" or (sf_state == "planted" and sf_t <= 12.0):   # get out before the lightning
+			return u.global_position + (u.global_position - sf_pos).normalized() * 260.0
+		if sf_state == "planted":
 			return _sf_near(u, sf_pos, 170.0)
 		return site_pos(sf_site)
+	if sf_phase == "strike" or (sf_state == "planted" and sf_t <= 4.0):   # too late: run from the lightning
+		return u.global_position + (u.global_position - sf_pos).normalized() * 260.0
 	if sf_state == "planted":
 		return sf_pos
-	if sf_phase == "strike":
-		return u.global_position + (u.global_position - sf_pos).normalized() * 200.0
 	return _sf_near(u, site_pos(me % 2), 110.0)
 
 

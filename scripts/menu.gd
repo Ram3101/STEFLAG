@@ -153,11 +153,37 @@ func _ready() -> void:
 	gun.position = Vector2(580, 34)
 	gun.pressed.connect(func(): get_tree().change_scene_to_file("res://gun.tscn"))
 	add_child(gun)
+	# person: SHOP and GUN show their pictures (a market stall, a pistol) like the mailbox
+	for pair in [[shop, "res://shop_icon.png", Vector2(430, 34)], [gun, "res://gun_icon.png", Vector2(530, 34)]]:
+		var b: Button = pair[0]
+		b.text = ""
+		b.custom_minimum_size = Vector2(84, 56)
+		b.size = Vector2(84, 56)
+		b.position = pair[2]
+		var ws := StyleBoxFlat.new()
+		ws.bg_color = Color(0.97, 0.97, 1.0, 0.95)
+		ws.border_color = Color(1, 0.85, 0.25)
+		ws.set_border_width_all(3)
+		ws.set_corner_radius_all(10)
+		var wh := ws.duplicate()
+		wh.bg_color = Color(1, 0.95, 0.75)
+		for st_name in ["normal", "focus"]:
+			b.add_theme_stylebox_override(st_name, ws)
+		for st_name in ["hover", "pressed"]:
+			b.add_theme_stylebox_override(st_name, wh)
+		var ic := TextureRect.new()
+		ic.texture = load(pair[1])
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.position = Vector2(12, 7)
+		ic.size = Vector2(60, 42)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(ic)
 	# MAIL at the top: news of every update, red dot when there is something unread
 	var mail := Button.new()   # the envelope picture (person's icon)
 	mail.tooltip_text = "Mailbox"
 	mail.custom_minimum_size = Vector2(84, 56)
-	mail.position = Vector2(830, 34)
+	mail.position = Vector2(630, 34)
 	var ms := StyleBoxFlat.new()
 	ms.bg_color = Color(0.97, 0.97, 1.0, 0.95)
 	ms.border_color = Color(1, 0.85, 0.25)
@@ -196,8 +222,17 @@ func _ready() -> void:
 	keys.position = Vector2(600, 222)   # next to MORE (the top row is full)
 	keys.custom_minimum_size = Vector2(200, 66)
 	keys.add_theme_font_size_override("font_size", 22)
-	for st_name in ["normal", "hover", "pressed", "focus"]:
-		keys.add_theme_stylebox_override(st_name, shop.get_theme_stylebox(st_name))
+	var ks := StyleBoxFlat.new()
+	ks.bg_color = Color(1, 0.8, 0.2, 0.3)
+	ks.border_color = Color(1, 0.85, 0.25)
+	ks.set_border_width_all(3)
+	ks.set_corner_radius_all(10)
+	var kh := ks.duplicate()
+	kh.bg_color = Color(1, 0.8, 0.2, 0.55)
+	for st_name in ["normal", "focus"]:
+		keys.add_theme_stylebox_override(st_name, ks)
+	for st_name in ["hover", "pressed"]:
+		keys.add_theme_stylebox_override(st_name, kh)
 	keys.pressed.connect(_show_controls)
 	add_child(keys)
 

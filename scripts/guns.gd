@@ -156,11 +156,11 @@ const BUNDLES := [
 ]
 
 ## Built but not out yet (they wait for the person's "update"): not sold, not usable.
-const HIDDEN_SKINS := ["celestial_spear", "divine_light", "archangel", "seraph"]   # EXFEL waits for "update"
+const HIDDEN_SKINS := []
 
 ## GUN BUDDIES: a small charm that hangs on every gun you hold (bought in a bundle, "buddy:<id>").
 const BUDDIES := {"death_skull": {"name": "DEATH SKULL", "copies": 3}, "halo": {"name": "HALO", "copies": 3}}   # copies = on how many guns at once
-const HIDDEN_BUNDLES := ["EXFEL"]
+const HIDDEN_BUNDLES := []
 
 ## How much one skin costs in the daily offers (a skin can set its own "price").
 const DAILY_PRICE := 600

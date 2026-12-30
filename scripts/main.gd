@@ -7209,6 +7209,7 @@ var sf_atk := 0          # the team that attacks (plants) this round
 var sf_state := "none"   # the storm flag: carried, dropped, planted
 var sf_pos := Vector2.ZERO
 var sf_carrier := -1
+var sf_nopick := {}      # unit index -> seconds it can't pick the flag back up (it just threw it down)
 var sf_ring := -1.0      # seconds since the lightning struck (-1 = not yet)
 var sf_pull := 0.0       # how far the defenders pulled the flag out
 var sf_site := 0         # the site the attacking bots go for
@@ -7388,9 +7389,7 @@ func _sf_update(delta: float) -> void:
 						u.global_position = base_pos[u.team] + off.normalized() * SF_BARRIER
 			_sf_buys()
 			_sf_actions()
-			var c = sf_carrier_unit()
-			if c:
-				sf_pos = c.global_position
+			_sf_flag_tick(delta)   # the flag can be thrown down and picked up during buy time too
 			if sf_t <= 0:
 				sf_phase = "live"
 				sf_t = SF_ROUND_TIME
@@ -7463,14 +7462,20 @@ func _sf_flag_tick(delta: float) -> void:
 		sf_state = "dropped"
 		sf_carrier = -1
 		c = null
+	for k in sf_nopick.keys():
+		sf_nopick[k] -= delta
+		if sf_nopick[k] <= 0.0:
+			sf_nopick.erase(k)
 	if sf_state == "dropped":
 		for u in units:
+			if sf_nopick.has(units.find(u)):
+				continue
 			if u.team == sf_atk and u.alive and not u.gone and u.global_position.distance_to(sf_pos) < 30.0:
 				sf_state = "carried"
 				sf_carrier = units.find(u)
 				c = u
 				if u.is_player:
-					show_msg("%s has the storm flag!" % u.board_name, 2.0)
+					show_msg("You have the storm flag!" if u.board_name == "You" else "%s has the storm flag!" % u.board_name, 2.0)
 				break
 	if sf_state != "carried" or c == null:
 		return
@@ -7479,7 +7484,7 @@ func _sf_flag_tick(delta: float) -> void:
 	if site == -1:
 		c.plant_t = 0.0
 		if c.is_player:
-			c.hint = "You have the storm flag: take it to site A or B"
+			c.hint = "You have the storm flag: take it to site A or B  (V: throw it down for a teammate)"
 		return
 	if c.is_player:
 		c.hint = "Hold R to plant the flag on site %s" % "AB"[site]
@@ -8030,7 +8035,9 @@ func sf_v_key() -> void:
 	var me = _local_unit()
 	if me == null or not me.alive or sf_phase == "end":
 		return
-	if sf_ground_near(me.global_position) >= 0:
+	if sf_state == "carried" and sf_carrier == units.find(me):   # person: V throws the storm flag down for a teammate
+		sf_send_act("flagdrop")
+	elif sf_ground_near(me.global_position) >= 0:
 		sf_send_act("pick")
 	elif Unit.gun_slot < 2:
 		sf_send_act("drop:%d" % Unit.gun_slot)
@@ -8061,6 +8068,14 @@ func _sf_actions() -> void:
 		var cmd: String = act.split("|", true, 1)[1] if "|" in act else act
 		var parts := cmd.split(":")
 		match parts[0]:
+			"flagdrop":
+				if sf_state == "carried" and sf_carrier == units.find(u):
+					sf_state = "dropped"
+					sf_carrier = -1
+					u.plant_t = 0.0
+					sf_pos = _free_near(u.global_position + u.aim_dir * 64.0)
+					sf_nopick[units.find(u)] = 1.5
+					net_sf_team_note.rpc(u.team, "%s threw the storm flag down: walk over it to pick it up" % u.board_name)
 			"drop":
 				var slot := int(parts[1]) if parts.size() > 1 else 0
 				var g: String = u.sf_big if slot == 0 else u.sf_small
@@ -8139,6 +8154,12 @@ func _sf_bot_gifts() -> void:
 @rpc("authority", "reliable", "call_local")
 func net_sf_note(text: String) -> void:
 	show_msg(text, 2.5)
+
+
+@rpc("authority", "reliable", "call_local")
+func net_sf_team_note(team: int, text: String) -> void:
+	if _my_team() == team:
+		show_msg(text, 2.5)
 
 
 ## Every computer: tell my team about a new request; the hint for V.

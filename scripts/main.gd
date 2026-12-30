@@ -7664,7 +7664,7 @@ func _sf_defender_wall() -> void:
 	for u in units:
 		if u.alive and not u.gone and u.team == d and (u.global_position.x - lx) * side < 0:
 			u.global_position.x = lx
-			u.hint = "Defenders can't go past the sites"
+			u.hint = "Buy time: hold the sites, the barrier opens when the round starts"
 
 
 ## Host: one tick of the round.
@@ -7681,6 +7681,7 @@ func _sf_update(delta: float) -> void:
 					var off: Vector2 = u.global_position - base_pos[u.team]
 					if off.length() > SF_BARRIER:
 						u.global_position = base_pos[u.team] + off.normalized() * SF_BARRIER
+			_sf_defender_wall()   # person: in buy time a blue barrier line in front of the sites holds the defenders
 			_sf_buys()
 			_sf_actions()
 			_sf_flag_tick(delta)   # the flag can be thrown down and picked up during buy time too

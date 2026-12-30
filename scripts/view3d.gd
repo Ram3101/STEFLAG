@@ -5143,7 +5143,7 @@ func _sf_walls_tick() -> void:
 	for k in 2:
 		sf_walls[k].visible = buy and k == game.sf_atk   # defenders are free during buy time
 		sf_walls[k].position = _to3(game.base_pos[k])
-	var live := false   # BUILD 158: no wall during the round (person)
+	var live: bool = buy   # the defenders' barrier in front of the sites: only in buy time (person), gone when the round starts
 	sf_walls[2].visible = live
 	if live:
 		sf_walls[2].position = Vector3(game.sf_defender_line() / TILE, 0, 0)

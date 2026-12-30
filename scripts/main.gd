@@ -7317,7 +7317,7 @@ func _sf_start_round() -> void:
 	var txt := "ROUND %d" % sf_round
 	if sf_round == SF_HALF + 1:
 		txt = "HALF TIME: SIDES SWAP!\n" + txt
-	show_msg("%s - BUY TIME: press B to buy guns.\n%s team attacks, %s team defends." % [txt, TEAM_NAMES[sf_atk], TEAM_NAMES[1 - sf_atk]], 4.0)
+	show_msg("%s - BUY TIME: press B to buy guns.\n%s team attacks, %s team defends (defenders can already go to the sites)." % [txt, TEAM_NAMES[sf_atk], TEAM_NAMES[1 - sf_atk]], 4.0)
 
 
 func _sf_end_round(w: int, why: String) -> void:
@@ -7382,8 +7382,8 @@ func _sf_update(delta: float) -> void:
 	# (BUILD 158, person: "remove the wall when game start": no defenders' wall during the round anymore)
 	match sf_phase:
 		"buy":
-			for u in units:   # spawn barrier
-				if u.alive and not u.gone:
+			for u in units:   # spawn barrier: only the attackers (person: defenders go to the 2 sites first to get ready)
+				if u.alive and not u.gone and u.team == sf_atk:
 					var off: Vector2 = u.global_position - base_pos[u.team]
 					if off.length() > SF_BARRIER:
 						u.global_position = base_pos[u.team] + off.normalized() * SF_BARRIER
@@ -7562,7 +7562,7 @@ func sf_ring_radius() -> float:
 
 ## Bots: where to go in STORM FLAG.
 func sf_bot_goal(u) -> Vector2:
-	if sf_phase == "buy" or sf_phase == "end":
+	if sf_phase == "end" or (sf_phase == "buy" and u.team == sf_atk):
 		return u.global_position
 	var me := units.find(u)
 	if u.team == sf_atk:

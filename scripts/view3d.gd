@@ -5127,7 +5127,7 @@ func _sf_walls_tick() -> void:
 		sf_walls.append(wall)
 	var buy: bool = game.sf_phase == "buy"
 	for k in 2:
-		sf_walls[k].visible = buy
+		sf_walls[k].visible = buy and k == game.sf_atk   # defenders are free during buy time
 		sf_walls[k].position = _to3(game.base_pos[k])
 	var live := false   # BUILD 158: no wall during the round (person)
 	sf_walls[2].visible = live

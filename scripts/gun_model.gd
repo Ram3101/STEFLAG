@@ -19,7 +19,7 @@ static func make(id: String, skin := "default", buddy := "") -> Node3D:
 	else:
 		g._build(id)
 		g._skin(skin)
-	if id != "knife" and id != "sword":   # every gun has a little loop on its side to hang a gun buddy
+	if id != "knife" and id != "sword":   # every gun has a little loop on its LEFT side to hang a gun buddy (person's ask)
 		var lo := Vector3(INF, INF, INF)
 		var hi := -lo
 		for m in g.get_children():
@@ -27,7 +27,7 @@ static func make(id: String, skin := "default", buddy := "") -> Node3D:
 				var a: AABB = m.transform * m.mesh.get_aabb()
 				lo = lo.min(a.position)
 				hi = hi.max(a.end)
-		var spot := Vector3(hi.x + 0.004, lo.y + (hi.y - lo.y) * 0.62, lo.z + (hi.z - lo.z) * 0.45)
+		var spot := Vector3(lo.x - 0.004, lo.y + (hi.y - lo.y) * 0.62, lo.z + (hi.z - lo.z) * 0.45)
 		g._loop(spot)
 		if buddy != "":
 			g._buddy(buddy, spot + Vector3(0, -0.012, 0), 1.0)
@@ -63,7 +63,7 @@ func _skin(skin: String) -> void:
 ## The buddy loop: a small metal ring on a little plate, on the side of every gun.
 func _loop(p: Vector3) -> void:
 	var steel := _m(Color(0.62, 0.64, 0.68), 0.85, 0.3)
-	cb(Vector3(0.006, 0.018, 0.022), p + Vector3(-0.003, 0.004, 0), steel, 0.3)
+	cb(Vector3(0.006, 0.018, 0.022), p + Vector3(0.003, 0.004, 0), steel, 0.3)
 	var r := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.006
@@ -72,7 +72,7 @@ func _loop(p: Vector3) -> void:
 	tm.ring_segments = 5
 	r.mesh = tm
 	r.material_override = steel
-	r.position = p + Vector3(0.004, -0.004, 0)
+	r.position = p + Vector3(-0.004, -0.004, 0)
 	r.rotation = Vector3(0, 0, PI / 2)
 	add_child(r)
 
@@ -85,7 +85,7 @@ func _buddy(b: String, p: Vector3, sc: float) -> void:
 			cb(Vector3(0.012, 0.012, 0.012) * sc, p, _m(Color(0.1, 0.1, 0.11), 0.4, 0.5), 0.3)
 			for k in 3:
 				cb(Vector3(0.005, 0.014, 0.007) * sc, p + Vector3(0, -0.014 - k * 0.013, 0) * sc, steel, 0.3)
-			_skull(p + Vector3(0, -0.07, 0) * sc, 0.019 * sc, Vector3(0, -PI / 2, 0))
+			_skull(p + Vector3(0, -0.07, 0) * sc, 0.019 * sc, Vector3(0, PI / 2, 0))
 
 
 func _bone() -> StandardMaterial3D:

@@ -80,6 +80,7 @@ func setup(g) -> void:
 		"Cable Car Islands": [Color(0.55, 0.78, 0.98), Color(0.95, 0.95, 0.9), 0.62, Color(0.7, 0.85, 0.95), 0.006, 1.2, Color(1.0, 0.95, 0.85)],
 		"Gauntlet": [Color(0.55, 0.75, 0.98), Color(1.0, 0.95, 0.88), 0.62, Color(0.8, 0.82, 0.85), 0.006, 1.15, Color(1.0, 0.93, 0.8)],
 		"Grand Bridge": [Color(0.5, 0.7, 0.95), Color(0.95, 0.92, 0.88), 0.62, Color(0.72, 0.8, 0.9), 0.007, 1.2, Color(1.0, 0.92, 0.8)],
+		"Molten Forge": [Color(0.22, 0.1, 0.09), Color(0.85, 0.78, 0.75), 0.55, Color(0.25, 0.12, 0.1), 0.01, 1.0, Color(1.0, 0.75, 0.55)],
 		"Summit Peak": [Color(0.6, 0.74, 0.92), Color(0.92, 0.96, 1.0), 0.66, Color(0.86, 0.91, 0.98), 0.011, 1.2, Color(1.0, 0.97, 0.92)],
 		"Sandstone Outpost": [Color(0.78, 0.86, 0.95), Color(1.0, 0.92, 0.8), 0.6, Color(0.92, 0.84, 0.7), 0.009, 1.25, Color(1.0, 0.9, 0.72)],
 		"Industrial Port": [Color(0.95, 0.6, 0.4), Color(1.0, 0.85, 0.7), 0.55, Color(0.75, 0.55, 0.45), 0.012, 1.1, Color(1.0, 0.8, 0.6)],
@@ -300,6 +301,8 @@ func _build_map() -> void:
 		_outpost_floor(img, cols, rows)
 	elif game.map_name == "Summit Peak":
 		_summit_floor(img, cols, rows)
+	elif game.map_name == "Molten Forge":
+		_forge_floor(img, cols, rows)
 	else:
 		img.fill(Color(0.36, 0.14, 0.1))
 		for y in rows * 8:
@@ -354,6 +357,8 @@ func _build_map() -> void:
 		_build_outpost()
 	elif game.map_name == "Summit Peak":
 		_build_summit()
+	elif game.map_name == "Molten Forge":
+		_build_forge()
 	else:
 		_build_festival(walls)
 	_lighten(world, 45.0)
@@ -5460,3 +5465,200 @@ func _build_summit() -> void:
 	flake.material = fm
 	sn.mesh = flake
 	world.add_child(sn)
+
+
+# ---------- MOLTEN FORGE (person, 2026-12-30): our own volcano forge map ----------
+func _forge_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			var col: Color
+			if _deco(t.x, t.y) == "~":
+				var v := 0.5 + 0.5 * sin(x * 0.35 + y * 0.21) * cos(y * 0.3 - x * 0.12)
+				col = Color(1.0, 0.35, 0.05).lerp(Color(1.0, 0.85, 0.3), v * 0.6 + rng.randf() * 0.1)
+			elif (t.x >= 45 and t.x <= 60 and (t.y <= 12 or t.y >= 30)) or (t.x >= 42 and t.x <= 59 and t.y >= 19 and t.y <= 23):
+				col = Color(0.3, 0.3, 0.33) if (t.x / 2 + t.y / 2) % 2 == 0 else Color(0.26, 0.26, 0.29)   # iron plates
+				if x % 16 == 0 or y % 16 == 0:
+					col = Color(0.15, 0.15, 0.17)
+				elif (x % 16 == 2 or x % 16 == 13) and (y % 16 == 2 or y % 16 == 13):
+					col = Color(0.5, 0.48, 0.45)   # rivets
+			else:
+				col = Color(0.24, 0.21, 0.2).darkened(rng.randf() * 0.15)   # ash
+				if rng.randf() < 0.006:
+					col = Color(0.9, 0.35, 0.1)   # a glowing ember
+			img.set_pixel(x, y, col)
+
+
+## MOLTEN FORGE: R black volcanic rock (brick forge buildings with glowing windows near the sites), W the
+## outer crater wall, H furnaces with a glowing mouth + chimney, X iron crates, A anvils / ore carts,
+## ~ lava (glows, lights, embers). Volcano cones far away, smoke from the chimneys.
+func _build_forge() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var solid := []
+	var glow := []
+	var metal := []
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var chimneys := []
+	var cracks := []
+	for g in _deco_groups("WRHXA"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		var cx := r.position.x + r.size.x / 2.0
+		var cy := r.position.y + r.size.y / 2.0
+		match ch:
+			"W":
+				solid.append(_rect_item(r, 10.0, Color(0.12, 0.1, 0.1)))
+			"R":
+				var building := cx >= 36 and cx <= 66 and cy >= 3 and cy <= 41
+				if building:
+					var h := 5.5 + float(rng.randi_range(0, 2)) * 1.0
+					var c := Color(0.42, 0.2, 0.15).darkened(rng.randf() * 0.15)
+					solid.append(_rect_item(r, h, c))
+					solid.append(_rect_item(r, 0.5, Color(0.18, 0.16, 0.16), h, -0.2))   # iron roof edge
+					solid.append(_rect_item(r, 0.7, Color(0.2, 0.18, 0.18), 0.0, -0.08))
+					if r.size.x >= 3:
+						for wx in range(r.position.x + 1, r.end.x - 1, 3):
+							glow.append([Transform3D(Basis().scaled(Vector3(0.7, 1.0, r.size.y + 0.06)), Vector3(wx + 0.5, 2.5, cy)), Color(1.0, 0.5, 0.15)])
+					if r.size.x >= 2 and r.size.y >= 2 and rng.randf() < 0.5:
+						chimneys.append(Vector3(r.position.x + 0.8, h, r.position.y + 0.8))
+				else:
+					var h := 6.0 + rng.randf() * 3.5
+					var c := Color(0.2, 0.19, 0.2).lightened(rng.randf() * 0.08)
+					solid.append(_rect_item(r, h, c))
+					if r.size.x >= 2 and r.size.y >= 2:
+						var lump := Rect2i(r.position + Vector2i(r.size.x / 4, r.size.y / 4), Vector2i(maxi(1, r.size.x / 2), maxi(1, r.size.y / 2)))
+						solid.append(_rect_item(lump, 1.6, c.darkened(0.1), h, 0.0))
+					if rng.randf() < 0.35:   # a glowing crack down the rock face
+						var fx := float(r.position.x) + rng.randf() * r.size.x
+						cracks.append([Transform3D(Basis().scaled(Vector3(0.08, h * 0.5, r.size.y + 0.03)), Vector3(fx, h * 0.3, cy)), Color(0.8, 0.18, 0.04)])
+			"H":
+				solid.append(_rect_item(r, 3.6, Color(0.35, 0.17, 0.13), 0.0, 0.05))
+				solid.append(_rect_item(r, 0.4, Color(0.15, 0.14, 0.14), 3.6, -0.15))
+				glow.append([Transform3D(Basis().scaled(Vector3(r.size.x * 0.6, 1.0, r.size.y + 0.04)), Vector3(cx, 1.0, cy)), Color(1.0, 0.55, 0.1)])
+				solid.append([Transform3D(Basis().scaled(Vector3(0.7, 3.0, 0.7)), Vector3(cx, 5.5, cy)), Color(0.25, 0.14, 0.12)])
+				chimneys.append(Vector3(cx, 7.0, cy))
+			"X":
+				for yy in range(r.position.y, r.end.y):
+					for xx in range(r.position.x, r.end.x):
+						var mc := Color(0.38, 0.38, 0.42).darkened(rng.randf() * 0.2)
+						metal.append([Transform3D(Basis().scaled(Vector3(0.94, 1.1, 0.94)), Vector3(xx + 0.5, 0.55, yy + 0.5)), mc])
+						metal.append([Transform3D(Basis().scaled(Vector3(0.98, 0.12, 0.98)), Vector3(xx + 0.5, 0.95, yy + 0.5)), mc.darkened(0.35)])
+						metal.append([Transform3D(Basis().scaled(Vector3(0.98, 0.12, 0.98)), Vector3(xx + 0.5, 0.2, yy + 0.5)), mc.darkened(0.35)])
+			"A":
+				for yy in range(r.position.y, r.end.y):
+					for xx in range(r.position.x, r.end.x):
+						var p := Vector3(xx + 0.5, 0, yy + 0.5)
+						if (xx + yy) % 2 == 0:   # anvil
+							metal.append([Transform3D(Basis().scaled(Vector3(0.5, 0.5, 0.5)), p + Vector3(0, 0.25, 0)), Color(0.2, 0.2, 0.22)])
+							metal.append([Transform3D(Basis().scaled(Vector3(0.9, 0.3, 0.45)), p + Vector3(0, 0.65, 0)), Color(0.28, 0.28, 0.3)])
+						else:   # ore cart with glowing ore
+							metal.append([Transform3D(Basis().scaled(Vector3(0.9, 0.6, 0.7)), p + Vector3(0, 0.45, 0)), Color(0.32, 0.25, 0.2)])
+							glow.append([Transform3D(Basis().scaled(Vector3(0.7, 0.15, 0.5)), p + Vector3(0, 0.8, 0)), Color(1.0, 0.45, 0.1)])
+	# lava: a glowing surface + lights + rails on the bridge
+	var lava := []
+	var rails := []
+	for g in _deco_groups("~"):
+		var r: Rect2i = g[1]
+		lava.append(_rect_item(r, 0.06, Color(1.0, 0.5, 0.1), 0.0, 0.0))
+	for g in _deco_groups("~"):
+		var r: Rect2i = g[1]
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.45, 0.15)
+		l.light_energy = 2.2
+		l.omni_range = maxf(r.size.x, r.size.y) * 0.8 + 4.0
+		l.position = Vector3(r.position.x + r.size.x / 2.0, 1.2, r.position.y + r.size.y / 2.0)
+		world.add_child(l)
+	for y in rows:   # stone rails on the bridge edges
+		for x in cols:
+			if _deco(x, y) == "." and (_deco(x, y - 1) == "~" or _deco(x, y + 1) == "~"):
+				var side := y - 0.45 if _deco(x, y - 1) == "~" else y + 0.45
+				rails.append([Transform3D(Basis().scaled(Vector3(1.0, 0.8, 0.2)), Vector3(x + 0.5, 0.4, side + 0.5)), Color(0.3, 0.28, 0.27)])
+	_multi(_box(Vector3.ONE), solid, _vc_mat(0.95))
+	_multi(_box(Vector3.ONE), metal, _vc_mat(0.5))
+	_multi(_box(Vector3.ONE), rails, _vc_mat(0.9))
+	var gm := _vc_mat(0.6)
+	gm.emission_enabled = true
+	gm.emission = Color(1.0, 0.45, 0.12)
+	gm.emission_energy_multiplier = 1.6
+	_multi(_box(Vector3.ONE), glow, gm)
+	var cm := _vc_mat(0.8)
+	cm.emission_enabled = true
+	cm.emission = Color(0.7, 0.15, 0.03)
+	cm.emission_energy_multiplier = 0.8
+	_multi(_box(Vector3.ONE), cracks, cm)
+	var lm := _vc_mat(0.4)
+	lm.emission_enabled = true
+	lm.emission = Color(1.0, 0.42, 0.08)
+	lm.emission_energy_multiplier = 2.2
+	_multi(_box(Vector3.ONE), lava, lm)
+	# smoke from the chimneys
+	for c in chimneys:
+		var sm := CPUParticles3D.new()
+		sm.amount = 14
+		sm.lifetime = 4.0
+		sm.preprocess = 4.0
+		sm.position = c + Vector3(0, 0.4, 0)
+		sm.direction = Vector3(0.2, 1, 0)
+		sm.spread = 12.0
+		sm.gravity = Vector3.ZERO
+		sm.initial_velocity_min = 0.8
+		sm.initial_velocity_max = 1.3
+		sm.scale_amount_min = 0.8
+		sm.scale_amount_max = 1.6
+		var q := SphereMesh.new()
+		q.radius = 0.5
+		q.height = 1.0
+		q.radial_segments = 6
+		q.rings = 3
+		var qm := StandardMaterial3D.new()
+		qm.albedo_color = Color(0.2, 0.18, 0.18, 0.55)
+		qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		q.material = qm
+		sm.mesh = q
+		world.add_child(sm)
+	# embers rising from the lava
+	var em := CPUParticles3D.new()
+	em.amount = 400
+	em.lifetime = 4.0
+	em.preprocess = 4.0
+	em.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	em.emission_box_extents = Vector3(cols / 2.0, 0.3, rows / 2.0)
+	em.position = Vector3(cols / 2.0, 0.5, rows / 2.0)
+	em.direction = Vector3(0, 1, 0)
+	em.spread = 25.0
+	em.gravity = Vector3.ZERO
+	em.initial_velocity_min = 0.6
+	em.initial_velocity_max = 1.4
+	var fl := QuadMesh.new()
+	fl.size = Vector2(0.06, 0.06)
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fm.albedo_color = Color(1.0, 0.6, 0.2)
+	fl.material = fm
+	em.mesh = fl
+	world.add_child(em)
+	# far volcanoes with glowing tops
+	var cones := []
+	var tops := []
+	for i in 26:
+		var ang := i * TAU / 26.0 + rng.randf() * 0.15
+		var dist := 80.0 + rng.randf() * 35.0
+		var pos := Vector3(cols / 2.0 + cos(ang) * dist, -6.0, rows / 2.0 + sin(ang) * dist * 0.8)
+		var hgt := 28.0 + rng.randf() * 30.0
+		var wid := 36.0 + rng.randf() * 24.0
+		cones.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wid, hgt, wid)), pos + Vector3(0, hgt / 2.0, 0)), Color(0.14, 0.11, 0.11).lightened(rng.randf() * 0.06)])
+		if rng.randf() < 0.4:
+			tops.append([Transform3D(Basis().scaled(Vector3(wid * 0.12, 1.0, wid * 0.12)), pos + Vector3(0, hgt * 0.95, 0)), Color(1.0, 0.45, 0.1)])
+	var pk := CylinderMesh.new()
+	pk.top_radius = 0.08
+	pk.bottom_radius = 0.5
+	pk.height = 1.0
+	pk.radial_segments = 8
+	_multi(pk, cones, _vc_mat(1.0))
+	_multi(_box(Vector3.ONE), tops, gm)

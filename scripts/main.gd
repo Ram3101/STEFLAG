@@ -31,7 +31,7 @@ const OBO_MAP := "Roman Arena"
 ## New maps that are built but not out yet (the person says "update" to let them out).
 const HIDDEN_MAPS := ["Sandstone Outpost"]   # Outpost is a STORM FLAG-only round map
 ## Maps written FULL width (not a left half that gets mirrored): round-shooter style layouts.
-const FULL_MAPS := ["Sandstone Outpost", "Summit Peak"]
+const FULL_MAPS := ["Sandstone Outpost", "Summit Peak", "Molten Forge"]
 
 ## FLAG PLANT mode (new mode, being built, hidden): only 2 plant spots per map, in the MIDDLE of the map
 ## (person), A = top, B = bottom, same distance from both spawns. Value = the tile ROW of A and B;
@@ -48,6 +48,7 @@ const PLANT_SITES := {
 	"Jungle": [12, 23],
 	"Sandstone Outpost": [Vector2i(59, 10), Vector2i(59, 33)],   # near the defenders (right)
 	"Summit Peak": [Vector2i(60, 8), Vector2i(60, 35)],
+	"Molten Forge": [Vector2i(51, 7), Vector2i(53, 34)],
 }
 const SITE_R := 3.0   # plant spot radius in tiles (metres)
 var plant := false    # FLAG PLANT mode on (hidden for now: Engine meta "plant")
@@ -75,8 +76,8 @@ static func random_map() -> String:
 
 ## The maps players can choose (no 1 vs 1 arena, no hidden maps).
 static func map_names() -> Array:
-	if SUMMIT_LIVE:   # the person deleted all the old maps: Summit Peak is the only one
-		return ["Summit Peak"]
+	if SUMMIT_LIVE:   # the person deleted all the old maps: only the new ones
+		return live_maps()
 	var keys: Array = MAPS.keys()
 	keys.erase(OBO_MAP)
 	for h in HIDDEN_MAPS:
@@ -587,6 +588,54 @@ const MAPS := {
 		"################################",
 	],
 	# SUMMIT PEAK (person, 2026-12-30): original 2-site mountain map, layout from mapgen/summit.py
+	# MOLTEN FORGE (person: "a new map with different way and different design"): mapgen/forge.py
+	"Molten Forge": [
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRR~~~~~~~~RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRR~~~~~~~~RRRRRRRR..............RRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR..........AA.....~~~~~~~~.......R.........AA...RRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR....................................XX.........RRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR....................................XX.........RRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR...............................................RRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRR~~~~~~~~...XX..R..............RRRRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRR~~~~~~~~...XX..R...........XX......RRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRR~~~~~~~~RRRRRRRR......HH...XX......RRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRR~~~~~~~~RRRRRRRR..A...HH...........RRRRRRRRRRRRRRRW",
+		"WRRRRRRRR........RRRRRRRRRRRRRRRRRRRRRRRRRRRR..A................RRRRRRRRRRRRRRRW",
+		"WRRRRRRRR........RRRRRRRRRRRRRRRRRRRRRRR........................RRRRRRRRRRRRRRRW",
+		"WRRRRRRRR..A.....RRRRRRRRRRRRRRRRRRRRRRR........RRRRRRRRRRR.....RRRRRRRRRRRRRRRW",
+		"WRRRRRRRR........RRRRRRRRRRRRRRRRRRRRRRR..RRRRRRRRRRRRRRRRR.....RRRRRRRRRRRRRRRW",
+		"WRRRRRRRR........RRRRRRRRRRR..............RRRRRRRRRRRRRRRRRR.........RRRRRRRRRRW",
+		"WRRRRRRRR........RRRRRRRRRRR.A............RRRRRRRRRRRRRRRRRR...................W",
+		"W................RRRRRRRRRRR..............RRRRRRRRRRRRRRRRRR.A.................W",
+		"W................RRRRRRRRRRR...~~~~~~~~...RRRRRRRRRRRRRRRRRR...................W",
+		"W..............................~~~~~~~~...RRRRRRRRRRR..........................W",
+		"W..............................~~~~~~~~........................................W",
+		"W.............XX...............~~~~~~~~.........................XX.............W",
+		"W.............XX...............~~~~~~~~.......XX................XX.............W",
+		"W..............................~~~~~~~~.......XX...............................W",
+		"W..............................~~~~~~~~...RRRRRRR...RRRRRRRR...................W",
+		"W................RRRRRRRRRRR...~~~~~~~~...RRRRRRR...RRRRRRRR...................W",
+		"W................RRRRRRRRRRR..............RRRRRRR...RRRRRRRR...................W",
+		"WRRRRRRRR........RRRRRRRRRRR............A.RRRRRRR...RRRRRRRR...................W",
+		"WRRRRRRRR........RRRRRRRRRRR..............RRRRRRR...RRRRRRRR.........RRRRRRRRRRW",
+		"WRRRRRRRR........RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR...RRRRRRRRR....RRRRRRRRRRRRRRW",
+		"WRRRRRRRR..A.....RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..................RRRRRRRRRRRRRRW",
+		"WRRRRRRRR........RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR.........AA.......RRRRRRRRRRRRRRW",
+		"WRRRRRRRR........RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR...XX.........RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR...XX.........RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..............RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..............RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR......HH......RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.....RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR......HH......RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.......................X.........................RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.......................X......................XX.RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRR.............AA..................RR..AA.......XX.RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..............RRRRRRRRRRRRRRRRRRW",
+		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRW",
+		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+,
+	],
 	"Summit Peak": [
 		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
 		"WRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRW",
@@ -7233,11 +7282,16 @@ var sf_dark: ColorRect = null
 
 ## SUMMIT PEAK (person: "delete all, let create a new map"): when it goes out it becomes the ONLY map.
 const SUMMIT_LIVE := true
+const FORGE_LIVE := true   # MOLTEN FORGE: true when the person says "update"
+
+
+static func live_maps() -> Array:
+	return ["Summit Peak", "Molten Forge"] if FORGE_LIVE else ["Summit Peak"]
 
 
 static func plant_maps() -> Array:
 	if SUMMIT_LIVE:
-		return ["Summit Peak"]
+		return live_maps()
 	var a: Array = ROUND_MAPS.keys()
 	a.append("Sandstone Outpost")
 	return a

@@ -932,8 +932,13 @@ func _player_control() -> void:
 		var spread: float = g.spread
 		if g.get("scope", false) and not inp.get("scope", false):
 			spread = HIP_SPREAD   # sniper without the scope: not accurate
+		var ms := move_spread() if is_player else 0.0   # person: moving = bullets fly wild, standing still = accurate
+		spread += ms
+		var p0 := aim_pitch
 		for i in int(g.pellets):
+			aim_pitch = p0 + randf_range(-ms, ms) * 0.6
 			_shoot(aim_dir.rotated(randf_range(-spread, spread)), g)
+		aim_pitch = p0
 		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0) * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 
 
@@ -1057,6 +1062,23 @@ func _surface() -> void:
 
 const TIDE_SLOW := 0.4
 const HIP_SPREAD := 0.09
+const MOVE_SPREAD_WALK := 0.07    # extra spread (radians) while walking
+const MOVE_SPREAD_CROUCH := 0.035 # crouch-walking
+const MOVE_SPREAD_RUN := 0.13     # running (Shift)
+const MOVE_SPREAD_AIR := 0.16     # jumping
+
+
+## Person's rule: you can shoot while moving but the bullets go wild; only standing still is accurate.
+func move_spread() -> float:
+	if jump_h() > 0.05:
+		return MOVE_SPREAD_AIR
+	if velocity.length() < 15.0:
+		return 0.0
+	if running:
+		return MOVE_SPREAD_RUN
+	if crouching:
+		return MOVE_SPREAD_CROUCH
+	return MOVE_SPREAD_WALK
 
 
 ## Where shots start: at your eyes (so they fly along the crosshair); bots shoot from the chest.

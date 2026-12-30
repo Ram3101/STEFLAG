@@ -5124,7 +5124,7 @@ func _sf_walls_tick() -> void:
 	for k in 2:
 		sf_walls[k].visible = buy
 		sf_walls[k].position = _to3(game.base_pos[k])
-	var live: bool = game.sf_phase in ["live", "planted", "strike"]
+	var live := false   # BUILD 158: no wall during the round (person)
 	sf_walls[2].visible = live
 	if live:
 		sf_walls[2].position = Vector3(game.sf_defender_line() / TILE, 0, 0)

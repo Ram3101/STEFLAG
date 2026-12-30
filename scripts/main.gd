@@ -7307,8 +7307,7 @@ func _sf_update(delta: float) -> void:
 	match_time = sf_t
 	for u in units:
 		u.hint = ""
-	if sf_phase != "buy" and sf_phase != "end":
-		_sf_defender_wall()
+	# (BUILD 158, person: "remove the wall when game start": no defenders' wall during the round anymore)
 	match sf_phase:
 		"buy":
 			for u in units:   # spawn barrier
@@ -7779,7 +7778,7 @@ func _draw_sf_hud(cv: Control) -> void:
 
 
 func _draw_sf_minimap(k: float, mine: int) -> void:
-	if mine == 1 - sf_atk and sf_phase != "end":   # defenders see how far they may go
+	if false:   # defenders' line removed in BUILD 158
 		var lx := sf_defender_line() * k
 		minimap.draw_dashed_line(Vector2(lx, 0), Vector2(lx, mrows * TILE * k), Color(1, 0.4, 0.35, 0.8), 2.0, 5.0)
 	if sf_state == "none":

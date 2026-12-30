@@ -28,16 +28,20 @@ const OBO_MAP := "Roman Arena"
 
 
 ## A random map for normal matches (the 1 vs 1 arena is only for ONE BY ONE).
+## New maps that are built but not out yet (the person says "update" to let them out).
+const HIDDEN_MAPS := ["Paradise"]
+
+
 static func random_map() -> String:
-	var keys: Array = MAPS.keys()
-	keys.erase(OBO_MAP)
-	return keys.pick_random()
+	return map_names().pick_random()
 
 
-## The maps players can choose (no 1 vs 1 arena).
+## The maps players can choose (no 1 vs 1 arena, no hidden maps).
 static func map_names() -> Array:
 	var keys: Array = MAPS.keys()
 	keys.erase(OBO_MAP)
+	for h in HIDDEN_MAPS:
+		keys.erase(h)
 	return keys
 const HOLD_TIME := 2.0   # seconds to hold E (take flag) or Q (score)
 const TEAM_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.35, 0.35), Color(0.35, 0.9, 0.4), Color(1.0, 0.85, 0.25),
@@ -225,6 +229,52 @@ const MAPS := {
 		"O...........OOOO.BBB...BBBB..OOOO..OOO..",
 		"O...........OOOO.............OOOO.......",
 		"O.......................................",
+		"O.......................................",
+		"O.......................................",
+		"OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+	],
+	"Paradise": [
+		"OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+		"O.......................................",
+		"O.......................................",
+		"O.........K.......K..........K..........",
+		"O...........OOOOO....MMMMM......CCC.....",
+		"O...........OOOOO....MMMMM..............",
+		"O....CC.....OOOOO....MMMMM.....P...P....",
+		"O...........OOOOO.......................",
+		"O.......K...OOOOO...P...WWWW...P...P....",
+		"O...................P...WWWW.........K..",
+		"O......FF.......K.......WWWW.....OOOO...",
+		"O......FF....A.............C.....OOOO...",
+		"O................MMM.......C.....OOOO...",
+		"O................MMM.....K.......OOOO...",
+		"OGGG...GGGG......MMM....................",
+		"O.........G..........P.....HH......A....",
+		"O.........G....K.....P.....HH...........",
+		"O.A.......G..........................FF.",
+		"O.........G.......CC.....K...P.......FF.",
+		"O.........G.............................",
+		"O.......................................",
+		"O.......................................",
+		"O.......................................",
+		"O.......................................",
+		"O.........G.............................",
+		"O.........G.......CC.....K...P.......FF.",
+		"O.A.......G..........................FF.",
+		"O.........G....K.....P.....HH...........",
+		"O.........G..........P.....HH......A....",
+		"OGGG...GGGG......MMM....................",
+		"O................MMM.....K.......OOOO...",
+		"O................MMM.......C.....OOOO...",
+		"O......FF....A.............C.....OOOO...",
+		"O......FF.......K.......WWWW.....OOOO...",
+		"O...................P...WWWW.........K..",
+		"O.......K...OOOOO...P...WWWW...P...P....",
+		"O...........OOOOO.......................",
+		"O....CC.....OOOOO....MMMMM.....P...P....",
+		"O...........OOOOO....MMMMM..............",
+		"O...........OOOOO....MMMMM......CCC.....",
+		"O.........K.......K..........K..........",
 		"O.......................................",
 		"O.......................................",
 		"OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
@@ -579,6 +629,7 @@ var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 # Character pick before the match: one [character, locked] per unit (same order on every computer)
 var picking := false
 var scoped := false   # holding the right mouse button with a sniper: zoomed in
+var ads := false      # holding the right mouse button with NOVA: aiming down its small scope
 var picks := []
 var pick_left := PICK_TIME
 var pick_end := -1.0
@@ -1805,7 +1856,13 @@ func _update_view() -> void:
 	scoped = lock and me_s != null and me_s.alive and me_s.sub_t <= 0 and spectate_target() == null \
 			and Guns.get_gun(Guns.slot_gun(Unit.gun_slot)).get("scope", false) \
 			and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	if was != scoped:
+	var was_ads := ads
+	ads = lock and me_s != null and me_s.alive and me_s.sub_t <= 0 and spectate_target() == null \
+			and Guns.get_gun(Guns.slot_gun(Unit.gun_slot)).get("ads", false) and me_s.reload_t <= 0 \
+			and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	if Engine.has_meta("force_ads") and me_s != null:   # test hook
+		ads = Guns.get_gun(Guns.slot_gun(Unit.gun_slot)).get("ads", false)
+	if was != scoped or was_ads != ads:
 		crosshair.queue_redraw()
 	crosshair.visible = lock and spectate_target() == null
 
@@ -1851,7 +1908,7 @@ func _input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			spec_idx -= 1
 	if Unit.fps and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var ms := MOUSE_SPEED * mouse_mult * (0.3 if scoped else 1.0)   # slower turning in the scope
+		var ms := MOUSE_SPEED * mouse_mult * (0.3 if scoped else (0.65 if ads else 1.0))   # slower turning in the scope
 		Unit.fps_yaw = wrapf(Unit.fps_yaw + event.relative.x * ms, -PI, PI)
 		Unit.fps_pitch = clampf(Unit.fps_pitch - event.relative.y * ms, deg_to_rad(-75), deg_to_rad(80))
 
@@ -2230,6 +2287,9 @@ func _build_hud() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.draw.connect(func():
 		var c := Vector2(COLS * TILE / 2.0, ROWS * TILE / 2.0)
+		if ads:   # NOVA aiming down its scope: only a small red dot (the scope is on the gun)
+			crosshair.draw_circle(c, 2.5, Color(1.0, 0.2, 0.15))
+			return
 		if scoped:   # sniper scope: dark around a round lens, thin lines, red dot
 			var rr := 300.0
 			crosshair.draw_arc(c, rr + 600, 0, TAU, 96, Color.BLACK, 1200)

@@ -75,6 +75,7 @@ func setup(g) -> void:
 		"Roman Arena": [Color(0.55, 0.75, 0.98), Color(1.0, 0.93, 0.82), 0.62, Color(0.86, 0.8, 0.7), 0.006, 1.2, Color(1.0, 0.9, 0.75)],
 		"Village": [Color(0.62, 0.78, 0.95), Color(0.95, 0.9, 0.8), 0.6, Color(0.75, 0.82, 0.85), 0.01, 1.15, Color(1.0, 0.92, 0.78)],
 		"Japan Town": [Color(0.98, 0.68, 0.6), Color(1.0, 0.86, 0.84), 0.62, Color(0.95, 0.74, 0.7), 0.013, 1.0, Color(1.0, 0.85, 0.7)],
+		"Paradise": [Color(0.7, 0.82, 1.0), Color(0.85, 0.85, 0.9), 0.45, Color(0.9, 0.9, 0.95), 0.006, 1.0, Color(1.0, 0.9, 0.7)],
 		"Floating Island City": [Color(0.55, 0.78, 1.0), Color(0.9, 0.95, 1.0), 0.7, Color(0.78, 0.88, 1.0), 0.008, 1.2, Color(1.0, 0.98, 0.92)],
 		"Cable Car Islands": [Color(0.55, 0.78, 0.98), Color(0.95, 0.95, 0.9), 0.62, Color(0.7, 0.85, 0.95), 0.006, 1.2, Color(1.0, 0.95, 0.85)],
 		"Gauntlet": [Color(0.55, 0.75, 0.98), Color(1.0, 0.95, 0.88), 0.62, Color(0.8, 0.82, 0.85), 0.006, 1.15, Color(1.0, 0.93, 0.8)],
@@ -136,6 +137,7 @@ var vm_alt := false        # knife: stab or slash
 var vm_scy := false        # holding the DEATH SCYTHE knife skin
 var vm_swing := 0.0        # scythe swing time left
 var vm_inspect := 0.0      # Y: inspect the weapon (time left)
+var vm_ads := 0.0          # NOVA aim down sights (0 hip -> 1 at the eye)
 const INSPECT_TIME := 2.8
 # inspect poses: [time 0..1, position offset, rotation offset]
 const INSPECT_KEYS := [
@@ -234,6 +236,9 @@ func _build_map() -> void:
 	elif game.map_name == "Floating Island City":
 		img.convert(Image.FORMAT_RGBA8)
 		_sky_floor(img, cols, rows)
+	elif game.map_name == "Paradise":
+		img.convert(Image.FORMAT_RGBA8)
+		_paradise_floor(img, cols, rows)
 	else:
 		img.fill(Color(0.36, 0.14, 0.1))
 		for y in rows * 8:
@@ -245,7 +250,7 @@ func _build_map() -> void:
 	var floor_m := _mat(Color.WHITE)
 	floor_m.albedo_texture = ImageTexture.create_from_image(img)
 	floor_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	if game.map_name == "Floating Island City" or game.map_name == "Cable Car Islands":
+	if game.map_name == "Floating Island City" or game.map_name == "Cable Car Islands" or game.map_name == "Paradise":
 		floor_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR   # holes where the island ends
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -282,6 +287,8 @@ func _build_map() -> void:
 		_build_roman()
 	elif game.map_name == "Floating Island City":
 		_build_sky()
+	elif game.map_name == "Paradise":
+		_build_paradise()
 	else:
 		_build_festival(walls)
 	_lighten(world, 45.0)
@@ -389,7 +396,7 @@ func refresh() -> void:
 			eye = _to3(cv, 1.15)
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
-	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else 80.0, minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
+	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else (52.0 if game.ads else 80.0), minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
 	if vm_gun:
 		vm_gun.visible = false   # old placeholder; the real gun model is below
 		var gid: String = "sword" if game.swd else Guns.slot_gun(Unit.gun_slot)
@@ -425,6 +432,11 @@ func refresh() -> void:
 			var kk: float = vm_shot * vm_shot
 			vm_model.position = Vector3(0.19 + kk * 0.01 * vm_roll, -0.19 + kk * 0.018 * heavy, -0.36 + kk * 0.07 * heavy)
 			vm_model.rotation = Vector3(0.03 + kk * 0.16 * heavy, 0.06, kk * 0.05 * vm_roll)
+			vm_ads = move_toward(vm_ads, 1.0 if game.ads else 0.0, dt * 7.0)   # NOVA: the scope comes to your eye
+			if vm_ads > 0:
+				var ae: float = smoothstep(0.0, 1.0, vm_ads)
+				vm_model.position = vm_model.position.lerp(Vector3(0.0, -0.132 + kk * 0.01, -0.44 + kk * 0.03), ae)
+				vm_model.rotation = vm_model.rotation.lerp(Vector3(kk * 0.05, 0.0, 0.0), ae)
 			_vm_flash(vm_shot > 0.55 and gid != "knife" and not game.swd)
 			var mag: Node3D = _vm_mag()
 			mag.visible = false
@@ -3848,6 +3860,222 @@ func _build_sky() -> void:
 	gm.emission_enabled = false
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_multi(_box(Vector3.ONE), glow, gm)
+
+
+# ---------- PARADISE (person's ask: "a paradise map") ----------
+# White marble on the clouds. O open sky (clouds far below), G golden base wall, M marble temple,
+# P marble pillar, A angel statue, F fountain, K golden tree, C low cloud bank, W lotus pool, H harp shrine.
+
+func _paradise_floor(img: Image, cols: int, rows: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for y in rows * 8:
+		for x in cols * 8:
+			var t := Vector2i(x / 8, y / 8)
+			if _deco(t.x, t.y) == "O":
+				img.set_pixel(x, y, Color(0, 0, 0, 0))   # open sky: no floor
+				continue
+			# big white marble slabs with soft grey veins and gold lines between them
+			var col := Color(0.88, 0.87, 0.85) if (x / 16 + y / 16) % 2 == 0 else Color(0.82, 0.81, 0.8)
+			if rng.randf() < 0.04:
+				col = col.darkened(0.06)
+			if x % 16 == 0 or y % 16 == 0:
+				col = Color(0.82, 0.76, 0.62)
+			if (t.x <= 10 or t.x >= cols - 11) and t.y >= 14 and t.y <= rows - 15:   # the bases: warm gold stone
+				col = Color(0.96, 0.88, 0.68) if (x / 8 + y / 8) % 2 == 0 else Color(0.93, 0.84, 0.62)
+			var lane := t.y in [1, 2, 21, 22, rows - 3, rows - 2]
+			if lane and t.x > 0 and t.x < cols - 1 and (y % 8 == 0 or (x + y) % 12 == 0):
+				col = Color(0.9, 0.72, 0.38)   # golden path along the lanes
+			img.set_pixel(x, y, Color(col, 1.0))
+
+
+func _build_paradise() -> void:
+	var cols: int = game.mcols
+	var rows: int = game.mrows
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 83
+	var marble := []
+	var gold := []
+	var glow := []
+	var cloud := []
+	var water := []
+	var leaves := []
+	var pinks := []
+	var pillars := []
+	var MARBLE := Color(0.96, 0.95, 0.92)
+	var GOLD := Color(0.95, 0.76, 0.35)
+	for g in _deco_groups("OGMPAFKCWH"):
+		var ch: String = g[0]
+		var r: Rect2i = g[1]
+		var mid := Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0)
+		match ch:
+			"O":   # the island's edge: soft clouds under the floor and a gold railing around the gap
+				var edges := [
+					[Vector3(r.size.x, 1, 0.3), Vector3(mid.x, 0, r.position.y)],
+					[Vector3(r.size.x, 1, 0.3), Vector3(mid.x, 0, r.end.y)],
+					[Vector3(0.3, 1, r.size.y), Vector3(r.position.x, 0, mid.z)],
+					[Vector3(0.3, 1, r.size.y), Vector3(r.end.x, 0, mid.z)],
+				]
+				for e in edges:
+					var sz: Vector3 = e[0]
+					var at: Vector3 = e[1]
+					if at.x <= 0.01 or at.z <= 0.01 or at.x >= cols - 0.01 or at.z >= rows - 0.01:
+						continue
+					marble.append([Transform3D(Basis().scaled(Vector3(sz.x, 0.6, sz.z)), at + Vector3(0, -0.3, 0)), MARBLE.darkened(0.05)])
+					gold.append([Transform3D(Basis().scaled(Vector3(maxf(sz.x, 0.08), 0.08, maxf(sz.z, 0.08))), at + Vector3(0, 0.7, 0)), GOLD])
+					var n := int(maxf(sz.x, sz.z))
+					for k in n + 1:   # little gold posts
+						var pp := at + (Vector3(-sz.x / 2.0 + k, 0, 0) if sz.x > sz.z else Vector3(0, 0, -sz.z / 2.0 + k))
+						gold.append([Transform3D(Basis().scaled(Vector3(0.07, 0.7, 0.07)), pp + Vector3(0, 0.35, 0)), GOLD])
+					for k in maxi(n / 2, 1):   # puffy clouds hugging the edge underneath
+						var cp := at + (Vector3(rng.randf_range(-sz.x / 2.0, sz.x / 2.0), 0, 0) if sz.x > sz.z else Vector3(0, 0, rng.randf_range(-sz.z / 2.0, sz.z / 2.0)))
+						var cs := rng.randf_range(1.6, 2.8)
+						cloud.append([Transform3D(Basis().scaled(Vector3(cs * 1.4, cs * 0.7, cs)), cp + Vector3(0, -1.2, 0)), Color(1, 1, 1)])
+			"G":   # golden base wall: white marble with a gold top and a glowing line
+				marble.append(_rect_item(r, 2.2, MARBLE))
+				gold.append(_rect_item(r, 0.18, GOLD, 2.2, -0.12))
+				glow.append(_rect_item(r, 0.1, Color(1.0, 0.9, 0.55), 1.5, -0.03))
+			"M":   # marble temple: steps, a ring of columns, roof and a gold-edged pediment
+				marble.append(_rect_item(r, 0.25, MARBLE, 0.0, -0.4))
+				marble.append(_rect_item(r, 0.25, MARBLE.darkened(0.03), 0.25, -0.1))
+				marble.append(_rect_item(r, 2.9, MARBLE.darkened(0.08), 0.5, 1.0))   # inner hall (solid)
+				var nx := r.size.x + 1
+				var nz := r.size.y + 1
+				for i in nx:
+					for j in nz:
+						if i != 0 and j != 0 and i != nx - 1 and j != nz - 1:
+							continue
+						var cp2 := Vector3(r.position.x + 0.15 + i * (r.size.x - 0.3) / float(nx - 1), 0, r.position.y + 0.15 + j * (r.size.y - 0.3) / float(nz - 1))
+						pillars.append([Transform3D(Basis().scaled(Vector3(0.36, 2.9, 0.36)), cp2 + Vector3(0, 1.95, 0)), MARBLE])
+						gold.append([Transform3D(Basis().scaled(Vector3(0.5, 0.14, 0.5)), cp2 + Vector3(0, 3.42, 0)), GOLD])
+				marble.append(_rect_item(r, 0.4, MARBLE, 3.5, -0.3))
+				gold.append(_rect_item(r, 0.1, GOLD, 3.9, -0.32))
+				marble.append(_rect_item(r, 0.5, MARBLE, 4.0, 0.4))
+				marble.append(_rect_item(r, 0.4, MARBLE, 4.5, 1.2))
+				glow.append([Transform3D(Basis().scaled(Vector3(0.5, 0.5, 0.5)), mid + Vector3(0, 5.3, 0)), Color(1.0, 0.9, 0.5)])
+			"P":   # a tall marble column with a gold top
+				var pp2 := mid
+				marble.append([Transform3D(Basis().scaled(Vector3(0.9, 0.35, 0.9)), pp2 + Vector3(0, 0.17, 0)), MARBLE])
+				pillars.append([Transform3D(Basis().scaled(Vector3(0.55, 3.6, 0.55)), pp2 + Vector3(0, 2.15, 0)), MARBLE])
+				gold.append([Transform3D(Basis().scaled(Vector3(0.8, 0.25, 0.8)), pp2 + Vector3(0, 4.05, 0)), GOLD])
+				glow.append([Transform3D(Basis().scaled(Vector3(0.3, 0.3, 0.3)), pp2 + Vector3(0, 4.4, 0)), Color(1.0, 0.92, 0.6)])
+			"A":   # angel statue: pedestal, robed body, head, wings, gold halo
+				marble.append([Transform3D(Basis().scaled(Vector3(r.size.x - 0.2, 1.0, r.size.y - 0.2)), mid + Vector3(0, 0.5, 0)), MARBLE.darkened(0.04)])
+				gold.append([Transform3D(Basis().scaled(Vector3(r.size.x - 0.1, 0.1, r.size.y - 0.1)), mid + Vector3(0, 1.02, 0)), GOLD])
+				pillars.append([Transform3D(Basis().scaled(Vector3(0.9, 2.2, 0.9)), mid + Vector3(0, 2.1, 0)), MARBLE])
+				cloud.append([Transform3D(Basis().scaled(Vector3(0.55, 0.6, 0.55)), mid + Vector3(0, 3.5, 0)), MARBLE])
+				for sd in [-1, 1]:
+					for k in 4:
+						var wb := Basis(Vector3(0, 0, 1), sd * (0.5 + k * 0.28)) * Basis.from_scale(Vector3(0.28, 1.7 - k * 0.25, 0.08))
+						marble.append([Transform3D(wb, mid + Vector3(sd * (0.55 + k * 0.18), 3.2 + k * 0.08, -0.3)), MARBLE])
+				gold.append([Transform3D(Basis().scaled(Vector3(0.7, 0.05, 0.7)), mid + Vector3(0, 4.05, 0)), GOLD])
+			"F":   # marble fountain with glowing water
+				marble.append(_rect_item(r, 0.7, MARBLE, 0.0, 0.1))
+				water.append(_rect_item(r, 0.1, Color(0.55, 0.85, 1.0, 0.8), 0.62, 0.4))
+				marble.append([Transform3D(Basis().scaled(Vector3(0.5, 1.8, 0.5)), mid + Vector3(0, 0.9, 0)), MARBLE])
+				gold.append([Transform3D(Basis().scaled(Vector3(1.1, 0.12, 1.1)), mid + Vector3(0, 1.85, 0)), GOLD])
+				water.append([Transform3D(Basis().scaled(Vector3(0.25, 1.4, 0.25)), mid + Vector3(0, 2.5, 0)), Color(0.7, 0.9, 1.0, 0.6)])
+			"K":   # tree of light: white trunk, golden glowing leaves
+				var tp := Vector3(r.position.x + 0.5, 0, r.position.y + 0.5)
+				marble.append([Transform3D(Basis().scaled(Vector3(0.9, 0.4, 0.9)), tp + Vector3(0, 0.2, 0)), MARBLE])
+				pillars.append([Transform3D(Basis().scaled(Vector3(0.22, 2.0, 0.22)), tp + Vector3(0, 1.3, 0)), Color(0.98, 0.96, 0.9)])
+				for k in 5:
+					leaves.append([Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.9, 1.4)), tp + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(2.2, 3.1), rng.randf_range(-0.6, 0.6))), Color(1.0, 0.85, 0.35).lerp(Color(1.0, 0.95, 0.7), rng.randf())])
+			"C":   # a low bank of cloud you can't walk through
+				for i in r.size.x:
+					for j in r.size.y:
+						var c2 := Vector3(r.position.x + i + 0.5, 0, r.position.y + j + 0.5)
+						for k in 2:
+							var cs2 := rng.randf_range(1.1, 1.5)
+							cloud.append([Transform3D(Basis().scaled(Vector3(cs2, cs2 * 0.75, cs2)), c2 + Vector3(rng.randf_range(-0.2, 0.2), 0.5 + k * 0.35, rng.randf_range(-0.2, 0.2))), Color(1, 1, 1)])
+			"W":   # lotus pool: marble rim, clear water, pink lotus flowers
+				marble.append(_rect_item(r, 0.45, MARBLE))
+				water.append(_rect_item(r, 0.06, Color(0.45, 0.8, 0.95, 0.85), 0.4, 0.3))
+				for k in 6:
+					var lp := Vector3(r.position.x + rng.randf_range(0.6, r.size.x - 0.6), 0.48, r.position.y + rng.randf_range(0.6, r.size.y - 0.6))
+					leaves.append([Transform3D(Basis().scaled(Vector3(0.6, 0.05, 0.6)), lp), Color(0.45, 0.8, 0.4)])
+					pinks.append([Transform3D(Basis().scaled(Vector3(0.3, 0.22, 0.3)), lp + Vector3(0, 0.1, 0)), Color(1.0, 0.6, 0.78)])
+			"H":   # harp shrine: a round pedestal and a big golden harp
+				marble.append([Transform3D(Basis().scaled(Vector3(r.size.x - 0.1, 0.6, r.size.y - 0.1)), mid + Vector3(0, 0.3, 0)), MARBLE])
+				for k in 7:   # the harp's curved frame
+					var a := -1.2 + k * 0.4
+					gold.append([Transform3D(Basis(Vector3(0, 0, 1), a) * Basis.from_scale(Vector3(0.12, 0.5, 0.12)), mid + Vector3(sin(a) * 0.8, 1.4 + cos(a) * 1.0, 0)), GOLD])
+				gold.append([Transform3D(Basis().scaled(Vector3(0.16, 2.1, 0.16)), mid + Vector3(-0.8, 1.6, 0)), GOLD])
+				for k in 6:   # glowing strings
+					glow.append([Transform3D(Basis().scaled(Vector3(0.025, 1.4 - absf(k - 2.5) * 0.15, 0.025)), mid + Vector3(-0.55 + k * 0.22, 1.5, 0)), Color(1.0, 0.95, 0.7)])
+	# the whole island floats: clouds around its outer edge, far below a sea of clouds
+	for i in 90:
+		var side := i % 4
+		var along := rng.randf()
+		var at := Vector3(along * cols, 0, -1.0) if side == 0 else (Vector3(along * cols, 0, rows + 1.0) if side == 1 else (Vector3(-1.0, 0, along * rows) if side == 2 else Vector3(cols + 1.0, 0, along * rows)))
+		var cs3 := rng.randf_range(2.5, 5.0)
+		cloud.append([Transform3D(Basis().scaled(Vector3(cs3 * 1.5, cs3 * 0.6, cs3)), at + Vector3(0, rng.randf_range(-2.5, -0.5), 0)), Color(1, 1, 1)])
+	for i in 80:
+		var c := Vector3(rng.randf_range(-90, cols + 90), rng.randf_range(-20.0, -9.0), rng.randf_range(-90, rows + 90))
+		var s := rng.randf_range(9.0, 22.0)
+		cloud.append([Transform3D(Basis().scaled(Vector3(s * 1.6, s * 0.45, s)), c), Color(1.0, 0.98, 0.94)])
+	# far away floating temples and beams of light from the sky
+	for i in 10:
+		var ang := TAU * i / 10.0 + rng.randf_range(-0.2, 0.2)
+		var dist := rng.randf_range(65.0, 115.0)
+		var c := Vector3(cols / 2.0 + cos(ang) * dist, rng.randf_range(-2.0, 18.0), rows / 2.0 + sin(ang) * dist * 0.8)
+		var s := rng.randf_range(5.0, 10.0)
+		cloud.append([Transform3D(Basis().scaled(Vector3(s * 2.4, s * 0.6, s * 2.0)), c + Vector3(0, -0.6, 0)), Color(1, 1, 1)])
+		marble.append([Transform3D(Basis().scaled(Vector3(s * 1.2, 0.5, s * 0.9)), c), MARBLE])
+		for k in 6:
+			pillars.append([Transform3D(Basis().scaled(Vector3(0.5, s * 0.5, 0.5)), c + Vector3(-s * 0.5 + k * s * 0.2, s * 0.25 + 0.25, s * 0.35)), MARBLE])
+		marble.append([Transform3D(Basis().scaled(Vector3(s * 1.25, 0.5, s * 0.95)), c + Vector3(0, s * 0.5 + 0.5, 0)), MARBLE])
+		gold.append([Transform3D(Basis().scaled(Vector3(s * 0.4, s * 0.4, s * 0.4)), c + Vector3(0, s * 0.5 + 1.2, 0)), GOLD])
+	var beams := []
+	for i in 7:
+		var bp := Vector3(rng.randf_range(10, cols - 10), 30.0, rng.randf_range(4, rows - 4))
+		beams.append([Transform3D(Basis().scaled(Vector3(2.5, 60.0, 2.5)), bp), Color(1.0, 0.95, 0.75, 0.12)])
+	# a giant golden gate far behind each base
+	for sd in [-1, 1]:
+		var gc := Vector3(cols / 2.0 + sd * (cols / 2.0 + 30.0), 0, rows / 2.0)
+		for k in [-1, 1]:
+			pillars.append([Transform3D(Basis().scaled(Vector3(3.0, 26.0, 3.0)), gc + Vector3(0, 9.0, k * 9.0)), MARBLE])
+			gold.append([Transform3D(Basis().scaled(Vector3(4.0, 1.2, 4.0)), gc + Vector3(0, 22.6, k * 9.0)), GOLD])
+		for k in 9:   # the arch
+			var a2 := PI * k / 8.0
+			gold.append([Transform3D(Basis(Vector3(1, 0, 0), a2 - PI / 2.0) * Basis.from_scale(Vector3(1.6, 1.6, 3.8)), gc + Vector3(0, 23.0 + sin(a2) * 8.0, -cos(a2) * 9.0)), GOLD])
+		beams.append([Transform3D(Basis().scaled(Vector3(1.0, 26.0, 18.0)), gc + Vector3(0, 9.0, 0)), Color(1.0, 0.92, 0.6, 0.18)])
+		cloud.append([Transform3D(Basis().scaled(Vector3(22.0, 6.0, 30.0)), gc + Vector3(0, -3.0, 0)), Color(1, 1, 1)])
+	_multi(_box(Vector3.ONE), marble, _vc_mat(0.35))
+	_multi(_cyl(0.5, 1.0), pillars, _vc_mat(0.35))
+	var gm2 := _vc_mat(0.35)
+	gm2.metallic = 0.25
+	_multi(_box(Vector3.ONE), gold, gm2)
+	var cm := _vc_mat(1.0)
+	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_sphere(0.5, 0.5), cloud, cm)
+	var lm := _vc_mat(0.6)
+	lm.emission_enabled = true
+	lm.emission = Color(0.6, 0.45, 0.1)
+	_multi(_sphere(0.5, 0.5), leaves, lm)
+	_multi(_sphere(0.5, 0.5), pinks, _vc_mat(0.6))
+	var wm := _mat(Color(1, 1, 1, 0.75))
+	wm.vertex_color_use_as_albedo = true
+	_multi(_box(Vector3.ONE), water, wm)
+	var gm := _glow(Color.WHITE)
+	gm.vertex_color_use_as_albedo = true
+	gm.emission_enabled = false
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_multi(_box(Vector3.ONE), glow, gm)
+	var bm := _mat(Color(1, 1, 1, 0.12))
+	bm.vertex_color_use_as_albedo = true
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_multi(_cyl(0.5, 1.0), beams, bm)
+	var sea := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(700, 700)
+	sea.mesh = pm
+	var sm := _mat(Color(1.0, 0.97, 0.9))
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sea.material_override = sm
+	sea.position = Vector3(cols / 2.0, -24.0, rows / 2.0)
+	world.add_child(sea)
 
 
 # ---------- GRAND BRIDGE (person's ask: "a map on the bridge") ----------

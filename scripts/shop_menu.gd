@@ -22,7 +22,11 @@ func _ready() -> void:
 	sn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	sn.add_theme_font_size_override("font_size", 38)
-	_big_button("SKIN", "Buy skins for your guns", Vector2(680, 220), Color(1.0, 0.55, 0.2), "res://skin_shop.tscn")
+	var sk := _big_button("SKIN", "Buy skins for your guns", Vector2(680, 220), Color(1.0, 0.55, 0.2), "res://skin_shop.tscn")
+	sk.icon = load("res://skin_icon.png")   # a spray paint can (made for the person)
+	sk.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sk.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	sk.add_theme_font_size_override("font_size", 38)
 	var back := Button.new()
 	back.text = "BACK"
 	back.position = Vector2(90, 638)

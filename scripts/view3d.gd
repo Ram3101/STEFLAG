@@ -468,7 +468,7 @@ func refresh() -> void:
 			if vm_model:
 				vm_model.queue_free()
 			vm_model = GunModel.make(gid, gsk, gbd)
-			vm_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) == "scythe"
+			vm_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) in ["scythe", "spear"]
 			vm_model.position = Vector3(0.19, -0.19, -0.36)
 			vm_model.scale = Vector3.ONE * (SCY_SCALE if vm_scy else 0.8)
 			vm_model.rotation = SCY_ROT if vm_scy else Vector3(0.03, 0.06, 0)
@@ -709,6 +709,11 @@ func refresh() -> void:
 			bullet_pool[i].position.y = list[i][3] + (0.1 if gren else 0.0)
 			bullet_pool[i].scale = Vector3.ONE * (9.0 if big else (1.6 if gren else 1.0))
 			bullet_pool[i].material_override = air_mat if big else (gren_mat if gren else bullet_mat)
+			if list[i].size() > 8 and list[i][8] == "holy":   # EXFEL skins: glowing cyan-gold bullets
+				if not lob_mats.has("holy_shot"):
+					lob_mats["holy_shot"] = _glow(Color(0.5, 0.95, 1.0))
+				bullet_pool[i].material_override = lob_mats["holy_shot"]
+				bullet_pool[i].scale = Vector3.ONE * 1.25
 			if list[i].size() > 8 and list[i][8] == "red":   # DEATH skins: red bullets
 				if not lob_mats.has("red_shot"):
 					lob_mats["red_shot"] = _glow(Color(1.0, 0.1, 0.05))
@@ -845,6 +850,8 @@ func _refresh_tracers() -> void:
 			m.look_at(b3, Vector3.UP if absf((b3 - a3).normalized().y) < 0.99 else Vector3.RIGHT)
 		m.scale = Vector3(1, 1, ln)
 		var tc := Color(1.0, 0.12, 0.05) if ts[i].size() > 5 and ts[i][5] == "red" else Color(1.0, 0.95, 0.7)
+		if ts[i].size() > 5 and ts[i][5] == "holy":
+			tc = Color(0.5, 0.95, 1.0)
 		tc.a = 0.9 * clampf(ts[i][4] / game.TRACER_TIME, 0.0, 1.0)
 		m.material_override.albedo_color = tc
 
@@ -1959,7 +1966,7 @@ func _update_held(d: Dictionary, u, ch: String) -> void:
 	d.kai.arms[1][1].add_child(w)
 	d.held = w
 	d.held_id = gid + "/" + gsk + "/" + gbd
-	d.held_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) == "scythe"
+	d.held_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) in ["scythe", "spear"]
 	if d.held_scy:   # the scythe stands upright in the fist (grip in the middle of the shaft), blade on top facing forward
 		w.basis = Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, -1)) * Basis.from_euler(SCY_HELD_TILT)
 		w.position = Vector3(-0.02, -0.32, -0.03) - w.basis * Vector3(0, 0, -0.22)

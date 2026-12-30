@@ -125,11 +125,36 @@ func _process(delta: float) -> void:
 	ui.queue_redraw()
 
 
+## The Snatcher cards scroll (person's ask): CARD_ROWS rows show, mouse wheel / arrows move by one row.
+const CARD_ROWS := 3
+var card_row := 0
+
+
+func _card_rows_total() -> int:
+	return int(ceil(Abilities.ids().size() / 5.0))
+
+
 func _card_rect(i: int) -> Rect2:
-	return Rect2(Vector2(20 + (i % 5) * (CARD + 10), 92 + (i / 5) * (CARD + 10)), Vector2(CARD, CARD))
+	return Rect2(Vector2(20 + (i % 5) * (CARD + 10), 92 + (i / 5 - card_row) * (CARD + 10)), Vector2(CARD, CARD))
+
+
+func _card_shown(i: int) -> bool:
+	var row := i / 5 - card_row
+	return row >= 0 and row < CARD_ROWS
+
+
+const CARDS_AREA := Rect2(14, 86, 340, CARD_ROWS * (CARD + 10) + 4)
+
+
+func _scroll_cards(d: int) -> void:
+	card_row = clampi(card_row + d, 0, maxi(0, _card_rows_total() - CARD_ROWS))
 
 
 const LOCK_RECT := Rect2(520, 600, 240, 58)
+
+
+func _arrow_rect(up: bool) -> Rect2:
+	return Rect2(CARDS_AREA.end.x - 9, (CARDS_AREA.position.y) if up else (CARDS_AREA.end.y - 20), 22, 20)
 
 
 ## Who on my team locked this character ("" if nobody).
@@ -145,6 +170,17 @@ func _taken_by(id: String) -> String:
 
 
 func _on_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if CARDS_AREA.grow(20).has_point(e.position):
+			_scroll_cards(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _card_rows_total() > CARD_ROWS:
+		if _arrow_rect(true).has_point(e.position):
+			_scroll_cards(-1)
+			return
+		if _arrow_rect(false).has_point(e.position):
+			_scroll_cards(1)
+			return
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if game.oam and game.cap_phase:   # vote: click a teammate's row
@@ -169,7 +205,7 @@ func _on_input(e: InputEvent) -> void:
 		return
 	var ids := Abilities.ids()
 	for i in ids.size():
-		if _card_rect(i).has_point(e.position):
+		if _card_shown(i) and _card_rect(i).has_point(e.position):
 			var id: String = ids[i]
 			if not id in owned:
 				_say("Buy %s in the SHOP first." % Abilities.LIST[id].char)
@@ -250,7 +286,22 @@ func _draw_ui() -> void:
 	_text(Vector2(34, 68), "STANDARD  -  " + mode, 14, Color(1, 1, 1, 0.7))
 	# character cards
 	var ids := Abilities.ids()
+	if _card_rows_total() > CARD_ROWS:   # scroll bar + arrows beside the cards
+		var tot := _card_rows_total()
+		var bar := Rect2(CARDS_AREA.end.x - 2, CARDS_AREA.position.y + 22, 8, CARDS_AREA.size.y - 44)
+		ui.draw_rect(bar, Color(1, 1, 1, 0.12))
+		var hh := bar.size.y * CARD_ROWS / tot
+		var yy0 := bar.position.y + (bar.size.y - hh) * card_row / maxf(1.0, tot - CARD_ROWS)
+		ui.draw_rect(Rect2(bar.position.x, yy0, 8, hh), GOLD)
+		for up in [true, false]:
+			var ar := _arrow_rect(up)
+			var can: bool = card_row > 0 if up else card_row < tot - CARD_ROWS
+			var c := ar.get_center()
+			var pts := PackedVector2Array([c + Vector2(-8, 4), c + Vector2(8, 4), c + Vector2(0, -6)]) if up else PackedVector2Array([c + Vector2(-8, -4), c + Vector2(8, -4), c + Vector2(0, 6)])
+			ui.draw_colored_polygon(pts, GOLD if can else Color(1, 1, 1, 0.25))
 	for i in ids.size():
+		if not _card_shown(i):
+			continue
 		var id: String = ids[i]
 		var r := _card_rect(i)
 		var who := _taken_by(id)

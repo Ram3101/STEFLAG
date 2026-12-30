@@ -86,6 +86,12 @@ func _buddy(b: String, p: Vector3, sc: float) -> void:
 			for k in 3:
 				cb(Vector3(0.005, 0.014, 0.007) * sc, p + Vector3(0, -0.014 - k * 0.013, 0) * sc, steel, 0.3)
 			_skull(p + Vector3(0, -0.07, 0) * sc, 0.019 * sc, Vector3(0, PI / 2, 0))
+		"halo":   # EXFEL: a little gold halo with a cyan gem
+			var gold := _gold()
+			for k in 3:
+				cb(Vector3(0.005, 0.014, 0.007) * sc, p + Vector3(0, -0.008 - k * 0.013, 0) * sc, steel, 0.3)
+			_ring(p + Vector3(0, -0.075, 0) * sc, 0.026 * sc, 0.006 * sc, gold, Vector3(0, 0, PI / 2))
+			cb(Vector3(0.008, 0.012, 0.008) * sc, p + Vector3(0, -0.048, 0) * sc, _glow(Color(0.4, 0.92, 1.0)), 0.4, Vector3(0, 0.78, 0))
 
 
 func _bone() -> StandardMaterial3D:
@@ -191,6 +197,92 @@ func _deco_reapers_claw() -> void:
 		cb(Vector3(0.056, 0.012, 0.15), Vector3(0, 0.02 + k * 0.03, 0.18), hole, 0.4)
 	for s in [-1, 1]:
 		_skull(Vector3(s * 0.03, 0.04, -0.02), 0.014, Vector3(0, s * PI / 2, 0))
+
+
+# ---------- EXFEL bundle (person's "Heaven // Celestial Arbiter collection") ----------
+func _gold() -> StandardMaterial3D:
+	return _m(Color(1.0, 0.78, 0.3), 0.45, 0.35)
+
+
+func _crystal() -> StandardMaterial3D:
+	return _glow(Color(0.45, 0.9, 1.0))
+
+
+## A ring (halo) at p; rot turns it (the default ring lies flat, axis up).
+func _ring(p: Vector3, r: float, thick: float, m: Material, rot: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = r - thick
+	tm.outer_radius = r + thick
+	tm.rings = 20
+	tm.ring_segments = 6
+	mi.mesh = tm
+	mi.material_override = m
+	mi.position = p
+	mi.rotation = rot
+	add_child(mi)
+
+
+## A white feather wing on the side s (-1 left, 1 right) at p, feathers sweeping back (+Z) and up.
+func _wing(p: Vector3, s: float, size: float, m: Material) -> void:
+	for k in 5:
+		var ln := size * (1.0 - k * 0.14)
+		cb(Vector3(0.006, size * 0.16, ln), p + Vector3(s * 0.002, k * size * 0.13, ln * 0.45 + k * size * 0.05), m, 0.35, Vector3(-0.25 - k * 0.1, 0, 0))
+
+
+## DIVINE LIGHT (SPARK): gold scrollwork on the white slide, wings on the back, crystal grip, gold frame and muzzle
+func _deco_divine_light() -> void:
+	var gold := _gold()
+	var white := _m(Color(0.96, 0.95, 0.92), 0.1, 0.4)
+	var cr := _crystal()
+	for s in [-1, 1]:
+		box(Vector3(0.003, 0.005, 0.15), Vector3(s * 0.0185, 0.09, -0.06), gold, Vector3(0.08, 0, 0))   # gold line
+		box(Vector3(0.003, 0.012, 0.004), Vector3(s * 0.0185, 0.07, -0.12), gold, Vector3(0.6, 0, 0))  # scroll
+		box(Vector3(0.003, 0.012, 0.004), Vector3(s * 0.0185, 0.068, 0.0), gold, Vector3(-0.6, 0, 0))
+		cb(Vector3(0.004, 0.028, 0.026), Vector3(s * 0.016, -0.05, 0.025), cr, 0.4, Vector3(-0.28, 0, 0))   # crystal grip
+		_wing(Vector3(s * 0.012, 0.1, -0.01), s, 0.07, white)
+	cb(Vector3(0.036, 0.02, 0.13), Vector3(0, 0.03, -0.08), gold, 0.35)   # gold frame under the slide
+	tube(0.013, 0.02, Vector3(0, 0.072, -0.175), gold)                     # gold muzzle
+	cb(Vector3(0.014, 0.014, 0.014), Vector3(0, 0.104, -0.155), gold, 0.3) # gold sights
+	cb(Vector3(0.026, 0.014, 0.016), Vector3(0, 0.104, 0.035), gold, 0.3)
+
+
+## ARCHANGEL (STANDARD): gold rail and trim, wings on the sides, white and gold scope, crystal stock and grip
+func _deco_archangel() -> void:
+	var gold := _gold()
+	var white := _m(Color(0.96, 0.95, 0.92), 0.1, 0.4)
+	var cr := _crystal()
+	cb(Vector3(0.03, 0.012, 0.36), Vector3(0, 0.112, -0.14), gold, 0.3)   # gold top rail
+	for k in 9:
+		box(Vector3(0.034, 0.006, 0.006), Vector3(0, 0.12, -0.3 + k * 0.038), _m(Color(0.75, 0.55, 0.18), 0.85, 0.35))
+	for s in [-1, 1]:
+		_wing(Vector3(s * 0.027, 0.08, -0.02), s, 0.08, white)
+		box(Vector3(0.003, 0.006, 0.2), Vector3(s * 0.026, 0.045, -0.14), gold)   # gold trim
+		cb(Vector3(0.004, 0.05, 0.05), Vector3(s * 0.024, 0.05, 0.22), cr, 0.4, Vector3(0, 0, 0.0))   # crystal in the stock
+		cb(Vector3(0.004, 0.06, 0.066), Vector3(s * 0.024, 0.05, 0.22), gold, 0.3, Vector3(0.78, 0, 0))   # gold diamond frame
+	tube(0.024, 0.13, Vector3(0, 0.155, -0.08), white)   # scope
+	tube(0.027, 0.02, Vector3(0, 0.155, -0.15), gold)
+	tube(0.027, 0.02, Vector3(0, 0.155, -0.01), gold)
+	tube(0.02, 0.004, Vector3(0, 0.155, -0.162), cr)
+	tube(0.016, 0.05, Vector3(0, 0.07, -0.53), gold)    # gold muzzle
+	cb(Vector3(0.05, 0.1, 0.03), Vector3(0, 0.045, 0.29), gold, 0.4)   # gold butt plate
+
+
+## SERAPH (RAZOR): gold muzzle and rail, small wings, gold stock, crystal mag line
+func _deco_seraph() -> void:
+	var gold := _gold()
+	var white := _m(Color(0.96, 0.95, 0.92), 0.1, 0.4)
+	var cr := _crystal()
+	cb(Vector3(0.026, 0.01, 0.26), Vector3(0, 0.112, -0.08), gold, 0.3)
+	for s in [-1, 1]:
+		_wing(Vector3(s * 0.026, 0.085, -0.04), s, 0.065, white)
+		box(Vector3(0.003, 0.006, 0.18), Vector3(s * 0.026, 0.035, -0.08), gold)
+		box(Vector3(0.003, 0.09, 0.006), Vector3(s * 0.013, -0.05, -0.16), cr)   # crystal line on the mag
+	tube(0.016, 0.06, Vector3(0, 0.07, -0.36), gold)
+	cb(Vector3(0.012, 0.012, 0.2), Vector3(0.018, 0.06, 0.18), gold, 0.2)   # gold folding stock
+	cb(Vector3(0.012, 0.012, 0.2), Vector3(-0.018, 0.06, 0.18), gold, 0.2)
+	cb(Vector3(0.05, 0.08, 0.02), Vector3(0, 0.05, 0.28), gold, 0.4)
+	cb(Vector3(0.03, 0.06, 0.03), Vector3(0, -0.02, -0.22), gold, 0.3)   # gold front grip
 
 
 func _m(c: Color, metal := 0.3, rough := 0.5) -> StandardMaterial3D:
@@ -356,6 +448,34 @@ func _build(id: String) -> void:
 			for k in 3:
 				cb(Vector3(0.006, 0.016, 0.008), Vector3(0, -0.02 - k * 0.016, 0.14), steel, 0.3)   # chain
 			_skull(Vector3(0, -0.085, 0.14), 0.02)
+		"spear":   # CELESTIAL SPEAR (EXFEL knife skin): gold shaft, white grip wraps, halo ring, crystal blade with crystal wings
+			var gold := _gold()
+			var ivory := _m(Color(0.9, 0.87, 0.8), 0.05, 0.6)
+			var cr := _crystal()
+			var ice := _m(Color(0.7, 0.93, 1.0), 0.2, 0.15)
+			tube(0.013, 0.86, Vector3(0, 0, -0.27), gold)                     # long gold shaft
+			for k in 6:
+				tube(0.018, 0.022, Vector3(0, 0, 0.09 - k * 0.03), ivory)      # white wrap at the grip
+			for k in 4:
+				tube(0.017, 0.02, Vector3(0, 0, -0.36 - k * 0.028), ivory)     # white wrap up the shaft
+			tube(0.02, 0.02, Vector3(0, 0, -0.68), gold)                        # collar
+			_ring(Vector3(0, 0, -0.71), 0.05, 0.006, _glow(Color(1.0, 0.85, 0.4)), Vector3(PI / 2, 0, 0))   # glowing halo ring
+			cb(Vector3(0.03, 0.05, 0.06), Vector3(0, 0, -0.74), gold, 0.4)       # head mount
+			cb(Vector3(0.012, 0.012, 0.012), Vector3(0.016, 0, -0.74), cr, 0.3)
+			cb(Vector3(0.012, 0.012, 0.012), Vector3(-0.016, 0, -0.74), cr, 0.3)
+			cb(Vector3(0.014, 0.055, 0.26), Vector3(0, 0, -0.9), ice, 0.45)     # crystal blade
+			cb(Vector3(0.016, 0.03, 0.24), Vector3(0, 0, -0.9), cr, 0.45)       # glowing core
+			cb(Vector3(0.012, 0.035, 0.08), Vector3(0, 0, -1.06), ice, 0.5, Vector3(0.6, 0, 0))   # tip
+			for s in [-1, 1]:
+				cb(Vector3(0.012, 0.02, 0.12), Vector3(0, s * 0.045, -0.76), gold, 0.4, Vector3(s * -0.7, 0, 0))   # gold guard prongs
+				for k in 4:   # crystal wing shards
+					cb(Vector3(0.008, 0.016, 0.07 + k * 0.012), Vector3(0, s * (0.06 + k * 0.02), -0.73 + k * 0.012), ice, 0.4, Vector3(s * (-0.9 + k * 0.2), 0, 0))
+			cb(Vector3(0.03, 0.03, 0.05), Vector3(0, 0, 0.14), gold, 0.4)       # pommel
+			for s in [-1, 1]:
+				cb(Vector3(0.008, 0.02, 0.06), Vector3(0, s * 0.03, 0.15), gold, 0.4, Vector3(s * 0.7, 0, 0))   # little gold wings
+			for k in 3:
+				cb(Vector3(0.006, 0.016, 0.008), Vector3(0, -0.02 - k * 0.016, 0.17), steel, 0.3)   # chain
+			_ring(Vector3(0, -0.085, 0.17), 0.022, 0.005, gold, Vector3(0, 0, PI / 2))   # gold ring charm
 		"knife":   # combat knife: bevelled light blade, red edge glow, black grip
 			var kb := _m(Color(0.8, 0.82, 0.86), 0.5, 0.3)
 			var g := _glow(Color(1.0, 0.3, 0.25))

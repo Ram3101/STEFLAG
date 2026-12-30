@@ -138,6 +138,11 @@ const SKINS := {
 	"soul_harvester": {"name": "SOUL HARVESTER", "guns": ["longshot"], "body": Color(0.2, 0.19, 0.18), "glow": Color(1.0, 0.12, 0.05), "metal": 0.55, "deco": "soul_harvester", "fx": "red", "price": 2900},
 	"death_scythe":   {"name": "DEATH SCYTHE", "guns": ["knife"], "model": "scythe", "fx": "red", "price": 2900},
 	"reapers_claw":   {"name": "REAPER'S CLAW", "guns": ["talon"], "body": Color(0.22, 0.21, 0.2), "glow": Color(1.0, 0.12, 0.05), "metal": 0.55, "deco": "reapers_claw", "fx": "red", "price": 2900},
+	# EXFEL bundle (person's "Heaven // Celestial Arbiter collection"): white, gold and glowing crystal
+	"celestial_spear": {"name": "CELESTIAL SPEAR", "guns": ["knife"], "model": "spear", "fx": "holy", "price": 2900},
+	"divine_light":    {"name": "DIVINE LIGHT", "guns": ["spark"], "body": Color(0.93, 0.92, 0.88), "glow": Color(0.35, 0.9, 1.0), "metal": 0.15, "deco": "divine_light", "fx": "holy", "price": 2900},
+	"archangel":       {"name": "ARCHANGEL", "guns": ["standard"], "body": Color(0.93, 0.92, 0.88), "glow": Color(0.35, 0.9, 1.0), "metal": 0.15, "deco": "archangel", "fx": "holy", "price": 2900},
+	"seraph":          {"name": "SERAPH", "guns": ["razor"], "body": Color(0.93, 0.92, 0.88), "glow": Color(0.35, 0.9, 1.0), "metal": 0.15, "deco": "seraph", "fx": "holy", "price": 2900},
 	# The person designs the skins and sends them; add each one here, like:
 	# "gold": {"name": "GOLDEN", "body": Color(0.95, 0.74, 0.25), "glow": Color(1.0, 0.95, 0.6), "metal": 0.85},
 }
@@ -146,15 +151,16 @@ const SKINS := {
 ## BUNDLES for the big box at the top of the SKIN shop. The first one that has not ended is shown.
 ## Each: {"name": "...", "skins": ["gun:skin", ...], "price": SF, "ends": "2027-01-31"}
 const BUNDLES := [
+	{"name": "EXFEL", "skins": ["knife:celestial_spear", "spark:divine_light", "standard:archangel", "razor:seraph", "buddy:halo"], "image": "res://exfel_bundle.png", "price": 4525, "ends": "2027-02-28"},
 	{"name": "DEATH", "skins": ["thunder:mortal_reap", "longshot:soul_harvester", "talon:reapers_claw", "knife:death_scythe", "buddy:death_skull"], "image": "res://death_bundle.png", "price": 4525, "ends": "2027-01-31"},
 ]
 
 ## Built but not out yet (they wait for the person's "update"): not sold, not usable.
-const HIDDEN_SKINS := []
+const HIDDEN_SKINS := ["celestial_spear", "divine_light", "archangel", "seraph"]   # EXFEL waits for "update"
 
 ## GUN BUDDIES: a small charm that hangs on every gun you hold (bought in a bundle, "buddy:<id>").
-const BUDDIES := {"death_skull": {"name": "DEATH SKULL", "copies": 3}}   # copies = on how many guns at once
-const HIDDEN_BUNDLES := []
+const BUDDIES := {"death_skull": {"name": "DEATH SKULL", "copies": 3}, "halo": {"name": "HALO", "copies": 3}}   # copies = on how many guns at once
+const HIDDEN_BUNDLES := ["EXFEL"]
 
 ## How much one skin costs in the daily offers (a skin can set its own "price").
 const DAILY_PRICE := 600

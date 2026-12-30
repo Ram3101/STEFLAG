@@ -3417,9 +3417,9 @@ func _sounds() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_P \
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER) \
 			and not Unit.chatting and not settings.visible and not picking:
-		_chat_open()   # P: chat box (everyone sees it, enemies too)
+		_chat_open(event.shift_pressed)   # person: Enter = team chat, Shift + Enter = chat to everyone
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and _recall_key(event.physical_keycode):
@@ -5921,13 +5921,13 @@ func _update_recall_ui(delta: float) -> void:
 func _update_help(ab: String) -> void:
 	var my_ab: Dictionary = Abilities.LIST.get(ab, {})
 	if swd:   # SWORDSMAN: no guns, no skills
-		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   P chat   Esc menu"
+		help_label.text = "WASD move   Click swing the sword   Space jump   Ctrl crouch   Shift run   Hold E take flag   Hold Q score   Tab board   Enter chat (Shift+Enter all)   Esc menu"
 	elif plant and my_ab.get("keys", false):   # STORM FLAG
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   C hold flag   V drop flag / gun   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   B buy   C hold flag   V drop flag / gun   Hold R plant / pull flag (R reload)   F %s   Q %s   X %s   Enter chat (Shift+Enter all)   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	elif my_ab.get("keys", false):
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Y inspect   Hold E flag   F %s   Q %s / score   X %s   P chat   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2/3 weapon   R reload   Y inspect   Hold E flag   F %s   Q %s / score   X %s   Enter chat (Shift+Enter all)   Esc menu" % [my_ab.f_name.to_lower(), my_ab.q_name.to_lower(), my_ab.x_name.to_lower()]
 	else:
-		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   P chat   Esc menu"
+		help_label.text = "WASD move   Click shoot   Space jump   Ctrl crouch   Shift run   1/2 gun   Hold E take flag   Hold Q score   F ability   Enter chat (Shift+Enter all)   Esc menu"
 	if OS.has_feature("mobile") or Engine.get_meta("force_touch", false):
 		help_label.text = "Left pad: move   Drag the gun: aim and shoot   Hold TAKE: take flag   Hold SCORE: score   Hold RUN: run   SKILL: ability"
 
@@ -8210,6 +8210,7 @@ const CHAT_SHOW := 9.0        # seconds a line stays before it fades out
 const CHAT_MAX := 100         # letters per message
 var chat_log: VBoxContainer
 var chat_edit: LineEdit
+var chat_all := false           # this message goes to everyone (Shift + Enter), else only my team
 var chat_lines := []          # [Label, age]
 
 
@@ -8245,9 +8246,13 @@ func _chat_build() -> void:
 	layer.add_child(chat_edit)
 
 
-func _chat_open() -> void:
+func _chat_open(to_all := false) -> void:
 	if chat_edit == null:
 		_chat_build()
+	chat_all = to_all
+	chat_edit.placeholder_text = ("[ALL] Say something to everyone..." if to_all else "[TEAM] Say something to your team...") + "  (Enter = send, Esc = close)"
+	var sb: StyleBoxFlat = chat_edit.get_theme_stylebox("normal")
+	sb.border_color = Color(1, 0.85, 0.3) if to_all else Color(0.45, 0.8, 1.0)
 	Unit.chatting = true
 	chat_edit.text = ""
 	chat_edit.visible = true
@@ -8271,13 +8276,15 @@ func _chat_send(text: String) -> void:
 	var who: String = me.board_name if me else Engine.get_meta("account", "Player")
 	var team: int = me.team if me else 0
 	if together and multiplayer.has_multiplayer_peer():
-		net_chat.rpc(who, team, text)
+		net_chat.rpc(who, team, text, chat_all)
 	else:
-		net_chat(who, team, text)
+		net_chat(who, team, text, chat_all)
 
 
 @rpc("any_peer", "reliable", "call_local")
-func net_chat(who: String, team: int, text: String) -> void:
+func net_chat(who: String, team: int, text: String, to_all := true) -> void:
+	if not to_all and team != _my_team():
+		return   # team chat: only that team sees it
 	if chat_log == null:
 		_chat_build()
 	var l := RichTextLabel.new()
@@ -8291,8 +8298,8 @@ func net_chat(who: String, team: int, text: String) -> void:
 	l.add_theme_constant_override("outline_size", 4)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	var mine: bool = team == _my_team()
-	l.push_color(Color(0.8, 0.8, 0.8))
-	l.add_text("[ALL] ")
+	l.push_color(Color(0.8, 0.8, 0.8) if to_all else Color(0.45, 0.8, 1.0))
+	l.add_text("[ALL] " if to_all else "[TEAM] ")
 	l.pop()
 	l.push_color(TEAM_COLORS[clampi(team, 0, TEAM_COLORS.size() - 1)] if not mine else Color(0.55, 0.85, 1.0))
 	l.add_text(who.left(20) + ": ")

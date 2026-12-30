@@ -5055,9 +5055,89 @@ func _sf_build_rig() -> void:
 	sf_rig.add_child(sf_dust)
 
 
+## Visible blue walls (person: "not a fan of invisible walls"): the buy-time spawn barrier
+## around each base, and the line defenders can't pass during the round.
+var sf_walls := []        # [ring team 0, ring team 1, defender wall]
+
+
+func _sf_wall_mat(a: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.3, 0.65, 1.0, a)
+	return m
+
+
+func _sf_walls_tick() -> void:
+	if sf_walls.is_empty():
+		var h := 3.2
+		for k in 2:   # round wall around each spawn
+			var ring := Node3D.new()
+			var cyl := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			var r: float = game.SF_BARRIER / TILE
+			cm.top_radius = r
+			cm.bottom_radius = r
+			cm.height = h
+			cm.cap_top = false
+			cm.cap_bottom = false
+			cm.radial_segments = 48
+			cyl.mesh = cm
+			cyl.position.y = h / 2.0
+			cyl.material_override = _sf_wall_mat(0.22)
+			cyl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ring.add_child(cyl)
+			for y in [0.05, h]:   # bright edges
+				var e := MeshInstance3D.new()
+				var tm := TorusMesh.new()
+				tm.inner_radius = r - 0.04
+				tm.outer_radius = r + 0.04
+				tm.rings = 48
+				e.mesh = tm
+				e.position.y = y
+				e.material_override = _sf_wall_mat(0.8)
+				ring.add_child(e)
+			world.add_child(ring)
+			sf_walls.append(ring)
+		var wall := Node3D.new()   # defenders' line: a long glowing sheet across the map
+		var len: float = game.mrows
+		var pl := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.05, h, len)
+		pl.mesh = bm
+		pl.position = Vector3(0, h / 2.0, len / 2.0)
+		pl.material_override = _sf_wall_mat(0.2)
+		pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wall.add_child(pl)
+		for y in [0.05, h]:
+			var e := MeshInstance3D.new()
+			var eb := BoxMesh.new()
+			eb.size = Vector3(0.08, 0.08, len)
+			e.mesh = eb
+			e.position = Vector3(0, y, len / 2.0)
+			e.material_override = _sf_wall_mat(0.8)
+			wall.add_child(e)
+		world.add_child(wall)
+		sf_walls.append(wall)
+	var buy: bool = game.sf_phase == "buy"
+	for k in 2:
+		sf_walls[k].visible = buy
+		sf_walls[k].position = _to3(game.base_pos[k])
+	var live: bool = game.sf_phase in ["live", "planted", "strike"]
+	sf_walls[2].visible = live
+	if live:
+		sf_walls[2].position = Vector3(game.sf_defender_line() / TILE, 0, 0)
+	var pulse := 0.18 + 0.06 * sin(t * 3.0)
+	for w in sf_walls:
+		var m: StandardMaterial3D = w.get_child(0).material_override
+		m.albedo_color.a = pulse
+
+
 func _sf_refresh(dt: float) -> void:
 	if not game.plant:
 		return
+	_sf_walls_tick()
 	if sf_root == null:
 		_sf_build()
 	var me = game._local_unit()

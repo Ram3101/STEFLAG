@@ -7273,12 +7273,35 @@ func _sf_on_death(u, killer) -> void:
 		show_msg("The storm flag was dropped!", 2.0)
 
 
+## Defenders may go up to the A and B sites, never further toward the attackers' side (person's rule).
+const SF_DEF_PAST := 64.0   # how far past the sites' edge (px) defenders may step
+func sf_defender_line() -> float:
+	var d := 1 - sf_atk
+	var side := signf(base_pos[d].x - base_pos[sf_atk].x)   # +1: defenders are on the right
+	var x := site_pos(0).x
+	for k in 2:
+		x = minf(x, site_pos(k).x) if side > 0 else maxf(x, site_pos(k).x)
+	return x - side * (SITE_R * TILE + SF_DEF_PAST)
+
+
+func _sf_defender_wall() -> void:
+	var d := 1 - sf_atk
+	var side := signf(base_pos[d].x - base_pos[sf_atk].x)
+	var lx := sf_defender_line()
+	for u in units:
+		if u.alive and not u.gone and u.team == d and (u.global_position.x - lx) * side < 0:
+			u.global_position.x = lx
+			u.hint = "Defenders can't go past the sites"
+
+
 ## Host: one tick of the round.
 func _sf_update(delta: float) -> void:
 	sf_t = maxf(sf_t - delta, 0.0)
 	match_time = sf_t
 	for u in units:
 		u.hint = ""
+	if sf_phase != "buy" and sf_phase != "end":
+		_sf_defender_wall()
 	match sf_phase:
 		"buy":
 			for u in units:   # spawn barrier
@@ -7692,6 +7715,9 @@ func _draw_sf_hud(cv: Control) -> void:
 
 
 func _draw_sf_minimap(k: float, mine: int) -> void:
+	if mine == 1 - sf_atk and sf_phase != "end":   # defenders see how far they may go
+		var lx := sf_defender_line() * k
+		minimap.draw_dashed_line(Vector2(lx, 0), Vector2(lx, mrows * TILE * k), Color(1, 0.4, 0.35, 0.8), 2.0, 5.0)
 	if sf_state == "none":
 		return
 	if sf_state == "dropped" and mine != sf_atk:

@@ -1378,7 +1378,7 @@ func _snipe(dir: Vector2, g: Dictionary) -> void:
 			if u.global_position.distance_to(p) < RADIUS + 2.0:
 				probe.h = h
 				if probe._hits_height(u):
-					u.take_hit(maxi(1, int(round(float(g.dmg) * probe._part_mult(u)))), self)
+					u.take_hit(probe.gun_damage(u, float(g.dmg)), self)
 					end = p
 					done = true
 					break

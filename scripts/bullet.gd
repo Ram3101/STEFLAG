@@ -38,6 +38,7 @@ const CROW_DAMAGE := 25
 
 
 const HEAD_FROM := 0.78   # top part of the soldier is the head
+const HEADSHOT_KILL := 9999   # a gun bullet in the head always kills (person's rule)
 const LEGS_TO := 0.4
 const BODY_MULT := 0.6
 const LEGS_MULT := 0.45
@@ -185,6 +186,14 @@ func _hits_height(body) -> bool:
 
 ## Where the bullet hit: head = full damage, body = 60%, legs = 45%.
 ## Flat shots (bots) count as body shots.
+## Damage of a gun bullet on this soldier: head = always a kill, body / legs = less.
+func gun_damage(body, base: float) -> int:
+	var m := _part_mult(body)
+	if m >= 1.0 and absf(pitch) >= 0.01:
+		return HEADSHOT_KILL
+	return maxi(1, int(round(base * m)))
+
+
 func _part_mult(body) -> float:
 	if absf(pitch) < 0.01:
 		return BODY_MULT
@@ -234,7 +243,7 @@ func _on_body_entered(body: Node) -> void:
 				body.burn_t = BURN_TIME
 				body.burn_from = shooter
 		else:
-			body.take_hit(maxi(1, int(round(damage * _part_mult(body)))), shooter)
+			body.take_hit(gun_damage(body, damage), shooter)
 		queue_free()
 
 

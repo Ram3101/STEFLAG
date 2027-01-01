@@ -150,6 +150,11 @@ const SKINS := {
 	"horus_reckoning": {"name": "HORUS'S RECKONING", "guns": ["hawk"], "body": Color(0.14, 0.14, 0.16), "glow": Color(1.0, 0.62, 0.15), "metal": 0.5, "deco": "horus_reckoning", "fx": "sun", "price": 2900},
 	"eclipse_of_ra":   {"name": "ECLIPSE OF RA", "guns": ["nova"], "body": Color(0.92, 0.88, 0.78), "glow": Color(1.0, 0.62, 0.15), "metal": 0.2, "deco": "eclipse_of_ra", "fx": "sun", "price": 2900},
 	"solar_forge":     {"name": "SOLAR FORGE", "guns": ["titan"], "body": Color(0.17, 0.16, 0.16), "glow": Color(1.0, 0.55, 0.12), "metal": 0.55, "deco": "solar_forge", "fx": "sun", "price": 2900},
+	# OSSIS (person's "Boneforge collection"): NO bundle, each skin is sold on its own (FEATURED_SKINS)
+	"boneforge_katana": {"name": "BONEFORGE KATANA", "guns": ["knife"], "model": "bonekatana", "fx": "bone", "price": 2900},
+	"marrow_reaper":    {"name": "MARROW REAPER", "guns": ["talon"], "body": Color(0.85, 0.79, 0.64), "glow": Color(0.35, 1.0, 0.85), "metal": 0.05, "deco": "marrow_reaper", "fx": "bone", "price": 2900},
+	"ossuary_goliath":  {"name": "OSSUARY GOLIATH", "guns": ["rumble"], "body": Color(0.85, 0.79, 0.64), "glow": Color(0.35, 1.0, 0.85), "metal": 0.05, "deco": "ossuary_goliath", "fx": "bone", "price": 2900},
+	"vertebrae_reaper": {"name": "VERTEBRAE REAPER", "guns": ["crusher"], "body": Color(0.85, 0.79, 0.64), "glow": Color(0.35, 1.0, 0.85), "metal": 0.05, "deco": "vertebrae_reaper", "fx": "bone", "price": 2900},
 	# The person designs the skins and sends them; add each one here, like:
 	# "gold": {"name": "GOLDEN", "body": Color(0.95, 0.74, 0.25), "glow": Color(1.0, 0.95, 0.6), "metal": 0.85},
 }
@@ -186,12 +191,21 @@ static func all_offers() -> Array:
 	return out
 
 
+## Skins sold on their own, always in the shop's offer row (person: OSSIS has no bundle).
+const FEATURED_SKINS := ["knife:boneforge_katana", "talon:marrow_reaper", "rumble:ossuary_goliath", "crusher:vertebrae_reaper"]
+
+
 ## Today's 4 daily skins: the same for everyone, new ones every day at midnight.
+## FEATURED_SKINS come first, then random ones fill the rest.
 static func daily_offers() -> Array:
 	var all := all_offers()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Time.get_date_string_from_system())
 	var out := []
+	for f in FEATURED_SKINS:
+		if f in all:
+			out.append(f)
+			all.erase(f)
 	while out.size() < 4 and all.size() > 0:
 		out.append(all.pop_at(rng.randi() % all.size()))
 	return out

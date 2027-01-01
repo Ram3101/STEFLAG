@@ -769,6 +769,11 @@ func refresh() -> void:
 					lob_mats["sun_shot2"] = _glow(Color(0.2, 0.55, 1.0))
 				bullet_pool[i].material_override = lob_mats["sun_shot" if i % 2 == 0 else "sun_shot2"]
 				bullet_pool[i].scale = Vector3.ONE * 1.25
+			if list[i].size() > 8 and list[i][8] == "bone":   # OSSIS skins: teal bullets
+				if not lob_mats.has("bone_shot"):
+					lob_mats["bone_shot"] = _glow(Color(0.35, 1.0, 0.85))
+				bullet_pool[i].material_override = lob_mats["bone_shot"]
+				bullet_pool[i].scale = Vector3.ONE * 1.2
 			if list[i].size() > 8 and list[i][8] == "red":   # DEATH skins: red bullets
 				if not lob_mats.has("red_shot"):
 					lob_mats["red_shot"] = _glow(Color(1.0, 0.1, 0.05))
@@ -907,6 +912,8 @@ func _refresh_tracers() -> void:
 		var tc := Color(1.0, 0.12, 0.05) if ts[i].size() > 5 and ts[i][5] == "red" else Color(1.0, 0.95, 0.7)
 		if ts[i].size() > 5 and ts[i][5] == "holy":
 			tc = Color(0.5, 0.95, 1.0)
+		if ts[i].size() > 5 and ts[i][5] == "bone":   # OSSIS: teal lines
+			tc = Color(0.35, 1.0, 0.85)
 		if ts[i].size() > 5 and ts[i][5] == "sun":   # HYDROX: gold and blue lines, every other shot
 			tc = Color(1.0, 0.8, 0.25) if i % 2 == 0 else Color(0.25, 0.6, 1.0)
 		tc.a = 0.9 * clampf(ts[i][4] / game.TRACER_TIME, 0.0, 1.0)

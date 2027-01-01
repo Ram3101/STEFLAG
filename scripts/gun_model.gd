@@ -365,6 +365,101 @@ func _deco_solar_forge() -> void:
 		box(Vector3(0.003, 0.006, 0.24), Vector3(s * 0.046, 0.03, 0.0), gold)
 
 
+# ---------- OSSIS (person's "Boneforge collection") ----------
+func _teal() -> StandardMaterial3D:
+	return _glow(Color(0.35, 1.0, 0.85))
+
+
+func _leather() -> StandardMaterial3D:
+	return _m(Color(0.36, 0.24, 0.15), 0.0, 0.85)
+
+
+## One vertebra on a barrel along Z at p: a disc with a spike on top (and small side wings).
+func _vert(p: Vector3, r: float, spike := true) -> void:
+	var bone := _bone()
+	tube(r, r * 0.9, p, bone)
+	tube(r * 0.75, r * 0.3, p + Vector3(0, 0, r * 0.6), _m(Color(0.3, 0.28, 0.25), 0.2, 0.7))
+	if spike:
+		cb(Vector3(r * 0.5, r * 1.3, r * 0.5), p + Vector3(0, r * 1.3, r * 0.15), bone, 0.4, Vector3(-0.35, 0, 0))
+		for s in [-1, 1]:
+			cb(Vector3(r * 0.9, r * 0.35, r * 0.4), p + Vector3(s * r * 1.1, 0, 0), bone, 0.4)
+
+
+## Leather straps wrapped around a part along Z.
+func _wraps(x0: float, y: float, z0: float, z1: float, r: float, k := 3) -> void:
+	for i in k:
+		var z: float = lerpf(z0, z1, (i + 0.5) / k)
+		tube(r, 0.01, Vector3(x0, y, z), _leather())
+
+
+## A bone charm on a chain (skull) hanging from p.
+func _bone_charm(p: Vector3, r := 0.016) -> void:
+	var steel := _m(Color(0.55, 0.56, 0.58), 0.8, 0.3)
+	for k in 3:
+		cb(Vector3(0.005, 0.013, 0.007), p + Vector3(0, -0.01 - k * 0.013, 0), steel, 0.3)
+	_skull(p + Vector3(0, -0.06, 0), r, Vector3(0, -PI / 2, 0))
+
+
+## MARROW REAPER (TALON): bone body, vertebra barrel with a claw muzzle, ribs over the top, teal light, bone mag sticks, skull charm
+func _deco_marrow_reaper() -> void:
+	var bone := _bone()
+	var teal := _teal()
+	for k in 6:
+		_vert(Vector3(0, 0.07, -0.36 - k * 0.045), 0.022)
+	for s in [-1, 1]:
+		_hook(Vector3(s * 0.016, 0.07, -0.64), 0.05, 1.0 if s > 0 else -1.0, bone, 0.02, 1.4)   # the claw
+		box(Vector3(0.003, 0.008, 0.2), Vector3(s * 0.03, 0.06, -0.2), teal)   # teal light under the ribs
+		box(Vector3(0.004, 0.014, 0.024), Vector3(s * 0.027, 0.05, 0.18), teal)   # teal eye in the stock
+	for k in 7:   # ribs arching over the top
+		var z := -0.02 + k * 0.03
+		for s in [-1, 1]:
+			cb(Vector3(0.008, 0.05, 0.012), Vector3(s * 0.03, 0.1, z), bone, 0.4, Vector3(0, 0, s * -0.5))
+		cb(Vector3(0.016, 0.02, 0.012), Vector3(0, 0.13, z), bone, 0.4)
+	for s in [-1, 1]:   # magazine: two bones tied together
+		cb(Vector3(0.016, 0.14, 0.024), Vector3(s * 0.009, -0.05, -0.15), bone, 0.5, Vector3(0.12, 0, 0))
+	_wraps(0, -0.06, -0.16, -0.14, 0.024, 2)
+	_bone_charm(Vector3(0.032, 0.03, -0.3))
+
+
+## OSSUARY GOLIATH (RUMBLE): vertebra barrel with a cage muzzle, skull on top, bone carry handle, teal slots, bone drum, wrapped stock
+func _deco_ossuary_goliath() -> void:
+	var bone := _bone()
+	var teal := _teal()
+	for k in 6:
+		_vert(Vector3(0, 0.07, -0.34 - k * 0.045), 0.03)
+	for k in 4:
+		tube(0.04, 0.014, Vector3(0, 0.07, -0.61 - k * 0.018), bone)   # cage muzzle
+	_skull(Vector3(0.0, 0.14, -0.12), 0.045, Vector3(0, PI, 0))   # big skull on top, facing forward
+	cb(Vector3(0.018, 0.018, 0.24), Vector3(0, 0.22, -0.12), bone, 0.5)   # bone carry handle
+	for z in [-0.23, -0.01]:
+		cb(Vector3(0.03, 0.03, 0.03), Vector3(0, 0.22, z), bone, 0.5)
+		cb(Vector3(0.014, 0.06, 0.014), Vector3(0, 0.19, z), bone, 0.5)
+	for s in [-1, 1]:
+		for k in 3:
+			box(Vector3(0.003, 0.022, 0.008), Vector3(s * 0.04, 0.085, -0.02 - k * 0.03), teal)   # teal slots
+		box(Vector3(0.003, 0.006, 0.12), Vector3(s * 0.04, 0.03, -0.24), teal)
+	_ring(Vector3(0.037, -0.045, -0.12), 0.055, 0.005, teal, Vector3(0, 0, PI / 2))   # teal ring on the drum
+	_wraps(0, 0.05, 0.14, 0.24, 0.06, 3)
+
+
+## VERTEBRAE REAPER (CRUSHER): a big bone barrel, rib slats on top, teal light line, bone drum with teal rings, wrapped stock
+func _deco_vertebrae_reaper() -> void:
+	var bone := _bone()
+	var teal := _teal()
+	tube(0.03, 0.3, Vector3(0, 0.08, -0.36), bone)   # the big bone barrel
+	for s in [-1, 1]:
+		cb(Vector3(0.036, 0.05, 0.05), Vector3(s * 0.02, 0.08, -0.52), bone, 0.5)   # the bone's knobby end
+		box(Vector3(0.003, 0.01, 0.26), Vector3(s * 0.032, 0.095, -0.06), teal)    # teal light
+		_ring(Vector3(s * 0.03, -0.04, -0.12), 0.045, 0.004, teal, Vector3(0, 0, PI / 2))
+	for k in 6:   # rib slats on top
+		cb(Vector3(0.05, 0.012, 0.014), Vector3(0, 0.12, -0.18 + k * 0.035), bone, 0.4)
+	for k in 8:   # notches around the drum
+		var a: float = k * TAU / 8.0
+		cb(Vector3(0.062, 0.014, 0.014), Vector3(0, -0.04 + sin(a) * 0.064, -0.12 + cos(a) * 0.064), bone, 0.3, Vector3(-a, 0, 0))
+	_wraps(0, 0.06, 0.16, 0.28, 0.055, 3)
+	_wraps(0, -0.03, 0.05, 0.09, 0.024, 2)
+
+
 func _m(c: Color, metal := 0.3, rough := 0.5) -> StandardMaterial3D:
 	var key := "%s%f%f" % [c.to_html(), metal, rough]
 	if mats.has(key):
@@ -556,6 +651,32 @@ func _build(id: String) -> void:
 			for k in 3:
 				cb(Vector3(0.006, 0.016, 0.008), Vector3(0, -0.02 - k * 0.016, 0.17), steel, 0.3)   # chain
 			_ring(Vector3(0, -0.085, 0.17), 0.022, 0.005, gold, Vector3(0, 0, PI / 2))   # gold ring charm
+		"bonekatana": # BONEFORGE KATANA (OSSIS knife skin): bone blade with teal runes and a spine of spikes, bone guard, vertebra grip with leather, goat skull pommel
+			var bone := _bone()
+			var teal := _teal()
+			var leather := _leather()
+			for i in 6:   # long bone blade, a little curved
+				var z := -0.1 - i * 0.12
+				var y := 0.004 * i * i
+				cb(Vector3(0.01, 0.045, 0.135), Vector3(0, y, z), bone, 0.3, Vector3(atan(0.067 * i), 0, 0))
+				cb(Vector3(0.014, 0.018, 0.03), Vector3(0, y + 0.03, z), bone, 0.4, Vector3(-0.5, 0, 0))   # spine spikes on the back
+				for s in [-1, 1]:
+					box(Vector3(0.002, 0.008, 0.05), Vector3(s * 0.0055, y - 0.004, z + 0.02), teal, Vector3(atan(0.067 * i), 0, 0))   # runes
+			cb(Vector3(0.01, 0.03, 0.08), Vector3(0, 0.125, -0.78), bone, 0.5, Vector3(0.7, 0, 0))   # tip
+			cb(Vector3(0.05, 0.08, 0.025), Vector3(0, 0.005, -0.045), bone, 0.5)   # bone guard
+			for s in [-1, 1]:
+				cb(Vector3(0.012, 0.012, 0.012), Vector3(s * 0.02, 0.02, -0.045), _m(Color(0.2, 0.18, 0.16), 0.0, 0.9), 0.4)
+			for k in 5:
+				tube(0.017, 0.022, Vector3(0, 0, -0.01 + k * 0.03), bone)   # vertebra grip
+				cb(Vector3(0.008, 0.016, 0.008), Vector3(0, 0.02, -0.01 + k * 0.03), bone, 0.3)
+			_wraps(0, 0, 0.0, 0.12, 0.019, 3)
+			_skull(Vector3(0, 0.012, 0.17), 0.026, Vector3(0, PI, 0))   # goat skull pommel
+			for s in [-1, 1]:
+				_hook(Vector3(s * 0.018, 0.035, 0.17), 0.03, 1.0, _m(Color(0.32, 0.28, 0.24), 0.1, 0.6), 0.012, 1.8)   # horns
+			for k in 3:
+				cb(Vector3(0.012, 0.012, 0.016), Vector3(0, -0.03 - k * 0.02, 0.18), bone, 0.4)   # vertebra chain
+			cb(Vector3(0.01, 0.05, 0.01), Vector3(0, -0.11, 0.18), bone, 0.5)
+			cb(Vector3(0.02, 0.012, 0.014), Vector3(0, -0.14, 0.18), bone, 0.5)
 		"khopesh": # KHOPESH OF THE SUN (HYDROX knife skin): dark curved blade with glowing glyphs, gold guard, wrapped grip, scarab pommel, ankh charm
 			var gold := _gold()
 			var blade := _m(Color(0.16, 0.15, 0.15), 0.7, 0.3)

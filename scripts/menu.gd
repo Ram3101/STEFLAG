@@ -513,7 +513,7 @@ const CONTROLS := [
 	]],
 	["SHOOTING", [
 		["Left click", "Shoot. Taps and short bursts are accurate; holding too long makes the bullets climb and sway"],
-		["Right click", "Scope (Longshot)"],
+		["Right click", "Scope (Nova, Hawk, Longshot), or aim with a red-dot reticle on other guns"],
 		["1 / 2 / 3 or mouse wheel", "Big gun / small gun / knife"],
 		["R", "Reload"],
 		["Y", "Inspect your gun"],

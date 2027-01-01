@@ -285,6 +285,86 @@ func _deco_seraph() -> void:
 	cb(Vector3(0.03, 0.06, 0.03), Vector3(0, -0.02, -0.22), gold, 0.3)   # gold front grip
 
 
+# ---------- HYDROX bundle (person's "Sun-Forged collection") ----------
+func _sun() -> StandardMaterial3D:
+	return _glow(Color(1.0, 0.62, 0.15))
+
+
+func _lapis() -> StandardMaterial3D:
+	return _m(Color(0.1, 0.3, 0.75), 0.4, 0.3)
+
+
+## A row of little glowing glyph marks along Z on side s.
+func _glyphs(x: float, y: float, z0: float, z1: float, m: Material, k := 5) -> void:
+	for i in k:
+		var z: float = lerpf(z0, z1, (i + 0.5) / k)
+		box(Vector3(0.003, 0.012 if i % 2 == 0 else 0.007, 0.006), Vector3(x, y, z), m)
+		box(Vector3(0.003, 0.003, 0.012), Vector3(x, y + (0.008 if i % 2 == 0 else -0.006), z), m)
+
+
+## HORUS'S RECKONING (HAWK): dark body, gold falcon-head muzzle, gold and blue wing panels, orange scope lens, gold talon, brown stock
+func _deco_horus_reckoning() -> void:
+	var gold := _gold()
+	var lap := _lapis()
+	var sun := _sun()
+	var wood := _m(Color(0.42, 0.26, 0.14), 0.0, 0.7)
+	cb(Vector3(0.05, 0.05, 0.09), Vector3(0, 0.072, -0.71), gold, 0.45)              # falcon head
+	cb(Vector3(0.03, 0.03, 0.05), Vector3(0, 0.06, -0.77), gold, 0.5, Vector3(0.5, 0, 0))   # beak
+	for s in [-1, 1]:
+		cb(Vector3(0.004, 0.012, 0.012), Vector3(s * 0.026, 0.085, -0.7), lap, 0.3)   # falcon eyes
+		box(Vector3(0.003, 0.004, 0.01), Vector3(s * 0.027, 0.085, -0.69), sun)
+		for k in 4:   # wing feathers along the body, gold and blue
+			cb(Vector3(0.005, 0.014, 0.1 - k * 0.015), Vector3(s * 0.026, 0.078 - k * 0.013, -0.12 + k * 0.03), gold if k % 2 == 0 else lap, 0.3, Vector3(-0.25, 0, 0))
+		_glyphs(s * 0.027, 0.045, -0.3, -0.18, sun, 4)
+	tube(0.03, 0.045, Vector3(0, 0.135, -0.24), gold)
+	tube(0.024, 0.005, Vector3(0, 0.135, -0.265), sun)   # glowing orange lens
+	tube(0.029, 0.03, Vector3(0, 0.135, 0.07), gold)
+	box(Vector3(0.006, 0.006, 0.26), Vector3(0, 0.162, -0.08), gold)   # gold line on the scope
+	_hook(Vector3(0, -0.01, -0.16), 0.05, -1.0, gold, 0.018, 1.6)   # gold talon under the barrel
+	cb(Vector3(0.022, 0.075, 0.26), Vector3(0, 0.03, 0.22), wood, 0.3, Vector3(0.08, 0, 0))   # brown stock
+	cb(Vector3(0.046, 0.11, 0.022), Vector3(0, 0.03, 0.35), gold, 0.4)
+
+
+## ECLIPSE OF RA (NOVA): cream body, gold trim, blue scarab with an orange sun, glowing orange side line, gold scope
+func _deco_eclipse_of_ra() -> void:
+	var gold := _gold()
+	var lap := _lapis()
+	var sun := _sun()
+	for s in [-1, 1]:
+		box(Vector3(0.003, 0.006, 0.3), Vector3(s * 0.026, 0.1, -0.06), gold)    # gold trim top
+		box(Vector3(0.003, 0.006, 0.3), Vector3(s * 0.026, 0.04, -0.06), gold)   # gold trim bottom
+		box(Vector3(0.003, 0.006, 0.26), Vector3(s * 0.027, 0.07, -0.08), sun)   # glowing side line
+		cb(Vector3(0.006, 0.03, 0.036), Vector3(s * 0.027, 0.066, 0.05), lap, 0.5)   # blue scarab body
+		cb(Vector3(0.004, 0.012, 0.012), Vector3(s * 0.031, 0.088, 0.05), sun, 0.5)   # orange sun on top
+		for w in [-1, 1]:
+			cb(Vector3(0.004, 0.008, 0.03), Vector3(s * 0.028, 0.072, 0.05 + w * 0.028), gold, 0.3, Vector3(w * 0.5, 0, 0))   # gold scarab wings
+		_glyphs(s * 0.028, 0.07, -0.34, -0.22, sun, 4)
+	tube(0.024, 0.17, Vector3(0, 0.135, -0.08), gold)   # gold scope
+	tube(0.02, 0.005, Vector3(0, 0.135, -0.168), sun)
+	tube(0.016, 0.04, Vector3(0, 0.07, -0.6), gold)    # gold muzzle
+	cb(Vector3(0.052, 0.112, 0.022), Vector3(0, 0.035, 0.3), gold, 0.4)
+
+
+## SOLAR FORGE (TITAN): dark barrels with gold glyph bands, a glowing orange core, gold drum with a blue sun disc
+func _deco_solar_forge() -> void:
+	var gold := _gold()
+	var lap := _lapis()
+	var sun := _sun()
+	for z in [-0.28, -0.42]:
+		tube(0.05, 0.025, Vector3(0, 0.06, z), gold)   # gold bands around the barrels
+		for k in 6:
+			var a: float = k * TAU / 6.0 + 0.5
+			box(Vector3(0.006, 0.006, 0.006), Vector3(cos(a) * 0.051, 0.06 + sin(a) * 0.051, z), sun)
+	tube(0.02, 0.36, Vector3(0, 0.06, -0.36), sun)   # glowing core between the barrels
+	tube(0.05, 0.03, Vector3(0, 0.06, -0.57), gold)   # gold muzzle ring
+	cb(Vector3(0.104, 0.124, 0.144), Vector3(0.08, -0.03, 0.02), gold, 0.45)   # gold drum
+	tube(0.04, 0.006, Vector3(0.134, -0.03, 0.02), lap, "x")   # blue sun disc
+	tube(0.024, 0.008, Vector3(0.136, -0.03, 0.02), sun, "x")
+	for s in [-1, 1]:
+		_glyphs(s * 0.046, 0.08, -0.1, 0.1, sun, 5)
+		box(Vector3(0.003, 0.006, 0.24), Vector3(s * 0.046, 0.03, 0.0), gold)
+
+
 func _m(c: Color, metal := 0.3, rough := 0.5) -> StandardMaterial3D:
 	var key := "%s%f%f" % [c.to_html(), metal, rough]
 	if mats.has(key):
@@ -476,6 +556,32 @@ func _build(id: String) -> void:
 			for k in 3:
 				cb(Vector3(0.006, 0.016, 0.008), Vector3(0, -0.02 - k * 0.016, 0.17), steel, 0.3)   # chain
 			_ring(Vector3(0, -0.085, 0.17), 0.022, 0.005, gold, Vector3(0, 0, PI / 2))   # gold ring charm
+		"khopesh": # KHOPESH OF THE SUN (HYDROX knife skin): dark curved blade with glowing glyphs, gold guard, wrapped grip, scarab pommel, ankh charm
+			var gold := _gold()
+			var blade := _m(Color(0.16, 0.15, 0.15), 0.7, 0.3)
+			var sun := _sun()
+			var wrap := _m(Color(0.4, 0.25, 0.13), 0.0, 0.8)
+			var pts: Array = [Vector3(0, 0, -0.05), Vector3(0, 0.0, -0.22)]
+			for i in range(1, 9):   # the sickle curve: forward, up and hooking back
+				var t: float = 2.4 * i / 8.0
+				pts.append(Vector3(0, 0.11 - 0.11 * cos(t), -0.22 - 0.11 * sin(t)))
+			for i in pts.size() - 1:
+				var p0: Vector3 = pts[i]
+				var p1: Vector3 = pts[i + 1]
+				var dv: Vector3 = p1 - p0
+				var rot := Vector3(atan2(-dv.y, dv.z), 0, 0)
+				var w: float = 0.045 if i < pts.size() - 3 else 0.03
+				cb(Vector3(0.008, w, dv.length() * 1.1), (p0 + p1) / 2.0, blade, 0.3, rot)
+				for sx in [-1, 1]:
+					box(Vector3(0.002, 0.008, dv.length() * 0.6), (p0 + p1) / 2.0 + Vector3(sx * 0.005, 0, 0), sun, rot)   # glowing glyph line
+			cb(Vector3(0.06, 0.02, 0.025), Vector3(0, 0, -0.045), gold, 0.4)   # gold guard
+			for k in 4:
+				tube(0.016, 0.02, Vector3(0, 0, 0.0 + k * 0.024), wrap)        # wrapped grip
+			cb(Vector3(0.03, 0.026, 0.03), Vector3(0, 0, 0.1), gold, 0.5)       # scarab pommel
+			cb(Vector3(0.02, 0.018, 0.02), Vector3(0, 0.012, 0.1), _lapis(), 0.5)
+			box(Vector3(0.004, 0.02, 0.004), Vector3(0, -0.035, 0.11), gold)     # ankh charm
+			box(Vector3(0.014, 0.004, 0.004), Vector3(0, -0.03, 0.11), gold)
+			_ring(Vector3(0, -0.02, 0.11), 0.006, 0.002, gold, Vector3(0, 0, PI / 2))
 		"knife":   # combat knife: bevelled light blade, red edge glow, black grip
 			var kb := _m(Color(0.8, 0.82, 0.86), 0.5, 0.3)
 			var g := _glow(Color(1.0, 0.3, 0.25))

@@ -3191,20 +3191,23 @@ func _build_hud() -> void:
 			crosshair.draw_arc(c, rr + 6, 0, TAU, 96, Color(0.15, 0.15, 0.17), 14)
 			crosshair.draw_arc(c, rr - 2, 0, TAU, 96, Color(0.5, 0.75, 0.9, 0.35), 3)
 			crosshair.draw_circle(c, rr - 4, Color(0.55, 0.8, 1.0, 0.05))   # a faint blue lens glint
+			var ylw := Color(1.0, 0.88, 0.15)   # person: yellow crosshair when aiming (NOVA, HAWK)
 			for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-				crosshair.draw_line(c + d * 12, c + d * (rr - 4), Color(0, 0, 0, 0.8), 1.5)
-				crosshair.draw_line(c + d * (rr - 60), c + d * (rr - 4), Color(0, 0, 0, 0.9), 4)
-			crosshair.draw_circle(c, 2.5, Color(1.0, 0.2, 0.15))
+				crosshair.draw_line(c + d * 12, c + d * (rr - 4), ylw, 1.5)
+				crosshair.draw_line(c + d * (rr - 60), c + d * (rr - 4), ylw, 4)
+			crosshair.draw_circle(c, 2.5, ylw)
 			return
 		if scoped:   # sniper scope: dark around a round lens, thin lines, red dot
 			var rr := 300.0
+			var hk: bool = Guns.slot_gun(Unit.gun_slot) == "hawk"
+			var lc := Color(1.0, 0.88, 0.15) if hk else Color(0, 0, 0, 0.85)   # person: HAWK's cross is yellow
 			crosshair.draw_arc(c, rr + 600, 0, TAU, 96, Color.BLACK, 1200)
 			crosshair.draw_arc(c, rr, 0, TAU, 96, Color(0.1, 0.1, 0.1), 6)
-			crosshair.draw_line(c + Vector2(-rr, 0), c + Vector2(rr, 0), Color(0, 0, 0, 0.85), 1.5)
-			crosshair.draw_line(c + Vector2(0, -rr), c + Vector2(0, rr), Color(0, 0, 0, 0.85), 1.5)
+			crosshair.draw_line(c + Vector2(-rr, 0), c + Vector2(rr, 0), lc, 1.5)
+			crosshair.draw_line(c + Vector2(0, -rr), c + Vector2(0, rr), lc, 1.5)
 			for k in [-2, -1, 1, 2]:
-				crosshair.draw_line(c + Vector2(k * 40, -6), c + Vector2(k * 40, 6), Color.BLACK, 1.5)
-			crosshair.draw_circle(c, 2.5, Color(1, 0.15, 0.15))
+				crosshair.draw_line(c + Vector2(k * 40, -6), c + Vector2(k * 40, 6), lc if hk else Color.BLACK, 1.5)
+			crosshair.draw_circle(c, 2.5, lc if hk else Color(1, 0.15, 0.15))
 			return
 		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 			crosshair.draw_line(c + d * 5, c + d * 14, Color.BLACK, 4)
@@ -3415,28 +3418,41 @@ var snd_bullets := 0
 var snd_red := 0
 var snd_shots := 0
 var snd_red_shots := 0
+var snd_sun := 0
+var snd_sun_shots := 0
 var snd_pots := [0.0, 0.0]
 
 func _sounds() -> void:
 	var bl: Array = net_bullets if (together and not is_host) else get_tree().get_nodes_in_group("bullets")
 	var bullets: int = bl.size()
 	var red := 0   # DEATH skin bullets: they get the reaper sound
+	var sun := 0   # HYDROX skin bullets: the pyramid echo
 	for b in bl:
-		if (b[9] if b is Array and b.size() > 9 else (b.tint if b is Node else "")) == "red":
+		var tn: String = (b[9] if b is Array and b.size() > 9 else (b.tint if b is Node else ""))
+		if tn == "red":
 			red += 1
+		elif tn == "sun":
+			sun += 1
 	var shots: int = tracers.size()   # sniper shots (instant, no bullet)
 	var red_shots := 0
+	var sun_shots := 0
 	for t in tracers:
 		if t.size() > 5 and t[5] == "red":
 			red_shots += 1
+		elif t.size() > 5 and t[5] == "sun":
+			sun_shots += 1
 	if red > snd_red or (shots > snd_shots and red_shots > snd_red_shots):
 		sfx.play("reap")
+	elif sun > snd_sun or (shots > snd_shots and sun_shots > snd_sun_shots):
+		sfx.play("pyramid")
 	elif bullets > snd_bullets or shots > snd_shots:
 		sfx.play("shoot")
 	snd_bullets = bullets
 	snd_red = red
 	snd_shots = shots
 	snd_red_shots = red_shots
+	snd_sun = sun
+	snd_sun_shots = sun_shots
 	var hurt := false
 	for u in units:
 		var old: int = snd_hp.get(u, u.hp)

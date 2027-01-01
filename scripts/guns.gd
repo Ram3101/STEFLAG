@@ -145,6 +145,11 @@ const SKINS := {
 	"divine_light":    {"name": "DIVINE LIGHT", "guns": ["spark"], "body": Color(0.93, 0.92, 0.88), "glow": Color(0.35, 0.9, 1.0), "metal": 0.15, "deco": "divine_light", "fx": "holy", "price": 2900},
 	"archangel":       {"name": "ARCHANGEL", "guns": ["standard"], "body": Color(0.93, 0.92, 0.88), "glow": Color(0.35, 0.9, 1.0), "metal": 0.15, "deco": "archangel", "fx": "holy", "price": 2900},
 	"seraph":          {"name": "SERAPH", "guns": ["razor"], "body": Color(0.93, 0.92, 0.88), "glow": Color(0.35, 0.9, 1.0), "metal": 0.15, "deco": "seraph", "fx": "holy", "price": 2900},
+	# HYDROX bundle (person's "Sun-Forged collection"): dark metal, gold, glowing orange-gold glyphs
+	"khopesh_sun":     {"name": "KHOPESH OF THE SUN", "guns": ["knife"], "model": "khopesh", "fx": "sun", "price": 2900},
+	"horus_reckoning": {"name": "HORUS'S RECKONING", "guns": ["hawk"], "body": Color(0.14, 0.14, 0.16), "glow": Color(1.0, 0.62, 0.15), "metal": 0.5, "deco": "horus_reckoning", "fx": "sun", "price": 2900},
+	"eclipse_of_ra":   {"name": "ECLIPSE OF RA", "guns": ["nova"], "body": Color(0.92, 0.88, 0.78), "glow": Color(1.0, 0.62, 0.15), "metal": 0.2, "deco": "eclipse_of_ra", "fx": "sun", "price": 2900},
+	"solar_forge":     {"name": "SOLAR FORGE", "guns": ["titan"], "body": Color(0.17, 0.16, 0.16), "glow": Color(1.0, 0.55, 0.12), "metal": 0.55, "deco": "solar_forge", "fx": "sun", "price": 2900},
 	# The person designs the skins and sends them; add each one here, like:
 	# "gold": {"name": "GOLDEN", "body": Color(0.95, 0.74, 0.25), "glow": Color(1.0, 0.95, 0.6), "metal": 0.85},
 }
@@ -153,6 +158,7 @@ const SKINS := {
 ## BUNDLES for the big box at the top of the SKIN shop. The first one that has not ended is shown.
 ## Each: {"name": "...", "skins": ["gun:skin", ...], "price": SF, "ends": "2027-01-31"}
 const BUNDLES := [
+	{"name": "HYDROX", "skins": ["knife:khopesh_sun", "hawk:horus_reckoning", "nova:eclipse_of_ra", "titan:solar_forge"], "image": "res://hydrox_bundle.png", "price": 4525, "ends": "2027-03-31"},
 	{"name": "EXFEL", "skins": ["knife:celestial_spear", "spark:divine_light", "standard:archangel", "razor:seraph", "buddy:halo"], "image": "res://exfel_bundle.png", "price": 4525, "ends": "2027-02-28"},
 	{"name": "DEATH", "skins": ["thunder:mortal_reap", "longshot:soul_harvester", "talon:reapers_claw", "knife:death_scythe", "buddy:death_skull"], "image": "res://death_bundle.png", "price": 4525, "ends": "2027-01-31"},
 ]

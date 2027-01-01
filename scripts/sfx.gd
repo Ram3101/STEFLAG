@@ -19,6 +19,7 @@ func _ready() -> void:
 	sounds = {
 		"shoot": _make(_shoot(), -14.0),
 		"reap": _make(_reap(), -11.0),   # DEATH skins: a dark whoosh + low boom
+		"pyramid": _make(_pyramid(), -11.0),   # HYDROX skins: a shot echoing in a stone pyramid hall
 		"reload": _make(_notes([330, 520], 0.05, "square"), -14.0),   # magazine click
 		"hit": _make(_hit(), -8.0),
 		"take": _make(_notes([660, 990], 0.09, "square"), -12.0),
@@ -85,6 +86,32 @@ func _reap() -> PackedFloat32Array:
 		var boom := sin(ph * TAU) * (1.0 - t) * 0.9
 		var whisper := (sin(ph2 * TAU) * 0.25 + lp * 0.6) * minf(1.0, t * 6.0) * (1.0 - t) * 0.5
 		s[i] = clampf(crack * 0.7 + boom + whisper, -1.0, 1.0) * 0.8
+	return s
+
+
+## A sharp shot with a low stone "thump", then echoes bouncing off stone walls (delays that fade
+## and get darker), and a faint hollow hum like a big closed room.
+func _pyramid() -> PackedFloat32Array:
+	var n := int(RATE * 0.9)
+	var dry := PackedFloat32Array()
+	dry.resize(n)
+	var ph := 0.0
+	for i in int(RATE * 0.12):
+		var t := float(i) / (RATE * 0.12)
+		ph += (170.0 - 110.0 * t) / RATE
+		dry[i] = (randf_range(-1, 1) * maxf(0.0, 1.0 - t * 5.0) * 0.8 + sin(ph * TAU) * (1.0 - t)) * 0.8
+	var s := dry.duplicate()
+	for e in [[0.09, 0.5], [0.17, 0.36], [0.26, 0.26], [0.37, 0.18], [0.5, 0.12], [0.64, 0.08]]:
+		var d := int(RATE * e[0])
+		var lp := 0.0
+		for i in n - d:
+			lp = lerpf(lp, dry[i], 0.18)   # each bounce loses its high sound
+			s[i + d] += lp * e[1]
+	var hp := 0.0
+	for i in n:
+		var t := float(i) / n
+		hp += 95.0 / RATE
+		s[i] = clampf(s[i] + sin(hp * TAU) * 0.08 * (1.0 - t) * minf(1.0, t * 8.0), -1.0, 1.0) * 0.85
 	return s
 
 

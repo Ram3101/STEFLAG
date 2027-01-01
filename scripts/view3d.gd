@@ -145,6 +145,7 @@ var vm_last_claw := 0.0
 var vm_alt := false        # knife: stab or slash
 var vm_scy := false        # holding the DEATH SCYTHE knife skin
 var vm_swing := 0.0        # scythe swing time left
+var vm_kat := false        # holding the BONEFORGE KATANA: its own inspect
 var vm_khop := false       # holding the HYDROX khopesh: it swings in 4 directions
 var vm_kdir := 0           # which way the next khopesh swing goes (0 right-left, 1 left-right, 2 down, 3 up)
 var vm_inspect := 0.0      # Y: inspect the weapon (time left)
@@ -158,6 +159,20 @@ const INSPECT_KEYS := [
 	[0.58, Vector3(-0.04, 0.08, 0.0), Vector3(0.3, 0.45, -0.95)],   # flip it over: right side
 	[0.82, Vector3(-0.04, 0.08, 0.0), Vector3(0.26, 0.5, -1.05)],
 	[1.0, Vector3.ZERO, Vector3.ZERO],
+]
+
+
+## BONEFORGE KATANA's own inspect (person: different from guns and knives): raise it upright, spin it
+## around, lay it flat across the view to show the runes, slide along the blade, then a quick flick back.
+const KATANA_KEYS := [
+	[0.0, Vector3.ZERO, Vector3.ZERO],
+	[0.14, Vector3(-0.06, 0.1, 0.02), Vector3(1.35, 0.0, 0.0)],          # blade straight up
+	[0.3, Vector3(-0.06, 0.12, 0.02), Vector3(1.35, 0.0, PI)],           # spin it around
+	[0.44, Vector3(-0.06, 0.12, 0.02), Vector3(1.35, 0.0, TAU)],
+	[0.56, Vector3(-0.2, 0.1, -0.02), Vector3(0.1, -1.45, TAU + 1.5)],   # flat across the view: the runes
+	[0.76, Vector3(-0.02, 0.1, -0.02), Vector3(0.1, -1.4, TAU + 1.5)],   # slide along the blade
+	[0.88, Vector3(0.06, -0.03, -0.06), Vector3(-0.55, 0.45, TAU)],     # flick
+	[1.0, Vector3.ZERO, Vector3(0, 0, TAU)],
 ]
 
 
@@ -492,6 +507,7 @@ func refresh() -> void:
 			vm_model = GunModel.make(gid, gsk, gbd)
 			vm_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) in ["scythe", "spear"]
 			vm_khop = str(Guns.SKINS.get(gsk, {}).get("model", "")) == "khopesh"
+			vm_kat = str(Guns.SKINS.get(gsk, {}).get("model", "")) == "bonekatana"
 			vm_model.position = Vector3(0.19, -0.19, -0.36)
 			vm_model.scale = Vector3.ONE * (SCY_SCALE if vm_scy else 0.8)
 			vm_model.rotation = SCY_ROT if vm_scy else Vector3(0.03, 0.06, 0)
@@ -594,9 +610,10 @@ func refresh() -> void:
 					vm_inspect = 0.0
 				else:
 					var ik: float = 1.0 - vm_inspect / INSPECT_TIME
-					for ki in INSPECT_KEYS.size() - 1:
-						var ka: Array = INSPECT_KEYS[ki]
-						var kb: Array = INSPECT_KEYS[ki + 1]
+					var keys: Array = KATANA_KEYS if vm_kat else INSPECT_KEYS
+					for ki in keys.size() - 1:
+						var ka: Array = keys[ki]
+						var kb: Array = keys[ki + 1]
 						if ik >= ka[0] and ik <= kb[0]:
 							var f: float = smoothstep(0.0, 1.0, (ik - ka[0]) / (kb[0] - ka[0]))
 							vm_model.position += (ka[1] as Vector3).lerp(kb[1], f) * (0.6 if vm_scy else 1.0)

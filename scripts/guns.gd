@@ -36,7 +36,7 @@ const LIST := {
 			"info": "90 dmg, slow, very far"},
 	"hawk":     {"name": "HAWK",     "slot": "big",   "type": "SNIPERS",  "dmg": 70, "rate": 1.6,  "pellets": 1, "spread": 0.0, "scope": true,  "spd": 1400.0, "life": 1.6,  "move": 0.9,  "len": 0.32,
 			"info": "70 dmg, quick sniper"},
-	"rumble":   {"name": "RUMBLE",   "slot": "big",   "type": "HEAVY",    "dmg": 17, "rate": 8.0,  "pellets": 1, "spread": 0.08, "spd": 700.0,  "life": 1.5,  "move": 0.8,  "len": 0.32,
+	"rumble":   {"name": "RUMBLE",   "slot": "big",   "type": "HEAVY",    "dmg": 24, "rate": 15.0,  "pellets": 1, "spread": 0.08, "spd": 700.0,  "life": 1.5,  "move": 0.8,  "len": 0.32,
 			"info": "17 dmg, 8/s, walk slower"},
 	"titan":    {"name": "TITAN",    "slot": "big",   "type": "HEAVY",    "dmg": 12, "rate": 15.0, "pellets": 1, "spread": 0.09, "spd": 720.0,  "life": 1.4,  "move": 0.75, "len": 0.34,
 			"info": "12 dmg, 15/s, very slow walk"},

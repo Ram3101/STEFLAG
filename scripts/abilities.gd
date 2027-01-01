@@ -63,6 +63,9 @@ const LIST := {
 	"angel":  {"char": "AZRAEL", "role": "help", "name": "HEAVENLY ARBITER", "price": 1850, "cd": 14.0, "time": 0.0, "color": Color(1.0, 0.85, 0.4),
 			"keys": true, "cd2": 15.0, "f_name": "HEAVENLY ASCEND", "q_name": "CELESTIAL WARD", "x_name": "DIVINE JUDGEMENT", "x_short": "JUDGEMENT",
 			"desc": "F: spread your wings and jump forward over walls, leaving a holy trail; teammates who touch it get +20% speed for 2.5 s (14 s).  Q: a sacred beacon makes a 4 m zone for 4 s: teammates inside take 20% less damage and heal, enemies inside are 15% slower (15 s).  X: rise for 2 s, then a holy beam falls where you clicked on the map: damage and knock back, then a sanctum for 5 s where enemies can't take a flag and teammates can't die (8 kills)."},
+	"anubis": {"char": "NEKHBET", "role": "attack", "name": "GUARDIAN OF THE TOMB", "price": 1850, "cd": 13.0, "time": 0.0, "color": Color(0.85, 0.65, 0.3),
+			"keys": true, "cd2": 16.0, "f_name": "JACKAL'S LEAP", "q_name": "SANDSTORM SHROUD", "x_name": "SANDS OF REBIRTH", "x_short": "REBIRTH",
+			"desc": "F: melt into sand and leap forward over low walls and gaps; your next shot or stab right after comes at once and does 20% more damage (13 s).  Q: a cone of blinding sandstorm: enemies in it are 25% slower, can barely see and take 35 damage over 3 s (16 s).  X: when you die, press X within 2.5 s: you rise from a sand mound, become sand for up to 3 s (can't be hurt, 30% faster, no shooting or flag, X ends it early), then come back with full HP; get a kill or assist within 15 s or you fall again (8 kills)."},
 	"iron":   {"char": "GALLAHAD", "role": "defend", "name": "IRON KNIGHT", "price": 1850, "cd": 12.0, "time": 0.0, "color": Color(0.95, 0.2, 0.2),
 			"keys": true, "cd2": 25.0, "f_name": "SWORD SLASH", "q_name": "IRON BASTION", "x_name": "IRON ECLIPSE", "x_short": "ECLIPSE",
 			"desc": "F: swing your sword, a slash wave flies forward and hits enemies for 35 damage (12 s).  Q: +100 extra HP for 10 s (25 s).  X: a shadow wave spreads across the map for 2 s and marks every enemy it reaches in red for your team; then enemies' screens go black for 10 s while the red marks stay (8 kills)."},
@@ -75,7 +78,7 @@ const FREE_ALL := ["ram"]
 ## Roles (person's design, like agent classes): each character has one role.
 ## ATTACK (Kai, Shade) steals the flag, HELPER (Rex, Bruno) helps attack or defense, DEFENDER (Mia) guards the flag.
 ## Characters that are made but not in the game yet (the person will say when they are ready).
-const HIDDEN := []
+const HIDDEN := ["anubis"]
 
 
 ## Every character players can pick, buy or meet (the hidden ones left out).

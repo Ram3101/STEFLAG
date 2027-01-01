@@ -26,6 +26,7 @@ const AstratModel = preload("res://scripts/astrat_model.gd")
 const AstratFoxModel = preload("res://scripts/astrat_fox_model.gd")
 const ThanatosModel = preload("res://scripts/thanatos_model.gd")
 const AzraelModel = preload("res://scripts/azrael_model.gd")
+const NekhbetModel = preload("res://scripts/nekhbet_model.gd")
 const ThanatosDeathModel = preload("res://scripts/thanatos_death_model.gd")
 const VexModel = preload("res://scripts/vex_model.gd")
 const FenirWolfModel = preload("res://scripts/fenir_wolf_model.gd")
@@ -476,7 +477,7 @@ func refresh() -> void:
 			eye = _to3(cv, 1.15)
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
-	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else (52.0 if game.ads else 80.0), minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
+	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else ((40.0 if vm_ads > 0.9 else 60.0) if game.ads else 80.0), minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
 	if vm_gun:
 		vm_gun.visible = false   # old placeholder; the real gun model is below
 		var gid: String = "sword" if game.swd else Guns.slot_gun(Unit.gun_slot)
@@ -512,7 +513,10 @@ func refresh() -> void:
 			var kk: float = vm_shot * vm_shot
 			vm_model.position = Vector3(0.19 + kk * 0.01 * vm_roll, -0.19 + kk * 0.018 * heavy, -0.36 + kk * 0.07 * heavy)
 			vm_model.rotation = Vector3(0.03 + kk * 0.16 * heavy, 0.06, kk * 0.05 * vm_roll)
+			var was_up := vm_ads > 0.9
 			vm_ads = move_toward(vm_ads, 1.0 if game.ads else 0.0, dt * 7.0)   # NOVA: the scope comes to your eye
+			if was_up != (vm_ads > 0.9):
+				game.crosshair.queue_redraw()
 			if vm_ads > 0:
 				var ae: float = smoothstep(0.0, 1.0, vm_ads)
 				vm_model.position = vm_model.position.lerp(Vector3(0.0, -0.132 + kk * 0.01, -0.44 + kk * 0.03), ae)
@@ -579,7 +583,7 @@ func refresh() -> void:
 				var sw: float = clampf(me2.claw_t / 0.25, 0.0, 1.0) if me2 else 0.0
 				vm_model.position = Vector3(0.22 - sw * 0.25, -0.2 + sw * 0.06, -0.4)
 				vm_model.rotation = Vector3(0.35 - sw * 0.9, 0.1 + sw * 0.6, -0.25 + sw * 1.1)
-			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and (me2.wolf_t <= 0 or me2.ability == "reaper") and not game.scoped and game.spectate_target() == null and game.cam_view() == null and me2.plant_t <= 0 and not Unit.flag_hand
+			vm_model.visible = me2 != null and me2.alive and me2.sub_t <= 0 and (me2.wolf_t <= 0 or me2.ability == "reaper") and not game.scoped and game.spectate_target() == null and game.cam_view() == null and me2.plant_t <= 0 and not Unit.flag_hand and vm_ads <= 0.9
 			# FENIR's wolf form: two furry clawed arms instead of the gun; they swipe on click
 			var wolf_on: bool = me2 != null and me2.alive and me2.wolf_t > 0 and me2.ability != "reaper" and game.spectate_target() == null
 			if wolf_on and vm_claws == null:
@@ -626,6 +630,9 @@ func refresh() -> void:
 				_anim_held(d, u, ch, dt)
 		d.prev = u.global_position
 		d.root.position = _to3(u.global_position, u.jump_h())
+		if u.reb_phase == 1:   # NEKHBET rises out of the sand mound
+			d.root.position.y -= 1.3 * clampf(u.reb_t / Unit.REB_EMERGE, 0.0, 1.0)
+		_set_sand_ghost(d.root, u.reb_phase == 2)   # NEKHBET's sand form: see-through and golden
 		d.body.scale.y = 0.7 if (u.crouching or u.plant_t > 0) else 1.0
 		d.root.rotation.y = -u.aim_dir.angle()
 		d.label.position = _to3(u.global_position, 1.25 if d.kai and d.kai.visible else 1.55)
@@ -1324,6 +1331,15 @@ func _refresh_zones() -> void:
 				cloud.scale = Vector3(r, 0.02, r)
 				cloud.position.y = 0.02
 				cm.albedo_color = Color(0.6, 0.3, 0.7, 0.18 if lu and lu.team == z[2] else 0.0)
+		elif z[1] == "sandstorm":   # NEKHBET's sandstorm: a churning sand cloud
+			var sw := 1.0 + 0.1 * sin(Time.get_ticks_msec() / 90.0)
+			cloud.scale = Vector3(r * sw, r * 0.55, r * sw)
+			cloud.position.y = 0.6
+			cm.albedo_color = Color(0.82, 0.64, 0.36, 0.7 * a)
+		elif z[1] == "sanddust" or z[1] == "sandmound":   # NEKHBET's sand puff / the mound she rises from
+			cloud.scale = Vector3(r, r * (0.45 if z[1] == "sandmound" else 0.3), r)
+			cloud.position.y = 0.05
+			cm.albedo_color = Color(0.76, 0.6, 0.36, 0.85 * a)
 		elif z[1] == "smoke":   # THANATOS's gray smoke
 			cloud.scale = Vector3(r, r * 0.85, r)
 			cloud.position.y = 0.7
@@ -1964,7 +1980,7 @@ func _build_potions() -> void:
 
 
 ## Characters that have a real 3D model (the others are a plain capsule).
-const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "iron": GallahadModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel, "reaper": ThanatosModel, "angel": AzraelModel, "reaper_form": ThanatosDeathModel}
+const MODELS := {"dash": KaiModel, "shield": BrunoModel, "heal": MiaModel, "rapid": RexModel, "ghost": ShadeModel, "water": KiffModel, "nature": NayarModel, "eyes": AssoxModel, "wolf": FenirModel, "wolf_form": FenirWolfModel, "ninja": AnnieModel, "steel": BastionModel, "iron": GallahadModel, "scan": VexModel, "chain": ReelModel, "grav": RioModel, "volt": MiguModel, "void": NexusModel, "toxic": HezaModel, "fox": AstratModel, "fox_form": AstratFoxModel, "reaper": ThanatosModel, "angel": AzraelModel, "anubis": NekhbetModel, "reaper_form": ThanatosDeathModel}
 
 
 ## The weapon a soldier holds is the one they really use (gun, knife or sword), so enemies can see it.
@@ -5972,3 +5988,31 @@ func _theme_fx(th: Dictionary, cols: int, rows: int) -> void:
 	q.material = m
 	pt.mesh = q
 	world.add_child(pt)
+
+
+## NEKHBET's sand form: every part of her model goes see-through and sandy (and back).
+func _set_sand_ghost(n: Node, on: bool) -> void:
+	if n.get_meta("sand_ghost", false) == on:
+		return
+	n.set_meta("sand_ghost", on)
+	_sand_ghost_walk(n, on)
+
+
+var _sand_mat: StandardMaterial3D = null
+func _sand_ghost_walk(n: Node, on: bool) -> void:
+	if _sand_mat == null:
+		_sand_mat = StandardMaterial3D.new()
+		_sand_mat.albedo_color = Color(0.9, 0.72, 0.4, 0.45)
+		_sand_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sand_mat.emission_enabled = true
+		_sand_mat.emission = Color(0.9, 0.65, 0.3)
+		_sand_mat.emission_energy_multiplier = 0.4
+		_sand_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for c in n.get_children():
+		if c is GeometryInstance3D and not (c is Label3D):
+			if on:
+				c.set_meta("orig_mat", c.material_override)
+				c.material_override = _sand_mat
+			elif c.has_meta("orig_mat"):
+				c.material_override = c.get_meta("orig_mat")
+		_sand_ghost_walk(c, on)

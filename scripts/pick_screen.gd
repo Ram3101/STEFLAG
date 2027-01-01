@@ -28,6 +28,7 @@ const MODELS := {
 	"fox": preload("res://scripts/astrat_model.gd"),
 	"reaper": preload("res://scripts/thanatos_model.gd"),
 	"angel": preload("res://scripts/azrael_model.gd"),
+	"anubis": preload("res://scripts/nekhbet_model.gd"),
 }
 const CARD := 58.0   # 5 per row (10 characters fit)
 const GOLD := Color(1.0, 0.85, 0.45)

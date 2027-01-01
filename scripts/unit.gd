@@ -81,6 +81,30 @@ var scent_t := 0.0      # FENIR's Q: blood scent time left
 var haste_t := 0.0      # AZRAEL's holy trail: +20% speed for allies
 var rise_t := 0.0       # AZRAEL's X: rising into the air before the beam falls
 var ascend := false     # AZRAEL's F: the leap is his wing jump (no damage)
+# NEKHBET (person's design): Q sandstorm on enemies, F sand leap + empowered next shot, X self-rebirth
+var sand_t := 0.0        # hit by her sandstorm: slower, sand on the screen, damage over time
+var sand_tick := 0.0
+var sand_from = null
+var sandleap := false    # her F: the leap is a sand leap (no damage)
+var leap_buff_t := 0.0   # after the sand leap: next shot / stab comes at once with bonus damage
+var shot_mult := 1.0
+var reb_window := 0.0    # dead: time left to press X
+var reb_armed := false
+var reb_pos := Vector2.ZERO
+var reb_phase := 0       # 1 rising from the sand, 2 sand form, 3 judgement
+var reb_t := 0.0
+const SAND_TIME := 3.0
+const SAND_DMG := 7      # every 0.6 s for 3 s = 35
+const SAND_SLOW := 0.75
+const SANDLEAP_DIST := 260.0
+const LEAP_BUFF := 2.0
+const LEAP_BONUS := 1.2
+const REB_WINDOW := 2.5
+const REB_EMERGE := 0.8
+const REB_ETHER := 3.0
+const REB_ETHER_MIN := 1.0
+const REB_JUDGE := 15.0
+const REB_SPEED := 1.3
 const ASCEND_DIST := 300.0
 const HASTE_SPEED := 1.2
 const RISE_TIME := 2.0
@@ -173,6 +197,15 @@ func _leap_tick(delta: float) -> void:
 	var k := clampf(1.0 - leap_t / LEAP_TIME, 0.0, 1.0)
 	global_position = leap_from.lerp(leap_to, k)
 	velocity = Vector2.ZERO
+	if sandleap:   # NEKHBET: no damage; landing makes the next shot quick and stronger
+		if leap_t <= 0:
+			leap_t = 0.0
+			collision_mask = 6
+			sandleap = false
+			leap_buff_t = LEAP_BUFF
+			fire_cd = 0.0
+			game.add_zone("sanddust", global_position, team)
+		return
 	if ascend:   # AZRAEL: no damage, a holy trail behind him
 		game.azrael_trail(self)
 		if leap_t <= 0:
@@ -314,6 +347,14 @@ func _physics_process(delta: float) -> void:
 	if game.game_over:
 		return
 	if not alive:
+		if reb_window > 0:   # NEKHBET: Sands of Rebirth, press X within 2.5 s of dying
+			reb_window -= delta
+			var xi: bool = _input_now().get("ult", false)
+			if not xi:
+				reb_armed = true
+			elif reb_armed:
+				_rebirth()
+				return
 		if game.g_out_of(team) or game.plant:   # SWORDSMAN tournament: your team lost / STORM FLAG: one life a round
 			return
 		respawn_t -= delta
@@ -351,6 +392,29 @@ func _physics_process(delta: float) -> void:
 			iron_hp = 0.0
 	mute_t = maxf(mute_t - delta, 0.0)
 	corrode_t = maxf(corrode_t - delta, 0.0)
+	leap_buff_t = maxf(leap_buff_t - delta, 0.0)
+	if sand_t > 0:   # NEKHBET's sandstorm: damage over time
+		sand_t = maxf(sand_t - delta, 0.0)
+		sand_tick -= delta
+		if sand_tick <= 0 and not (game.together and not game.is_host):
+			sand_tick = 0.6
+			take_hit(SAND_DMG, sand_from if is_instance_valid(sand_from) else null)
+			if not alive:
+				return
+	if reb_phase > 0:   # NEKHBET's rebirth: rising, sand form, then judgement
+		reb_t -= delta
+		if reb_t <= 0:
+			if reb_phase == 1:
+				reb_phase = 2
+				reb_t = REB_ETHER
+			elif reb_phase == 2:
+				_reb_return()
+			elif not (game.together and not game.is_host):   # no kill or assist in time: she falls
+				reb_phase = 0
+				reb_t = 0.0
+				hp = 0
+				_die(null)
+				return
 	if gather_t > 0:   # ASTRAT kitsune: the nine tails' fire goes off
 		gather_t -= delta
 		if gather_t <= 0:
@@ -440,7 +504,13 @@ func _physics_process(delta: float) -> void:
 		_player_control()
 	else:
 		_bot_control(delta)
-	if stun_t > 0 or charge_t > 0 or game.cam_open(self):   # KAI's air blast: frozen / ASSOX looking through his camera
+	if is_player and _input_now().get("scope", false) and Guns.get_gun(cur_gun).get("ads", false):   # NOVA scoped: walk slower
+		velocity *= 0.8
+	if reb_phase == 2:   # NEKHBET's sand form: faster
+		velocity *= REB_SPEED
+	if sand_t > 0:   # NEKHBET's sandstorm: slower
+		velocity *= SAND_SLOW
+	if stun_t > 0 or charge_t > 0 or reb_phase == 1 or game.cam_open(self):   # KAI's air blast: frozen / ASSOX looking through his camera
 		velocity = Vector2.ZERO
 	elif game.in_tide(global_position, team):   # KIFF's water wall: slow
 		velocity *= TIDE_SLOW
@@ -606,8 +676,8 @@ func _player_control() -> void:
 	if a.get("keys", false) and not game.swd:   # SWORDSMAN: no skills
 		# KAI: F = dash, Q = wind (X = air lock). E only takes the flag.
 		var f_now: bool = inp.get("skill", false)
-		var f_new: bool = f_now and not keys_was.get("f", false) and mute_t <= 0
-		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false) and mute_t <= 0
+		var f_new: bool = f_now and not keys_was.get("f", false) and mute_t <= 0 and not reb_busy()
+		var q_new: bool = inp.get("score", false) and not keys_was.get("q", false) and mute_t <= 0 and not reb_busy()
 		keys_was = {"f": f_now, "q": inp.get("score", false), "x": keys_was.get("x", false)}
 		if f_new and (skill_cd <= 0 or ((ability == "chain" or ability == "toxic") and f_charges > 0)):
 			if ability == "heal":
@@ -681,6 +751,12 @@ func _player_control() -> void:
 			elif ability == "iron":   # GALLAHAD: sword slash wave
 				skill_cd = a.cd
 				game.gallahad_slash(self)
+			elif ability == "anubis":   # NEKHBET: jackal's leap, melts into sand and leaps over low walls
+				if leap_t <= 0:
+					skill_cd = a.cd
+					sandleap = true
+					_feral_leap(SANDLEAP_DIST)
+					game.add_zone("sanddust", global_position, team)
 			elif ability == "angel":   # AZRAEL: heavenly ascend, a wing jump over walls leaving a holy trail
 				if leap_t <= 0 and rise_t <= 0:
 					skill_cd = a.cd
@@ -742,6 +818,10 @@ func _player_control() -> void:
 					skill2_cd = NINE_CD
 					gather_t = GATHER_TIME
 					game.on_ability_used(self)
+			elif ability == "anubis":   # NEKHBET: sandstorm shroud
+				if skill2_cd <= 0:
+					skill2_cd = a.get("cd2", 16.0)
+					game.nekhbet_sand(self)
 			elif ability == "angel":   # AZRAEL: celestial ward
 				if skill2_cd <= 0:
 					skill2_cd = a.get("cd2", 15.0)
@@ -820,7 +900,9 @@ func _player_control() -> void:
 			elif skill2_cd <= 0:
 				_use_wind()
 		var x_now: bool = inp.get("ult", false)
-		if x_now and not keys_was.get("x", false) and mute_t <= 0 and (ult_kills >= ULT_KILLS or orbs > 0 or (ability == "fox" and wolf_t > 0 and (fox_kills >= FOX_KILLS or game.forest_ally_ready(self)))) and ability != "heal" and ability != "ghost" and ability != "water" and ability != "angel":   # Mia's X: the recall panel (main.gd)
+		if ability == "anubis" and x_now and not keys_was.get("x", false) and reb_phase == 2 and reb_t <= REB_ETHER - REB_ETHER_MIN:
+			_reb_return()   # NEKHBET: X again ends the sand form early
+		if x_now and not keys_was.get("x", false) and mute_t <= 0 and (ult_kills >= ULT_KILLS or orbs > 0 or (ability == "fox" and wolf_t > 0 and (fox_kills >= FOX_KILLS or game.forest_ally_ready(self)))) and ability != "heal" and ability != "ghost" and ability != "water" and ability != "angel" and ability != "anubis":   # Mia's X: the recall panel (main.gd)
 			if ability == "shield":
 				ult_kills = 0
 				armor = maxf(armor, 150.0)   # 3 shields x 50 HP
@@ -926,7 +1008,9 @@ func _player_control() -> void:
 	if aim != Vector2.ZERO:
 		aim_dir = aim.normalized()
 	aim_pitch = inp.get("pitch", 0.0)
-	if wolf_t > 0 and ability != "reaper":   # FENIR's wolf: claws, no gun (THANATOS as Death keeps his gun)
+	if reb_busy():   # NEKHBET rising / in sand form: can't attack
+		pass
+	elif wolf_t > 0 and ability != "reaper":   # FENIR's wolf: claws, no gun (THANATOS as Death keeps his gun)
 		if inp.get("fire", false) and fire_cd <= 0 and lock_t <= 0:
 			fire_cd = 0.5 * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 			claw_t = 0.25
@@ -942,7 +1026,10 @@ func _player_control() -> void:
 	elif cur_gun == "knife":   # the knife: a stab in front
 		if inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and lock_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
 			fire_cd = 1.0 / Guns.KNIFE.rate * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
+			shot_mult = LEAP_BONUS if leap_buff_t > 0 else 1.0
 			_knife_stab()
+			shot_mult = 1.0
+			leap_buff_t = 0.0
 	elif is_player and _ammo_tick(inp):
 		pass   # reloading or empty: no shot
 	elif inp.get("fire", false) and fire_cd <= 0 and sub_t <= 0 and not (is_player and is_local() and game.recall_ui_open()):
@@ -966,10 +1053,13 @@ func _player_control() -> void:
 			drift = sin(spray_n * 0.7) * k * 0.06       # sways left and right
 			climb = k * 0.07                             # goes up
 		var p0 := aim_pitch
+		shot_mult = LEAP_BONUS if leap_buff_t > 0 else 1.0   # NEKHBET: the shot right after her sand leap
 		for i in int(g.pellets):
 			aim_pitch = p0 + randf_range(-ms, ms) * 0.6 + climb
 			_shoot(aim_dir.rotated(randf_range(-spread, spread) + drift), g)
 		aim_pitch = p0
+		shot_mult = 1.0
+		leap_buff_t = 0.0
 		spray_t = 1.0 / float(g.rate) + 0.25
 		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0) * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
 
@@ -1031,7 +1121,7 @@ func _knife_stab() -> void:
 			best = u
 			bd = to.length()
 	if best:
-		best.take_hit(int(Guns.KNIFE.dmg), self)
+		best.take_hit(int(Guns.KNIFE.dmg * shot_mult), self)
 	else:
 		game.hit_critter(global_position + aim_dir * 40.0, 0.6, team, int(Guns.KNIFE.dmg))
 
@@ -1469,7 +1559,7 @@ func _snipe(dir: Vector2, g: Dictionary) -> void:
 				probe.h = h
 				if probe._hits_height(u):
 					# LONGSHOT (person's rule): any hit kills, wherever it lands
-					u.take_hit(probe.HEADSHOT_KILL if g.get("oneshot", false) else probe.gun_damage(u, float(g.dmg)), self)
+					u.take_hit(probe.HEADSHOT_KILL if g.get("oneshot", false) else probe.gun_damage(u, float(g.dmg) * shot_mult), self)
 					end = p
 					done = true
 					break
@@ -1482,7 +1572,7 @@ func _snipe(dir: Vector2, g: Dictionary) -> void:
 
 
 func take_hit(dmg: int, from = null) -> void:
-	if not alive or shield_t > 0 or sub_t > 0:   # under the ground: nothing can hit KIFF
+	if not alive or shield_t > 0 or sub_t > 0 or reb_busy():   # under the ground: nothing can hit KIFF / NEKHBET as sand
 		return
 	if corrode_t > 0:   # HEZA's acid: 15% more damage
 		dmg = int(round(dmg * 1.15))
@@ -1520,12 +1610,27 @@ func _die(killer = null) -> void:
 			killer.bio_bonus = mini(killer.bio_bonus + 1, 6)
 		killer.ult_kills = mini(killer.ult_kills + 1, ULT_KILLS)
 		killer.frenzy_refund()
+		if killer.reb_phase == 3:   # NEKHBET passed her judgement
+			killer.reb_phase = 0
+			killer.reb_t = 0.0
 	var now := Time.get_ticks_msec()
 	for u in damaged_by:
 		if is_instance_valid(u) and u != killer and now - damaged_by[u] < 8000:
 			u.assists += 1
 			u.frenzy_refund()
+			if u.reb_phase == 3:
+				u.reb_phase = 0
+				u.reb_t = 0.0
 	damaged_by.clear()
+	sand_t = 0.0
+	leap_buff_t = 0.0
+	var judged := reb_phase != 0
+	reb_phase = 0
+	reb_t = 0.0
+	if ability == "anubis" and is_player and not judged and ult_kills >= ULT_KILLS and not game.swd:
+		reb_window = REB_WINDOW   # NEKHBET: X within 2.5 s brings her back
+		reb_armed = false
+		reb_pos = global_position
 	alive = false
 	visible = false
 	velocity = Vector2.ZERO
@@ -1537,10 +1642,46 @@ func _die(killer = null) -> void:
 	game.on_unit_died(self, killer)
 
 
+## NEKHBET's rebirth: she comes back where she fell, rising from a sand mound.
+func _rebirth() -> void:
+	reb_window = 0.0
+	ult_kills = 0
+	alive = true
+	visible = true
+	global_position = reb_pos
+	velocity = Vector2.ZERO
+	shape_node.set_deferred("disabled", false)
+	hp = 1
+	reb_phase = 1
+	reb_t = REB_EMERGE
+	respawn_t = RESPAWN_TIME
+	game.add_zone("sandmound", reb_pos, team)
+	game.on_ability_used(self)
+
+
+## Sand form ends: full HP, then 15 s to get a kill or an assist.
+func _reb_return() -> void:
+	reb_phase = 3
+	reb_t = REB_JUDGE
+	hp = max_hp()
+	game.add_zone("sanddust", global_position, team)
+
+
+## Rising from the sand or in sand form: can't be hurt, can't attack or hold a flag.
+func reb_busy() -> bool:
+	return reb_phase == 1 or reb_phase == 2
+
+
 func _respawn() -> void:
 	if gone:
 		return
 	alive = true
+	reb_window = 0.0
+	reb_phase = 0
+	reb_t = 0.0
+	sand_t = 0.0
+	leap_buff_t = 0.0
+	sandleap = false
 	ammo = {}   # full magazines again
 	reload_t = 0.0
 	wolf_t = 0.0

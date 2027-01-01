@@ -2155,7 +2155,7 @@ func on_ability_used(_u) -> void:
 
 ## KAI: E only takes the flag when you are next to the enemy flag (else E = dash).
 func can_take_flag(u) -> bool:
-	if u.carrying or u.sub_t > 0:
+	if u.carrying or u.sub_t > 0 or u.reb_busy():
 		return false
 	if in_enemy_sanctum(u.global_position, u.team):   # AZRAEL's sanctum: enemies can't take a flag inside
 		return false
@@ -2289,6 +2289,26 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string_outline(dfn, Vector2(0, -124), dtx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
 			skill_box.draw_string(dfn, Vector2(0, -124), dtx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.7, 0.6, 1.0))
 		var tw := skill_box.size.x / 3.0 - 4
+		if u.ability == "anubis" and (u.reb_phase > 0 or u.leap_buff_t > 0):   # NEKHBET's state
+			var ntx := ""
+			var ncol := Color(0.95, 0.8, 0.45)
+			if u.reb_phase == 1:
+				ntx = "RISING FROM THE SAND..."
+			elif u.reb_phase == 2:
+				ntx = "SAND FORM: can't be hurt  %.1fs" % u.reb_t + ("   (X: come back)" if u.reb_t <= Unit.REB_ETHER - Unit.REB_ETHER_MIN else "")
+			elif u.reb_phase == 3:
+				ntx = "JUDGEMENT: get a kill or assist  %ds" % ceili(u.reb_t)
+				ncol = Color(1.0, 0.45, 0.3)
+			else:
+				ntx = "EMPOWERED SHOT READY"
+			var nfn := ThemeDB.fallback_font
+			skill_box.draw_string_outline(nfn, Vector2(0, -205), ntx, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color.BLACK)
+			skill_box.draw_string(nfn, Vector2(0, -205), ntx, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ncol)
+		if u.sand_t > 0:   # NEKHBET's sandstorm hit me
+			var stx := "SANDSTORM: slowed  %.1fs" % u.sand_t
+			var sfn := ThemeDB.fallback_font
+			skill_box.draw_string_outline(sfn, Vector2(0, -229), stx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color.BLACK)
+			skill_box.draw_string(sfn, Vector2(0, -229), stx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.95, 0.75, 0.4))
 		if u.mute_t > 0:   # VEX's mute wave hit me
 			var mtx := "SKILLS MUTED  %ds" % ceili(u.mute_t)
 			var mfn := ThemeDB.fallback_font
@@ -2318,7 +2338,7 @@ func _draw_skill_box() -> void:
 			skill_box.draw_string(wf, Vector2(0, -76), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.3))
 		_draw_skill_slot(Rect2(0, 0, tw, skill_box.size.y), "F", ("UP %ds" % ceili(u.sub_t)) if u.sub_t > 0 else ("FERAL LEAP" if fenir and u.wolf_t > 0 else ("TAIL BIND" if astrat and u.wolf_t > 0 else ("SCYTHE CHARGE" if u.ability == "reaper" and u.wolf_t > 0 else a.f_name))), (0.0 if (reel or heza) and u.f_charges > 0 else u.skill_cd), Unit.LEAP_CD if fenir and u.wolf_t > 0 else (Unit.BIND_CD if astrat and u.wolf_t > 0 else (Unit.REAP_CD if u.ability == "reaper" and u.wolf_t > 0 else a.cd)), a.color, "crows" if shade else (("leap" if u.wolf_t > 0 else "frenzy") if fenir else u.ability))
 		var qcol := Color(0.75, 0.85, 0.5) if bruno else (Color(1.0, 0.65, 0.85) if mia else (Color(1.0, 0.5, 0.2) if rex else (Color(0.7, 0.5, 1.0) if shade else (Color(0.35, 0.75, 1.0) if kiff else (Color(0.75, 1.0, 0.35) if nayar else (Color(1.0, 0.8, 0.35) if assox else (Color(1.0, 0.85, 0.2) if fenir else (Color(0.6, 0.55, 1.0) if annie else (Color(1.0, 0.6, 0.2) if bastion else (Color(0.3, 0.95, 0.95) if vex else (Color(1.0, 0.6, 0.2) if reel else (Color(0.65, 0.55, 1.0) if rio else (Color(0.4, 0.9, 1.0) if migu else (Color(0.8, 0.5, 1.0) if nexus else (Color(0.55, 1.0, 0.3) if heza else (Color(1.0, 0.65, 0.2) if astrat else Color(0.7, 0.95, 1.0)))))))))))))))))
-		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else ("NINE-TAILS FIRE" if astrat and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name)), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), (Unit.NINE_CD if astrat and u.wolf_t > 0 else a.cd2), qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else ("sweep" if u.ability == "reaper" else ("ward" if u.ability == "angel" else "wind")))))))))))))))))))
+		_draw_skill_slot(Rect2(tw + 6, 0, tw, skill_box.size.y), "Q", "SAVAGE REND" if fenir and u.wolf_t > 0 else ("NINE-TAILS FIRE" if astrat and u.wolf_t > 0 else (portal_label(u) if nexus else a.q_name)), (0.0 if reel and u.q_charges > 0 else u.skill2_cd), (Unit.NINE_CD if astrat and u.wolf_t > 0 else a.cd2), qcol, "grenade" if bruno else ("pollen" if mia else ("bow" if rex else ("ghost" if shade else ("tide" if kiff else ("shroom" if nayar else ("camera" if assox else (("rend" if u.wolf_t > 0 else "scent") if fenir else ("darkstep" if annie else ("slam" if bastion else ("ping" if vex else ("chain" if reel else ("anchor" if rio else ("wire" if migu else ("portal" if nexus else ("miasma" if heza else ("foxfire" if astrat else ("sweep" if u.ability == "reaper" else ("ward" if u.ability == "angel" else ("sand" if u.ability == "anubis" else "wind"))))))))))))))))))))
 		if heza:   # HEZA: 2 trap charges under F
 			_draw_charges(Rect2(0, 0, tw, skill_box.size.y), u.f_charges, u.skill_cd, a.cd, a.color)
 		if reel:   # REEL: 2 charges each, shown as 2 little bars under F and Q
@@ -2574,6 +2594,18 @@ func _draw_skill_slot(r: Rect2, key: String, nm: String, cd: float, full: float,
 			for k in 3:
 				skill_box.draw_line(ic + Vector2(sd * 3, 2), ic + Vector2(sd * (9 + k * 2), -6 + k * 5), ic_col, 2)
 		skill_box.draw_line(ic + Vector2(0, 8), ic + Vector2(0, -10), ic_col, 2)
+	elif icon == "anubis":   # NEKHBET's jackal leap: an arc with sand grains
+		skill_box.draw_arc(ic + Vector2(0, 8), 12, PI, TAU, 12, ic_col, 2)
+		skill_box.draw_colored_polygon(PackedVector2Array([ic + Vector2(12, 8), ic + Vector2(8, 2), ic + Vector2(15, 3)]), ic_col)
+		for k in 3:
+			skill_box.draw_circle(ic + Vector2(-12 + k * 4, 10 - k), 1.5, Color(ic_col, 0.7))
+	elif icon == "sand":   # NEKHBET's sandstorm: wavy sand lines in a cone
+		for k in 3:
+			var y := -7.0 + k * 7.0
+			var pts := PackedVector2Array()
+			for j in 7:
+				pts.append(ic + Vector2(-12 + j * 4, y + sin(j * 1.3 + k) * 2.0))
+			skill_box.draw_polyline(pts, ic_col, 2)
 	elif icon == "ward":   # AZRAEL's beacon: a golden dome with a light on top
 		skill_box.draw_arc(ic + Vector2(0, 6), 11, PI, TAU, 14, ic_col, 2)
 		skill_box.draw_line(ic + Vector2(-12, 6), ic + Vector2(12, 6), ic_col, 2)
@@ -2728,10 +2760,14 @@ func spectate_target():
 
 func _update_spectate() -> void:
 	var w = spectate_target() if Unit.fps else null
-	spec_label.visible = w != null
+	var me0 = _local_unit()
+	var reb: bool = me0 != null and not me0.alive and me0.reb_window > 0 and not game_over
+	spec_label.visible = w != null or reb
+	if reb and w == null:
+		spec_label.text = "PRESS X: SANDS OF REBIRTH  (%.1fs)" % me0.reb_window
 	if w:
 		var me = _local_unit()
-		spec_label.text = ("WATCHING  %s     back next round\nclick: next teammate" % w.board_name) if plant else ("WATCHING  %s     revive in %ds\nclick: next teammate" % [w.board_name, ceili(maxf(me.respawn_t, 0.0))])
+		spec_label.text = ("PRESS X: SANDS OF REBIRTH  (%.1fs)\n" % me.reb_window if reb else "") + ((("WATCHING  %s     back next round\nclick: next teammate" % w.board_name) if plant else ("WATCHING  %s     revive in %ds\nclick: next teammate" % [w.board_name, ceili(maxf(me.respawn_t, 0.0))])))
 
 
 func _input(event: InputEvent) -> void:
@@ -3145,7 +3181,19 @@ func _build_hud() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.draw.connect(func():
 		var c := Vector2(COLS * TILE / 2.0, ROWS * TILE / 2.0)
-		if ads:   # NOVA aiming down its scope: only a small red dot (the scope is on the gun)
+		if ads:   # NOVA's scope (person: like a rifle scope): a round lens, dark rim, thin cross and a red dot
+			var k: float = view3d.vm_ads if view3d else 1.0
+			if k < 0.9:   # still raising the gun to the eye
+				crosshair.draw_circle(c, 2.5, Color(1.0, 0.2, 0.15))
+				return
+			var rr := 250.0
+			crosshair.draw_arc(c, rr + 600, 0, TAU, 96, Color(0.02, 0.02, 0.03, 0.97), 1200)
+			crosshair.draw_arc(c, rr + 6, 0, TAU, 96, Color(0.15, 0.15, 0.17), 14)
+			crosshair.draw_arc(c, rr - 2, 0, TAU, 96, Color(0.5, 0.75, 0.9, 0.35), 3)
+			crosshair.draw_circle(c, rr - 4, Color(0.55, 0.8, 1.0, 0.05))   # a faint blue lens glint
+			for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+				crosshair.draw_line(c + d * 12, c + d * (rr - 4), Color(0, 0, 0, 0.8), 1.5)
+				crosshair.draw_line(c + d * (rr - 60), c + d * (rr - 4), Color(0, 0, 0, 0.9), 4)
 			crosshair.draw_circle(c, 2.5, Color(1.0, 0.2, 0.15))
 			return
 		if scoped:   # sniper scope: dark around a round lens, thin lines, red dot
@@ -3666,7 +3714,7 @@ func _send_state() -> void:
 		us.append([u.global_position, u.aim_dir, u.hp, u.alive and not u.gone, u.take_t, u.score_t, u.hint,
 				u.kills, u.deaths, u.assists, u.caps, u.energy, u.tired, u.respawn_t,
 				u.ability, u.skill_cd, u.dash_t, u.shield_t, u.ghost_t, u.rapid_t, u.skill2_cd, u.wind_t,
-				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun, u.cur_skin, u.ammo_left(), u.reload_t, Guns.mag(u.cur_gun), u.cur_buddy, u.fire_cd, u.rise_t, u.plant_t, u.sf_credits, u.sf_big, u.sf_small])
+				u.ult_kills, u.lock_t, u.crouching, u.jump_t, u.armor, u.blind_t, u.burn_t, u.beam_t, u.tp_t, u.stun_t, u.sub_t, u.wolf_t, u.claw_t, u.frenzy_t, u.scent_t, u.bleed_t, u.leap_t, u.step_t, u.reveal_t, u.mute_t, u.glitch_t, u.f_charges, u.q_charges, u.damp_t, u.shock_t, u.volt_t, u.orbs, u.corrode_t, u.bio_bonus, u.fox_kills, u.gather_t, u.cur_gun, u.cur_skin, u.ammo_left(), u.reload_t, Guns.mag(u.cur_gun), u.cur_buddy, u.fire_cd, u.rise_t, u.plant_t, u.sf_credits, u.sf_big, u.sf_small, u.sand_t, u.reb_phase, u.reb_t, u.reb_window])
 	var fs := []
 	for f in flags:
 		fs.append([f.global_position, f.state, f.return_t])
@@ -3779,6 +3827,11 @@ func net_state(st: Array) -> void:
 					u.sf_credits = d[62]
 					u.sf_big = d[63]
 					u.sf_small = d[64]
+				if d.size() > 68:   # NEKHBET
+					u.sand_t = d[65]
+					u.reb_phase = d[66]
+					u.reb_t = d[67]
+					u.reb_window = d[68]
 	for i in 2:
 		var d: Array = st[1][i]
 		flags[i].global_position = d[0]
@@ -4034,6 +4087,9 @@ func add_zone(kind: String, p: Vector2, team: int, who = null) -> void:
 	if kind == "ping":   # VEX's disc: sweeps now and again after 1.6 s
 		zones.append([p, kind, team, PING_TIME, 0.0])
 		return
+	if kind == "sandstorm" or kind == "sanddust" or kind == "sandmound":   # NEKHBET's sand (just a look, no healing)
+		zones.append([p, kind, team, 1.6 if kind == "sandstorm" else 1.1, 99.0])
+		return
 	zones.append([p, kind, team, 5.0 if kind == "pollen" else 2.0, 0.0])
 
 
@@ -4100,6 +4156,10 @@ func zone_radius(kind: String) -> float:
 		return ACID_R
 	if kind == "biohazard":
 		return BIO_R
+	if kind == "sandstorm":
+		return 110.0
+	if kind == "sanddust" or kind == "sandmound":
+		return 42.0
 	return POLLEN_R if kind == "pollen" else (FLASH_R if kind == "flash" else (45.0 if kind == "shadow" else POTION_R))
 
 
@@ -4196,6 +4256,9 @@ func _update_zones(delta: float) -> void:
 	pollen_fog.visible = pollen_fog.visible or lost
 	var smoked: bool = me != null and me.alive and in_smoke(me.global_position)
 	pollen_fog.visible = pollen_fog.visible or smoked
+	var sanded: float = me.sand_t if me and me.alive else 0.0   # NEKHBET's sandstorm
+	var sandform: bool = me != null and me.alive and me.reb_busy()
+	pollen_fog.visible = pollen_fog.visible or sanded > 0 or sandform
 	_update_glitch(me)
 	_update_eclipse(me)
 	_update_grav_view(me)
@@ -4205,6 +4268,10 @@ func _update_zones(delta: float) -> void:
 		pollen_fog.color = Color(0.12, 0.02, 0.2, clampf(1.0 - tp / 1.2, 0.3, 0.92))
 	elif blind > 0:   # blinded by REX's flash: white screen that fades
 		pollen_fog.color = Color(1.0, 1.0, 0.95, clampf(blind / 0.8, 0.0, 1.0) * 0.98)
+	elif sanded > 0:   # NEKHBET's sandstorm: thick sand that thins out
+		pollen_fog.color = Color(0.78, 0.6, 0.35, 0.55 + 0.33 * clampf(sanded / Unit.SAND_TIME, 0.0, 1.0) + 0.03 * sin(Time.get_ticks_msec() / 160.0))
+	elif sandform:   # NEKHBET herself as sand: a light golden haze
+		pollen_fog.color = Color(0.9, 0.72, 0.4, 0.22 + 0.04 * sin(Time.get_ticks_msec() / 200.0))
 	elif smoked:   # inside THANATOS's smoke: thick gray
 		pollen_fog.color = Color(0.55, 0.57, 0.6, 0.93 + 0.03 * sin(Time.get_ticks_msec() / 380.0))
 	elif lost:   # ASTRAT's forest: thick drifting mist
@@ -7430,6 +7497,31 @@ func thanatos_sweep(u) -> void:
 
 
 
+## NEKHBET's Q (person's design): a cone of blinding sandstorm. Enemies in it: 25% slower,
+## sand on their screen (bots can't see for a moment) and 35 damage over 3 s.
+const SAND_RANGE := 320.0
+const SAND_ANGLE := 0.6
+func nekhbet_sand(u) -> void:
+	on_ability_used(u)
+	if together and not is_host:
+		return
+	add_zone("sandstorm", u.global_position + u.aim_dir * 200.0, u.team)
+	var space := get_world_2d().direct_space_state
+	for e in units:
+		if e.team == u.team or not e.alive or e.gone:
+			continue
+		var to: Vector2 = e.global_position - u.global_position
+		if to.length() > SAND_RANGE or absf(u.aim_dir.angle_to(to)) > SAND_ANGLE:
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters2D.create(u.global_position, e.global_position, 2)).is_empty():
+			continue   # behind a wall
+		e.sand_t = Unit.SAND_TIME
+		e.sand_tick = 0.6
+		e.sand_from = u
+		if not e.is_player:
+			e.blind_t = maxf(e.blind_t, 1.5)
+
+
 ## THANATOS as Death: F charges forward with the scythe; the slash hits what it sweeps past.
 const REAP_LEN := 170.0
 const REAP_DMG := 30
@@ -7559,7 +7651,7 @@ func _sf_setup() -> void:
 func _sf_alive(team: int) -> int:
 	var n := 0
 	for u in units:
-		if u.team == team and u.alive and not u.gone:
+		if u.team == team and (u.alive or u.reb_window > 0) and not u.gone:   # NEKHBET can still rise
 			n += 1
 	return n
 
@@ -7767,7 +7859,7 @@ func _sf_flag_tick(delta: float) -> void:
 		for u in units:
 			if sf_nopick.has(units.find(u)):
 				continue
-			if u.team == sf_atk and u.alive and not u.gone and u.global_position.distance_to(sf_pos) < 30.0:
+			if u.team == sf_atk and u.alive and not u.gone and not u.reb_busy() and u.global_position.distance_to(sf_pos) < 30.0:
 				sf_state = "carried"
 				sf_carrier = units.find(u)
 				c = u

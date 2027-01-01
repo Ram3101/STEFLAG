@@ -183,6 +183,9 @@ var vm_hk := 1.0           # hand size fix when the model is scaled
 const SCY_SWING := 0.55
 const SCY_HELD_TILT := Vector3(0.0, 0.0, 0.0)
 const SCY_SCALE := 0.85
+const KAT_POS := Vector3(0.12, -0.2, -0.5)     # BONEFORGE KATANA: held up in front in both hands
+const KAT_ROT := Vector3(0.55, 0.15, 0.1)
+const KAT_SWING := 0.5
 const SCY_POS := Vector3(0.26, -0.42, -0.42)
 const SCY_ROT := Vector3(0.95, 0.42, PI - 0.18)   # shaft leaning up, blade on top facing forward
 var vm_flash: MeshInstance3D = null
@@ -511,7 +514,7 @@ func refresh() -> void:
 			vm_model.position = Vector3(0.19, -0.19, -0.36)
 			vm_model.scale = Vector3.ONE * (SCY_SCALE if vm_scy else 0.8)
 			vm_model.rotation = SCY_ROT if vm_scy else Vector3(0.03, 0.06, 0)
-			_vm_hands(vm_model, gid, vm_scy)
+			_vm_hands(vm_model, gid, vm_scy, vm_kat)
 			cam.add_child(vm_model)
 			vm_kick = 0.0
 		if vm_model:   # recoil on every shot, a reload with a magazine swap, knife stab / slash
@@ -524,7 +527,7 @@ func refresh() -> void:
 				if me2.claw_t > vm_last_claw + 0.05:   # a new stab: alternate stab and slash
 					vm_alt = not vm_alt
 					vm_swing = SCY_SWING
-					vm_kdir = (vm_kdir + 1) % 4
+					vm_kdir = (vm_kdir + 1) % (3 if vm_kat else 4)
 				vm_last_cd = me2.fire_cd
 				vm_last_claw = me2.claw_t
 			vm_shot = maxf(vm_shot - dt * 11.0, 0.0)
@@ -571,6 +574,24 @@ func refresh() -> void:
 				vm_model.position = SCY_POS + Vector3(0.04 * lift - 0.2 * hit, 0.14 * lift + 0.04 * hit, 0.08 * lift - 0.1 * hit)
 				vm_model.rotation = SCY_ROT + Vector3(0.55 * lift - 1.05 * hit, 0.1 * lift - 0.4 * hit, -0.12 * lift + 0.3 * hit)
 				vm_model.position.y += sin(t * 2.0) * 0.004   # breathing
+			elif gid == "knife" and vm_kat:   # KATANA (person): two hands; swings top-down, top-to-left, top-to-right in turn
+				var k3: float = 1.0 - vm_swing / SCY_SWING if vm_swing > 0 else 0.0
+				var up: float = _ease_out(clampf(k3 / 0.25, 0.0, 1.0))               # raise it over the head
+				var down: float = _ease_in(clampf((k3 - 0.25) / 0.22, 0.0, 1.0))     # fast cut
+				var back: float = _ease_out(clampf((k3 - 0.6) / 0.4, 0.0, 1.0))      # back to guard
+				var hit: float = down * (1.0 - back)
+				var lift: float = up * (1.0 - down)
+				var end_p := Vector3(-0.02, -0.1, -0.1)
+				var end_r := Vector3(-1.0, 0.0, 0.0)          # top to bottom
+				if vm_kdir == 1:                               # top to left
+					end_p = Vector3(-0.26, -0.08, -0.05)
+					end_r = Vector3(-0.4, 0.9, 0.7)
+				elif vm_kdir == 2:                             # top to right
+					end_p = Vector3(0.2, -0.08, -0.05)
+					end_r = Vector3(-0.4, -0.9, -0.7)
+				vm_model.position = KAT_POS + Vector3(0.0, 0.08, 0.04) * lift + end_p * hit
+				vm_model.rotation = KAT_ROT + Vector3(0.35, 0.0, 0.0) * lift + end_r * hit
+				vm_model.position.y += sin(t * 2.0) * 0.004
 			elif gid == "knife" and vm_khop and me2:   # KHOPESH (person): swings right-to-left, left-to-right, top-down, bottom-up in turn
 				var k: float = 1.0 - clampf(me2.claw_t / 0.25, 0.0, 1.0)
 				if me2.claw_t <= 0:
@@ -4882,7 +4903,7 @@ func _ease_out(x: float) -> float:
 	return 1.0 - pow(1.0 - x, 3.0)
 
 
-func _vm_hands(g: Node3D, gid: String, scy := false) -> void:
+func _vm_hands(g: Node3D, gid: String, scy := false, kat := false) -> void:
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
 	for m in g.get_children():
@@ -4900,6 +4921,11 @@ func _vm_hands(g: Node3D, gid: String, scy := false) -> void:
 		var inv: Basis = Basis.from_euler(SCY_ROT).inverse()
 		_vm_hand(g, Vector3(0, 0, 0.04), inv * Vector3(0.08, -0.32, 0.36) / SCY_SCALE, glove, sleeve, cuff, 0.0)
 		_vm_hand(g, Vector3(0, 0.006, -0.3), inv * Vector3(-0.24, -0.3, 0.42) / SCY_SCALE, glove, sleeve, cuff, 1.0)
+		return
+	if kat:   # BONEFORGE KATANA (person): both hands on the grip, right in front, left behind it
+		var inv2: Basis = Basis.from_euler(KAT_ROT).inverse()
+		_vm_hand(g, Vector3(0, 0, 0.01), inv2 * Vector3(0.1, -0.3, 0.36) / 0.8, glove, sleeve, cuff, 0.0)
+		_vm_hand(g, Vector3(0, 0, 0.09), inv2 * Vector3(-0.14, -0.3, 0.4) / 0.8, glove, sleeve, cuff, 1.0)
 		return
 	if gid == "knife" or gid == "sword":
 		var hp := Vector3(0, lo.y + H * 0.45, hi.z - minf(L * 0.12, 0.05))

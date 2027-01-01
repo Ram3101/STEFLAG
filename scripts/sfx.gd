@@ -17,7 +17,7 @@ func _ready() -> void:
 		add_child(p)
 		players.append(p)
 	sounds = {
-		"shoot": _make(_shoot(), -14.0),
+		"shoot": _make(_shoot(), -10.0),
 		"reap": _make(_reap(), -11.0),   # DEATH skins: a dark whoosh + low boom
 		"pyramid": _make(_pyramid(), -11.0),   # HYDROX skins: a shot echoing in a stone pyramid hall
 		"reload": _make(_notes([330, 520], 0.05, "square"), -14.0),   # magazine click
@@ -56,16 +56,28 @@ func _make(samples: PackedFloat32Array, vol: float) -> Array:
 	return [w, vol]
 
 
+## A real-sounding gunshot (person: the old one sounded like a toy): a sharp crack, a punchy
+## low thump, a short noisy body and a dark echo tail. No square waves.
 func _shoot() -> PackedFloat32Array:
-	var n := int(RATE * 0.09)
+	var n := int(RATE * 0.42)
 	var s := PackedFloat32Array()
 	s.resize(n)
-	var phase := 0.0
+	var ph := 0.0
+	var lp1 := 0.0
+	var lp2 := 0.0
+	var lp3 := 0.0
 	for i in n:
-		var t := float(i) / n
-		phase += (900.0 - 600.0 * t) / RATE
-		var tone := 1.0 if fmod(phase, 1.0) < 0.5 else -1.0
-		s[i] = (tone * 0.5 + randf_range(-1, 1) * 0.5) * (1.0 - t) * 0.8
+		var tt := float(i) / RATE
+		var nz := randf_range(-1, 1)
+		lp1 = lerpf(lp1, nz, 0.45)   # body noise, a bit darker
+		lp2 = lerpf(lp2, nz, 0.08)   # deep rumble
+		lp3 = lerpf(lp3, lp2, 0.3)
+		var crack := nz * exp(-tt / 0.004) * 1.0
+		ph += (62.0 + 90.0 * exp(-tt / 0.03)) / RATE
+		var thump := sin(ph * TAU) * exp(-tt / 0.07) * 0.9
+		var body := lp1 * exp(-tt / 0.03) * 0.9
+		var tail := lp3 * exp(-tt / 0.16) * 2.2
+		s[i] = tanh((crack + thump + body + tail) * 1.6) * 0.9
 	return s
 
 

@@ -145,6 +145,8 @@ var vm_last_claw := 0.0
 var vm_alt := false        # knife: stab or slash
 var vm_scy := false        # holding the DEATH SCYTHE knife skin
 var vm_swing := 0.0        # scythe swing time left
+var vm_khop := false       # holding the HYDROX khopesh: it swings in 4 directions
+var vm_kdir := 0           # which way the next khopesh swing goes (0 right-left, 1 left-right, 2 down, 3 up)
 var vm_inspect := 0.0      # Y: inspect the weapon (time left)
 var vm_ads := 0.0          # NOVA aim down sights (0 hip -> 1 at the eye)
 const INSPECT_TIME := 2.8
@@ -489,6 +491,7 @@ func refresh() -> void:
 				vm_model.queue_free()
 			vm_model = GunModel.make(gid, gsk, gbd)
 			vm_scy = str(Guns.SKINS.get(gsk, {}).get("model", "")) in ["scythe", "spear"]
+			vm_khop = str(Guns.SKINS.get(gsk, {}).get("model", "")) == "khopesh"
 			vm_model.position = Vector3(0.19, -0.19, -0.36)
 			vm_model.scale = Vector3.ONE * (SCY_SCALE if vm_scy else 0.8)
 			vm_model.rotation = SCY_ROT if vm_scy else Vector3(0.03, 0.06, 0)
@@ -505,6 +508,7 @@ func refresh() -> void:
 				if me2.claw_t > vm_last_claw + 0.05:   # a new stab: alternate stab and slash
 					vm_alt = not vm_alt
 					vm_swing = SCY_SWING
+					vm_kdir = (vm_kdir + 1) % 4
 				vm_last_cd = me2.fire_cd
 				vm_last_claw = me2.claw_t
 			vm_shot = maxf(vm_shot - dt * 11.0, 0.0)
@@ -551,6 +555,25 @@ func refresh() -> void:
 				vm_model.position = SCY_POS + Vector3(0.04 * lift - 0.2 * hit, 0.14 * lift + 0.04 * hit, 0.08 * lift - 0.1 * hit)
 				vm_model.rotation = SCY_ROT + Vector3(0.55 * lift - 1.05 * hit, 0.1 * lift - 0.4 * hit, -0.12 * lift + 0.3 * hit)
 				vm_model.position.y += sin(t * 2.0) * 0.004   # breathing
+			elif gid == "knife" and vm_khop and me2:   # KHOPESH (person): swings right-to-left, left-to-right, top-down, bottom-up in turn
+				var k: float = 1.0 - clampf(me2.claw_t / 0.25, 0.0, 1.0)
+				if me2.claw_t <= 0:
+					k = 0.0
+				var e: float = smoothstep(0.0, 1.0, k)
+				var sw: float = sin(k * PI)   # reaches out in the middle of the swing
+				match vm_kdir if me2.claw_t > 0 else -1:
+					0:   # right to left
+						vm_model.position = Vector3(0.3 - e * 0.42, -0.17 + sw * 0.04, -0.38 - sw * 0.1)
+						vm_model.rotation = Vector3(0.1, 0.75 - e * 1.5, -1.2 + e * 0.3)
+					1:   # left to right
+						vm_model.position = Vector3(-0.12 + e * 0.42, -0.17 + sw * 0.04, -0.38 - sw * 0.1)
+						vm_model.rotation = Vector3(0.1, -0.75 + e * 1.5, 1.2 - e * 0.3)
+					2:   # top to bottom
+						vm_model.position = Vector3(0.16, -0.02 - e * 0.3, -0.36 - sw * 0.12)
+						vm_model.rotation = Vector3(0.9 - e * 1.8, 0.08, 0.0)
+					3:   # bottom to top
+						vm_model.position = Vector3(0.16, -0.32 + e * 0.3, -0.36 - sw * 0.12)
+						vm_model.rotation = Vector3(-0.9 + e * 1.8, 0.08, 0.0)
 			elif gid == "knife" and me2:   # the knife: stab (pull back, thrust) and slash (swing across), one after the other
 				var k: float = 1.0 - clampf(me2.claw_t / 0.25, 0.0, 1.0)   # 0 -> 1 over the attack
 				if me2.claw_t <= 0:

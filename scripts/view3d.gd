@@ -145,6 +145,7 @@ var vm_last_claw := 0.0
 var vm_alt := false        # knife: stab or slash
 var vm_scy := false        # holding the DEATH SCYTHE knife skin
 var vm_swing := 0.0        # scythe swing time left
+var vm_aim := 0.0          # 0..1: a gun without a scope raised to aim
 var vm_kat := false        # holding the BONEFORGE KATANA: its own inspect
 var vm_khop := false       # holding the HYDROX khopesh: it swings in 4 directions
 var vm_kdir := 0           # which way the next khopesh swing goes (0 right-left, 1 left-right, 2 down, 3 up)
@@ -497,7 +498,7 @@ func refresh() -> void:
 			eye = _to3(cv, 1.15)
 		var pitch: float = 0.0 if watched else Unit.fps_pitch   # mouse up / down
 		cam.look_at_from_position(eye, eye + Vector3(cos(a) * cos(pitch), sin(pitch), sin(a) * cos(pitch)), Vector3.UP)
-	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else ((40.0 if vm_ads > 0.9 else 60.0) if game.ads else 80.0), minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
+	cam.fov = lerpf(cam.fov, 22.0 if game.scoped else ((40.0 if vm_ads > 0.9 else 60.0) if game.ads else (62.0 if game.aim else 80.0)), minf(1.0, get_process_delta_time() * 18.0))   # sniper zoom
 	if vm_gun:
 		vm_gun.visible = false   # old placeholder; the real gun model is below
 		var gid: String = "sword" if game.swd else Guns.slot_gun(Unit.gun_slot)
@@ -540,6 +541,11 @@ func refresh() -> void:
 			vm_ads = move_toward(vm_ads, 1.0 if game.ads else 0.0, dt * 7.0)   # NOVA: the scope comes to your eye
 			if was_up != (vm_ads > 0.9):
 				game.crosshair.queue_redraw()
+			vm_aim = move_toward(vm_aim, 1.0 if game.aim else 0.0, dt * 8.0)   # aiming: the gun comes up toward the middle
+			if vm_aim > 0:
+				var am: float = smoothstep(0.0, 1.0, vm_aim)
+				vm_model.position = vm_model.position.lerp(Vector3(0.08, -0.16, -0.4 + kk * 0.04), am)
+				vm_model.rotation = vm_model.rotation.lerp(Vector3(kk * 0.08, 0.02, 0.0), am)
 			if vm_ads > 0:
 				var ae: float = smoothstep(0.0, 1.0, vm_ads)
 				vm_model.position = vm_model.position.lerp(Vector3(0.0, -0.132 + kk * 0.01, -0.44 + kk * 0.03), ae)

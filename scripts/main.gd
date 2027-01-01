@@ -1441,6 +1441,7 @@ var potions := []   # healing potions: [{pos, wait}], wait 0 = ready to take
 # Character pick before the match: one [character, locked] per unit (same order on every computer)
 var picking := false
 var scoped := false   # holding the right mouse button with a sniper: zoomed in
+var aim := false      # right click on a gun with no scope: aim with a small reticle (more accurate)
 var ads := false      # holding the right mouse button with NOVA: aiming down its small scope
 var picks := []
 var pick_left := PICK_TIME
@@ -2737,6 +2738,13 @@ func _update_view() -> void:
 	ads = lock and me_s != null and me_s.alive and me_s.sub_t <= 0 and spectate_target() == null \
 			and Guns.get_gun(Guns.slot_gun(Unit.gun_slot)).get("ads", false) and me_s.reload_t <= 0 \
 			and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var was_aim := aim
+	aim = lock and me_s != null and me_s.alive and me_s.sub_t <= 0 and spectate_target() == null \
+			and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and me_s.aiming({"scope": true})
+	if Engine.has_meta("force_aim") and me_s != null:   # test hook
+		aim = me_s.aiming({"scope": true})
+	if was_aim != aim:
+		crosshair.queue_redraw()
 	if Engine.has_meta("force_ads") and me_s != null:   # test hook
 		ads = Guns.get_gun(Guns.slot_gun(Unit.gun_slot)).get("ads", false)
 	if was != scoped or was_ads != ads:
@@ -2789,7 +2797,7 @@ func _input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			spec_idx -= 1
 	if Unit.fps and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var ms := MOUSE_SPEED * mouse_mult * (0.3 if scoped else (0.65 if ads else 1.0))   # slower turning in the scope
+		var ms := MOUSE_SPEED * mouse_mult * (0.3 if scoped else (0.65 if ads else (0.8 if aim else 1.0)))   # slower turning in the scope
 		Unit.fps_yaw = wrapf(Unit.fps_yaw + event.relative.x * ms, -PI, PI)
 		Unit.fps_pitch = clampf(Unit.fps_pitch - event.relative.y * ms, deg_to_rad(-75), deg_to_rad(80))
 
@@ -3208,6 +3216,13 @@ func _build_hud() -> void:
 			for k in [-2, -1, 1, 2]:
 				crosshair.draw_line(c + Vector2(k * 40, -6), c + Vector2(k * 40, 6), lc if hk else Color.BLACK, 1.5)
 			crosshair.draw_circle(c, 2.5, lc if hk else Color(1, 0.15, 0.15))
+			return
+		if aim:   # aiming without a scope (person): a small red-dot reticle, no zoom lens
+			crosshair.draw_arc(c, 11, 0, TAU, 32, Color(0, 0, 0, 0.7), 4)
+			crosshair.draw_arc(c, 11, 0, TAU, 32, Color(1.0, 0.25, 0.2), 2)
+			for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+				crosshair.draw_line(c + d * 14, c + d * 22, Color(1.0, 0.25, 0.2), 2)
+			crosshair.draw_circle(c, 2.5, Color(1.0, 0.25, 0.2))
 			return
 		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 			crosshair.draw_line(c + d * 5, c + d * 14, Color.BLACK, 4)

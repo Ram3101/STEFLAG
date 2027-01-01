@@ -504,6 +504,8 @@ func _physics_process(delta: float) -> void:
 		_player_control()
 	else:
 		_bot_control(delta)
+	if is_player and aiming(_input_now()):   # aiming with the reticle: walk a bit slower
+		velocity *= 0.85
 	if is_player and _input_now().get("scope", false) and Guns.get_gun(cur_gun).get("ads", false):   # NOVA scoped: walk slower
 		velocity *= 0.8
 	if reb_phase == 2:   # NEKHBET's sand form: faster
@@ -1040,6 +1042,10 @@ func _player_control() -> void:
 		if g.get("scope", false) and not inp.get("scope", false):
 			spread = HIP_SPREAD   # sniper without the scope: not accurate
 		var ms := move_spread() if is_player else 0.0   # person: moving = bullets fly wild, standing still = accurate
+		var aimed: bool = is_player and aiming(inp)   # person: right click on a gun without a scope = aim with a reticle, more accurate
+		if aimed:
+			spread *= 0.4
+			ms *= 0.6
 		spread += ms
 		# person: holding fire too long = the bullets drift (first 2 shots stay accurate, then they climb and wander)
 		if spray_t <= 0.0:
@@ -1049,9 +1055,10 @@ func _player_control() -> void:
 		var climb := 0.0
 		if is_player and int(g.pellets) == 1 and not g.get("scope", false):
 			var k := clampf((spray_n - 2) / 10.0, 0.0, 1.0)
-			spread += k * 0.05
-			drift = sin(spray_n * 0.7) * k * 0.06       # sways left and right
-			climb = k * 0.07                             # goes up
+			var am := 0.5 if aimed else 1.0   # aiming keeps the spray tighter
+			spread += k * 0.05 * am
+			drift = sin(spray_n * 0.7) * k * 0.06 * am  # sways left and right
+			climb = k * 0.07 * am                        # goes up
 		var p0 := aim_pitch
 		shot_mult = LEAP_BONUS if leap_buff_t > 0 else 1.0   # NEKHBET: the shot right after her sand leap
 		for i in int(g.pellets):
@@ -1062,6 +1069,14 @@ func _player_control() -> void:
 		leap_buff_t = 0.0
 		spray_t = 1.0 / float(g.rate) + 0.25
 		fire_cd = 1.0 / g.rate * (0.4 if rapid_t > 0 else 1.0) * (FRENZY_FIRE if frenzy_t > 0 else 1.0)
+
+
+## Right click on a gun with no scope (not NOVA / HAWK / LONGSHOT, not the knife): aim with a reticle.
+func aiming(inp: Dictionary) -> bool:
+	if not inp.get("scope", false) or cur_gun == "knife" or game.swd or reload_t > 0:
+		return false
+	var g: Dictionary = Guns.get_gun(cur_gun)
+	return not g.get("scope", false) and not g.get("ads", false)
 
 
 func ammo_left() -> int:
